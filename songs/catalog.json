@@ -1,0 +1,14 @@
+[
+  {
+    "id": "santa-lucia",
+    "title": "Santa Lucia",
+    "path": "songs/santa-lucia.musicxml",
+    "layout": "songs/santa-lucia-layout.json"
+  },
+  {
+    "id": "kojo-no-tsuki",
+    "title": "荒城の月（山田耕筰　補作編曲）",
+    "path": "songs/kojo-no-tsuki.musicxml",
+    "layout": "songs/kojo-no-tsuki-layout.json"
+  }
+]

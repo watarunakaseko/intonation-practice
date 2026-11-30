@@ -1,0 +1,93 @@
+/* ULTRA TUNE v87: resilient network-first navigation and score assets. */
+const CACHE_NAME = 'intonation-nav-v87';
+const SCOPE = new URL(self.registration.scope);
+const SHELL = new URL('index.html', SCOPE).href;
+const cacheVersion = name => Number(name.slice('intonation-nav-v'.length));
+const isAppCache = name => /^intonation-nav-v\d+$/.test(name);
+
+async function saveResponse(key, response) {
+  // Storage quota, private browsing, or transient cache errors must not
+  // turn a successful network response into a failed FetchEvent.
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(key, response.clone());
+  } catch (_) {}
+}
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    try {
+      const response = await fetch(SHELL, {cache:'reload'});
+      if (response.ok) await saveResponse(SHELL, response);
+    } catch (_) {}
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    // Discard older score caches containing superseded lyric data.
+    try {
+      const previous = (await caches.keys()).filter(n => isAppCache(n) && n !== CACHE_NAME)
+        .sort((a,b) => cacheVersion(b)-cacheVersion(a));
+      await Promise.all(previous.filter(n=>cacheVersion(n)<87).concat(previous.filter(n=>cacheVersion(n)>=87).slice(1)).map(n => caches.delete(n).catch(()=>{})));
+    } catch (_) {}
+    await self.clients.claim();
+  })());
+});
+
+async function savedResponse(req, navigation) {
+  let names = [CACHE_NAME];
+  try {
+    names.push(...(await caches.keys()).filter(n=>isAppCache(n)&&n!==CACHE_NAME&&cacheVersion(n)>=87)
+      .sort((a,b)=>cacheVersion(b)-cacheVersion(a)));
+  } catch (_) {}
+  // Old versions may have cached either the directory or index.html,
+  // including refresh query strings.
+  const keys = navigation ? [SHELL, req, SCOPE.href] : [req];
+  for (const name of names) {
+    try {
+      const cache = await caches.open(name);
+      for (const key of keys) {
+        const response = await cache.match(key,{ignoreSearch:true});
+        if (response && response.ok) return response;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
+function unavailable(navigation) {
+  if (!navigation) return new Response('Offline: please try again.', {
+    status:503, headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}
+  });
+  return new Response(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ULTRA TUNE</title><style>body{font-family:system-ui,sans-serif;background:#f3f5f8;color:#172b40;margin:0;padding:28px}main{max-width:420px;margin:10vh auto}h1{font-size:28px}p{line-height:1.8}a{display:inline-block;background:#234c78;color:white;padding:14px 24px;border-radius:10px;text-decoration:none}</style><main><h1>ULTRA TUNE</h1><p>通信が一時的に不安定で、アプリを読み込めませんでした。</p><p>インターネット接続を確認して、再読み込みしてください。</p><a href="./index.html">再読み込み</a></main></html>`, {
+    status:503, headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}
+  });
+}
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== SCOPE.origin || !url.pathname.startsWith(SCOPE.pathname)) return;
+  const relative = url.pathname.slice(SCOPE.pathname.length);
+  const navigation = req.mode === 'navigate' && (relative === '' || relative === 'index.html');
+  const songAsset = /^songs\/[a-zA-Z0-9_-]+\.(?:musicxml|json|png)$/.test(relative);
+  const captureAsset = relative === 'song-capture.js';
+  const guideAsset = relative === 'guide/pitch-review-patterns.png' || relative === 'guide/color-vision-check.png';
+  if (!navigation && !songAsset && !captureAsset && !guideAsset) return;
+  event.respondWith((async () => {
+    let network = null;
+    try {
+      // Preserve the original navigation Request rather than rebuilding it
+      // with a cache mode override, which can fail on mobile browsers.
+      network = await fetch(req);
+      if (network.ok) {
+        await saveResponse(navigation ? SHELL : url.origin + url.pathname, network);
+        return network;
+      }
+      if (network.status < 500) return network;
+    } catch (_) {}
+    return (await savedResponse(req,navigation)) || unavailable(navigation);
+  })().catch(() => unavailable(navigation)));
+});
