@@ -1,5 +1,5 @@
-/* ULTRA TUNE v87: resilient network-first navigation and score assets. */
-const CACHE_NAME = 'intonation-nav-v87';
+/* ULTRA TUNE v88: resilient network-first navigation and score assets. */
+const CACHE_NAME = 'intonation-nav-v88';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const cacheVersion = name => Number(name.slice('intonation-nav-v'.length));
@@ -19,6 +19,7 @@ self.addEventListener('install', event => {
     try {
       const response = await fetch(SHELL, {cache:'reload'});
       if (response.ok) await saveResponse(SHELL, response);
+      await Promise.all(['staff/treble.png','staff/bass.png'].map(async name=>{try{const url=new URL(name,SCOPE).href;const r=await fetch(url,{cache:'reload'});if(r.ok)await saveResponse(url,r)}catch{}}));
     } catch (_) {}
     await self.skipWaiting();
   })());
@@ -75,7 +76,8 @@ self.addEventListener('fetch', event => {
   const songAsset = /^songs\/[a-zA-Z0-9_-]+\.(?:musicxml|json|png)$/.test(relative);
   const captureAsset = relative === 'song-capture.js';
   const guideAsset = relative === 'guide/pitch-review-patterns.png' || relative === 'guide/color-vision-check.png';
-  if (!navigation && !songAsset && !captureAsset && !guideAsset) return;
+  const staffAsset = /^staff\/(treble|bass)\.png$/.test(relative);
+  if (!navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset) return;
   event.respondWith((async () => {
     let network = null;
     try {
