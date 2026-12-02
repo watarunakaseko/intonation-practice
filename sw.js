@@ -1,5 +1,5 @@
-/* ULTRA TUNE 1.1.0 (build 108): resilient network-first navigation and score assets. */
-const CACHE_NAME = 'intonation-nav-v108';
+/* ULTRA TUNE 1.1.1 (build 110): resilient network-first navigation and score assets. */
+const CACHE_NAME = 'intonation-nav-v110';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const cacheVersion = name => Number(name.slice('intonation-nav-v'.length));
