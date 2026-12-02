@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ULTRA TUNE｜音程練習アプリ</title>
-<meta name="app-version" content="117">
+<meta name="app-version" content="118">
 <meta name="app-release" content="1.2.4">
-<!-- PROTOTYPE v117: legacy update detection marker (internal build) -->
+<!-- PROTOTYPE v118: legacy update detection marker (internal build) -->
 <meta name="application-name" content="ULTRA TUNE">
 <meta name="apple-mobile-web-app-title" content="ULTRA TUNE">
 <meta name="theme-color" content="#f3f5f8">
@@ -1495,7 +1495,7 @@ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
 let requestId=0;
 // Keep the public release separate from the monotonically increasing update build.
 const APP_RELEASE='1.2.4';
-const APP_BUILD=117;
+const APP_BUILD=118;
 function restorePlaybackLevel(){
  if(!ctx||!master)return;
  const level=Number($('volume').value)/100*.35;
@@ -3513,7 +3513,7 @@ function scaleFromPitch(midi,name,basis='written'){
 }
 function scaleFromWrittenPitch(midi,name){return scaleFromPitch(midi,name,'written')}
 $('staffSingleMode').onclick=()=>{if(scaleMode)setScaleMode(false)};
-$('staffScaleMode').onclick=()=>{if(scaleMode)return;const n=staffSelection;if(!n){setScaleMode(true);return}scaleFromWrittenPitch(n.midi,n.german)};
+$('staffScaleMode').onclick=()=>{if(scaleMode)return;const n=staffSelection;if(!n){setScaleMode(true);return}if($('scaleBasis').value==='concert'){const inst=$('staffInstrument').value;scaleFromPitch(staffConcertMidi(n,inst),staffActualName(n,inst),'concert')}else scaleFromWrittenPitch(n.midi,n.german)};
 $('scaleLaw').onchange=()=>{staffStop();staffRefresh();if(judgeOn)updateJudgeMode()};
 $('scaleType').onchange=()=>{scaleKeyOptions();scaleChange()};
 for(const id of ['scaleBasis','scaleKey','scaleDirection','scaleOctave','scaleSpan'])$(id).onchange=scaleChange;
@@ -3773,6 +3773,8 @@ function updateScreenNav(){
 }
 function goToScreen(next){
  const from=currentScreen();if(!Object.hasOwn(screenButtonIds,next)||from===next)return;
+ const linked=next==='home'?null:linkedContext(from);
+ if(linked)applyLinkedContext(next,linked);
  if(staffView||solfegeView){
   studyStop();staffStop();if(judgeOn||judgeStarting||micStream)stopJudge();staffView=false;solfegeView=false;
   document.body.classList.remove('staff-view','solfege-view');$('staffPanel').hidden=true;$('solfegePanel').hidden=true;
@@ -3946,20 +3948,51 @@ for(const id of ['timbre','staffTimbre','songTimbre','quizTimbre','earTimbre']){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&details.open){details.open=false;summary.focus()}});
  const observer=new MutationObserver(label);observer.observe(document.body,{attributes:true,attributeFilter:['class']});observer.observe($('modes'),{subtree:true,attributes:true,attributeFilter:['aria-pressed']});observer.observe($('staffScaleMode'),{attributes:true,attributeFilter:['aria-pressed']});label();
 })();
+// Shared instrument and concert-pitch context for deliberate navigation.
+function linkedInstrument(voice,previous){
+ const id=String(voice||'').replace(/^inst:/,'');
+ if(id==='trumpet')return ['bbTrumpet','cTrumpet','dTrumpet','ebTrumpet'].includes(previous)?previous:'bbTrumpet';
+ if(id==='bassClarinet'&&previous==='bassClarinetBass')return previous;
+ if(id==='tuba'&&['ebTubaTreble','bbTubaTreble'].includes(previous))return previous;
+ if(instrumentVoiceMap.get(voice)?.group==='合奏')return previous;
+ return Object.hasOwn(STAFF_INSTRUMENTS,id)?id:previous;
+}
+function linkedContext(screen){
+ let voice,inst=$('staffInstrument').value,midi=null,name=null,law=tuning;
+ if(screen==='tone'){voice=timbre;if(selected!==null){midi=sequence[selected].midi;name=currentName(selected)}}
+ else if(screen==='keyboard'){voice=keyboardTimbreChoice;law=keyboardTuning;const keys=[...keyboardVoices.keys()].sort((a,b)=>a-b);const key=keys.find(i=>pc12(keyboardMidi(i))===keyboardRootState.pc)??keys[0];if(key!==undefined){midi=keyboardMidi(key);name=currentName(keyboardConcertIndex(key))}}
+ else if(screen==='staff'){voice=$('staffTimbre').value;law=scaleMode?$('scaleLaw').value:tuning;if(scaleMode&&scaleNotes.length){midi=scaleRoot();name=scaleSettings().concert.name}else if(staffSelection){midi=staffConcertMidi(staffSelection,inst);name=staffActualName(staffSelection,inst)}}
+ else if(screen==='solfege'){const prefix=studyMode==='reading'?'quiz':'ear';inst=$(prefix+'Instrument').value;voice=$(prefix+'Timbre').value}
+ else if(screen==='song'){voice=songTimbreChoice}
+ else return null;
+ if(voice==='auto')voice=instrumentVoiceFor(inst);
+ if(screen==='tone'||screen==='keyboard'||screen==='song')inst=linkedInstrument(voice,inst);
+ return {voice,inst,midi,name,law};
+}
+function applyLinkedContext(next,c){
+ if(!c)return;
+ const has=(id,v)=>[...$(id).options].some(o=>o.value===v);
+ if(next==='staff'||next==='solfege'){
+  if(has('staffInstrument',c.inst)&&$('staffInstrument').value!==c.inst){$('staffInstrument').value=c.inst;$('staffInstrument').onchange()}
+  for(const prefix of ['staff','quiz','ear']){
+   if(has(prefix+'Instrument',c.inst))$(prefix+'Instrument').value=c.inst;
+   if(has(prefix+'Timbre',c.voice))$(prefix+'Timbre').value=c.voice;
+   if(prefix!=='ear'&&STAFF_INSTRUMENTS[c.inst]&&c.inst!=='custom')$(prefix+'Clef').value=STAFF_INSTRUMENTS[c.inst].clef;
+  }
+  $('scaleLaw').value=c.law==='just'?'just':'equal';
+ }else if(next==='tone'){timbre=validTimbre(c.voice,timbre);tuning=c.law==='just'?'just':'equal';persist('tone-timbre',timbre);persist('tone-tuning',tuning);if(c.midi!==null){const n=sequence.find(n=>n.midi===c.midi);selected=n?n.i:null}}
+ else if(next==='keyboard'){keyboardTimbreChoice=validKeyboardVoice(c.voice);keyboardTuning=c.law==='just'?'just':'equal';persist('keyboard-timbre',keyboardTimbreChoice);persist('keyboard-tuning',keyboardTuning);$('keyboardTuning').value=keyboardTuning}
+ else if(next==='song'){songTimbreChoice=validSongTimbre(c.voice,songTimbreChoice);$('songTimbre').value=songTimbreChoice;persist('song-timbre-v96',songTimbreChoice)}
+}
+function openLinkedScale(){
+ const c=linkedContext(currentScreen());if(!c||c.midi===null){alert('先に音を選択してください。');return}
+ if(freeRec)freeEnd();goToScreen('staff');setScaleMode(false);applyLinkedContext('staff',c);
+ if(scaleFromPitch(c.midi,c.name,'concert'))staffRefresh();
+}
 const toneScaleLink=document.createElement('button');toneScaleLink.type='button';toneScaleLink.className='study-btn';toneScaleLink.textContent='選択音から音階へ';
 toneScaleLink.style.cssText='min-height:36px;width:100%;flex:none;margin:4px 0';
-$('now').closest('.now-row').after(toneScaleLink);
-toneScaleLink.addEventListener('click',()=>{
- if(currentScreen()!=='tone'||selected===null){alert('先に音を選択してください。');return}
- const midi=sequence[selected].midi,name=currentName(selected),law=tuning,voice=timbre;
- const inst=['C','Bb','Eb','F'].includes(instrumentKey)?instrumentKey:'C';
- if(freeRec)freeEnd();goToScreen('staff');setScaleMode(false);
- $('staffInstrument').value=inst;$('staffInstrument').onchange();
- if([...$('staffTimbre').options].some(o=>o.value===voice))$('staffTimbre').value=voice;
- $('scaleLaw').value=law;
- scaleFromPitch(midi,name,'concert');
-});
-const linkVisibility=()=>{toneScaleLink.hidden=currentScreen()!=='tone'};
+$('now').closest('.now-row').after(toneScaleLink);toneScaleLink.onclick=openLinkedScale;
+const linkVisibility=()=>{toneScaleLink.hidden=!['tone','keyboard'].includes(currentScreen())};
 new MutationObserver(linkVisibility).observe(document.body,{attributes:true,attributeFilter:['class']});linkVisibility();
 
 })();
