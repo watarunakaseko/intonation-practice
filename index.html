@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ULTRA TUNE｜音程練習アプリ</title>
-<meta name="app-version" content="116">
+<meta name="app-version" content="117">
 <meta name="app-release" content="1.2.4">
-<!-- PROTOTYPE v116: legacy update detection marker (internal build) -->
+<!-- PROTOTYPE v117: legacy update detection marker (internal build) -->
 <meta name="application-name" content="ULTRA TUNE">
 <meta name="apple-mobile-web-app-title" content="ULTRA TUNE">
 <meta name="theme-color" content="#f3f5f8">
@@ -1495,7 +1495,7 @@ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
 let requestId=0;
 // Keep the public release separate from the monotonically increasing update build.
 const APP_RELEASE='1.2.4';
-const APP_BUILD=116;
+const APP_BUILD=117;
 function restorePlaybackLevel(){
  if(!ctx||!master)return;
  const level=Number($('volume').value)/100*.35;
@@ -3494,18 +3494,24 @@ function scaleRun(recording=false){
 function scaleChange(){if(typeof freeRec!=='undefined'&&freeRec?.key==='scale')freeEnd();staffStop();scaleIndex=-1;staffSelection=null;scaleRender();if(judgeOn)updateJudgeMode()}
 function setScaleMode(on){if(typeof freeRec!=='undefined'&&freeRec&&scaleMode!==on)freeEnd();staffStop();scaleMode=on;staffSelection=null;scaleIndex=-1;$('staffSingleMode').setAttribute('aria-pressed',String(!on));$('staffScaleMode').setAttribute('aria-pressed',String(on));$('scalePanel').hidden=!on;$('staffGrid').hidden=on;$('staffAccidentals').hidden=on;$('staffOctave').parentElement.hidden=on;staffRender();if(judgeOn)updateJudgeMode()}
 scaleKeyOptions();
-function scaleFromWrittenPitch(midi,name){
+function scaleFromPitch(midi,name,basis='written'){
  const minor=$('scaleType').value!=='major';
  const keys=Array.from({length:15},(_,i)=>scaleKeyInfo(i-7,minor)).filter(k=>k.pc===staffMod(midi,12));
  const key=keys.find(k=>k.name===name)||keys.sort((a,b)=>Math.abs(a.fifths)-Math.abs(b.fifths))[0];
  if(!key)return false;
- $('scaleBasis').value='written';$('scaleKey').value=String(key.fifths);
- const oct=(midi-staffPC[key.letter]-key.alter)/12-1;
- const set=scaleSettings();const valid=span=>scaleBuild(key,set.type,oct,span,set.direction,set.clef).every(n=>staffSoundAvailable(n.midi+set.shift));
- if(!valid(set.span)&&set.span===2&&valid(1))$('scaleSpan').value='1';
- if(!valid(Number($('scaleSpan').value))||oct<1||oct>8){alert('選択した音から音階を再生できる音域を超えています。音域または範囲を変更してください。');return false}
+ const inst=$('staffInstrument').value,shift=staffShift(inst),d=staffDiatonic(inst);
+ const written=basis==='concert'?scaleTranspose(key,-shift,minor,-d):key;
+ const writtenMidi=basis==='concert'?midi-shift:midi;
+ const oct=(writtenMidi-staffPC[written.letter]-written.alter)/12-1;
+ const type=$('scaleType').value,direction=$('scaleDirection').value,clef=$('staffClef').value;
+ let span=Number($('scaleSpan').value);
+ const valid=n=>scaleBuild(written,type,oct,n,direction,clef).every(n=>staffSoundAvailable(n.midi+shift));
+ if(!valid(span)&&span===2&&valid(1))span=1;
+ if(!Number.isInteger(oct)||oct<1||oct>8||!valid(span)){alert('選択した音から音階を再生できる音域を超えています。音域または範囲を変更してください。');return false}
+ $('scaleBasis').value=basis;$('scaleKey').value=String(key.fifths);$('scaleSpan').value=String(span);
  setScaleMode(true);$('scaleOctave').value=String(oct);scaleChange();return true;
 }
+function scaleFromWrittenPitch(midi,name){return scaleFromPitch(midi,name,'written')}
 $('staffSingleMode').onclick=()=>{if(scaleMode)setScaleMode(false)};
 $('staffScaleMode').onclick=()=>{if(scaleMode)return;const n=staffSelection;if(!n){setScaleMode(true);return}scaleFromWrittenPitch(n.midi,n.german)};
 $('scaleLaw').onchange=()=>{staffStop();staffRefresh();if(judgeOn)updateJudgeMode()};
@@ -3912,7 +3918,7 @@ setInterval(()=>{if(freeRec&&!freeEligible(freeRec.key))freeEnd();freeSync()},30
 function setupReviewMixer(t){const x=t.scaleSession;$('utScaleMix').hidden=!x;$('utGuideChoice').hidden=!!x;$('utReviewVoice').checked=true;$('utReviewGuide').checked=true;$('utReviewDrone').checked=!!x?.drones.length;$('utReviewScale').checked=!!x&&x.guide!=='off';$('utReviewClick').checked=false;if(x)droneChoices($('utReviewNotes'),x.root,x.drones.length?x.drones.map(n=>n-x.root):[0]);$('utMixStatus').textContent='';}
 function reviewMixSettings(t,both){return {voice:both,voiceVol:+$('utVoiceVol').value/100,guide:$('utReviewGuide').checked,guideVol:+$('utGuideVol').value/100,drone:$('utReviewDrone').checked,scale:$('utReviewScale').checked,click:$('utReviewClick').checked,droneVol:+$('utDroneVol').value/100,scaleVol:+$('utScaleVol').value/100,clickVol:+$('utClickVol').value/100}}
 function scheduleScaleReview(t,m,offset,begin){const x=t.scaleSession,origin=x.offset||0,beat=x.beat;function play(hz,a,b,vol,click=false){a=Math.max(a,offset);b=Math.min(b,t.duration);if(b<=a||vol<=0)return;const n=click?ctx.createOscillator():instrumentOscillator(ctx,hz,Math.round(69+12*Math.log2(hz/x.ref)),x.voice).source;if(click)n.frequency.value=hz;const g=ctx.createGain(),st=begin+a-offset,en=begin+b-offset,e=Math.min(.01,(b-a)/3);g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(vol,st+e);g.gain.setValueAtTime(vol,en-e);g.gain.linearRampToValueAtTime(0,en);n.connect(g);g.connect(ctx.destination);freeGuide.push(n);n.onended=()=>{n.disconnect();g.disconnect();freeGuide=freeGuide.filter(z=>z!==n)};n.start(st);n.stop(en)}const chosen=droneValues($('utReviewNotes')),notes=chosen.length?chosen:[0];if(m.drone)for(const i of notes)play(scaleHz(x.root+i,x.law,x.root,x.ref),origin,t.duration,.50*m.droneVol/Math.max(1,notes.length));for(let i=Math.max(0,Math.floor((offset-origin)/beat));origin+i*beat<t.duration;i++){const a=origin+i*beat,j=i-x.count;if(m.click)play(i===0?1450:1050,a,a+.035,.18*m.clickVol,true);if(m.scale&&j>=0&&(x.guide!=='once'||j<x.notes.length)){const midi=x.notes[j%x.notes.length];play(scaleHz(midi,x.law,x.root,x.ref),a,a+beat*.92,.46*m.scaleVol)}}}
-const historyHead=$('historyTitle');if(historyHead){const p=document.createElement('p');p.textContent='Ver.1.2.0 — HOME・操作配置・音色共通化・音階の複数持続音と振り返りミキサー';historyHead.parentElement.after(p);const q=document.createElement('p');q.textContent='Ver.1.2.1 — 振り返りの選択音源再生・持続音の修正';historyHead.parentElement.after(q);const r=document.createElement('p');r.textContent='Ver.1.2.2 — バージョン表示・更新検知、モード切替・音名表示・横画面の改善';historyHead.parentElement.after(r);const t=document.createElement('p');t.textContent='Ver.1.2.3 — HOMEの音階カードの名称・説明表示を修正';historyHead.parentElement.after(t);const u=document.createElement('p');u.textContent='Ver.1.2.4 — HOMEの五線譜・音階を統合、選択音から音階へ連携';historyHead.parentElement.after(u)}
+const historyHead=$('historyTitle');if(historyHead){const p=document.createElement('p');p.textContent='Ver.1.2.0 — HOME・操作配置・音色共通化・音階の複数持続音と振り返りミキサー';historyHead.parentElement.after(p);const q=document.createElement('p');q.textContent='Ver.1.2.1 — 振り返りの選択音源再生・持続音の修正';historyHead.parentElement.after(q);const r=document.createElement('p');r.textContent='Ver.1.2.2 — バージョン表示・更新検知、モード切替・音名表示・横画面の改善';historyHead.parentElement.after(r);const t=document.createElement('p');t.textContent='Ver.1.2.3 — HOMEの音階カードの名称・説明表示を修正';historyHead.parentElement.after(t);const u=document.createElement('p');u.textContent='Ver.1.2.4 — HOMEの五線譜・音階を統合、選択音から音階へ連携（単音・和音からは実音基準）';historyHead.parentElement.after(u)}
 const mixer=document.createElement('details');mixer.className='ut-details';mixer.innerHTML=`<summary>再生音源・音量ミキサー</summary><label><input type="checkbox" id="utReviewVoice" checked> 自分の演奏</label><input aria-label="演奏音量" id="utVoiceVol" type="range" min="0" max="100" value="100"><div id="utGuideChoice"><label><input type="checkbox" id="utReviewGuide" checked> 基準音</label><input aria-label="基準音量" id="utGuideVol" type="range" min="0" max="100" value="70"></div><div id="utScaleMix"><label><input type="checkbox" id="utReviewDrone"> 持続音（複数選択可）</label><div id="utReviewNotes" class="ut-notes"></div><input aria-label="持続音量" id="utDroneVol" type="range" min="0" max="100" value="70"><label><input type="checkbox" id="utReviewScale"> 音階の模範音</label><input aria-label="音階音量" id="utScaleVol" type="range" min="0" max="100" value="70"><label><input type="checkbox" id="utReviewClick"> メトロノーム</label><input aria-label="クリック音量" id="utClickVol" type="range" min="0" max="100" value="40"></div><button id="utMixPlay" type="button">▶ 選択した音源で再生</button><p id="utMixStatus" role="status"></p>`;$('freeAudio').after(mixer);$('utMixPlay').onclick=()=>{const t=freeTakes.get(freeShown);if(!t)return;if(!$('utReviewVoice').checked&&!(t.scaleSession?['utReviewDrone','utReviewScale','utReviewClick'].some(id=>$(id).checked):$('utReviewGuide').checked)){$('utMixStatus').textContent='再生する音源を選択してください。';return}if(t.scaleSession&&$('utReviewDrone').checked&&!droneValues($('utReviewNotes')).length)$('utReviewNotes').querySelector('input').checked=true;freePlay($('utReviewVoice').checked,0)};
 function foldNodes(nodes,title){nodes=nodes.filter(Boolean);if(!nodes.length)return;const d=document.createElement('details');d.className='ut-details';const sum=document.createElement('summary');sum.textContent=title;d.append(sum);nodes[0].before(d);for(const n of nodes)d.append(n);return d}
 for(const box of [freeBox,freeMetro]){const suffix=box===freeBox?'':'Metro';foldNodes([$('freeAnalysis'+suffix).parentElement,$('freeAccuracy'+suffix).parentElement],'録音・分析設定')}
@@ -3951,10 +3957,7 @@ toneScaleLink.addEventListener('click',()=>{
  $('staffInstrument').value=inst;$('staffInstrument').onchange();
  if([...$('staffTimbre').options].some(o=>o.value===voice))$('staffTimbre').value=voice;
  $('scaleLaw').value=law;
- const [letter,alter]=parseGermanName(name),li=staffLetters.indexOf(letter);
- const n={letter:li,alter,midi,oct:(midi-staffPC[li]-alter)/12-1};
- const shift=staffShift(inst),d=staffDiatonic(inst);const written=staffSpelledPitch(n,-shift,-d);
- scaleFromWrittenPitch(written.midi,written.german);
+ scaleFromPitch(midi,name,'concert');
 });
 const linkVisibility=()=>{toneScaleLink.hidden=currentScreen()!=='tone'};
 new MutationObserver(linkVisibility).observe(document.body,{attributes:true,attributeFilter:['class']});linkVisibility();
