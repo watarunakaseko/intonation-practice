@@ -113,9 +113,8 @@ def guide_html(model):
     url = guide_url(model)
     brand, heading = model["title"].rsplit(" ", 1)
     cover = (f'<section class="sheet cover" id="cover">{icon("logo", "cover-mark")}'
-             f'<h1><span>{escape(brand)}</span> {escape(heading)}</h1><p class="subtitle">{escape(model["summary"])}</p>'
-             f'<figure class="cover-qr" id="guide-qr">{qr(url, "ULTRA TUNE 開発説明書")}'
-             f'<figcaption><strong>ULTRA TUNE｜開発説明書</strong><br>{link(url)}</figcaption></figure></section>')
+             f'<h1><span>{escape(brand)}</span> {escape(heading)}</h1>'
+             f'<p class="subtitle">{escape(model["summary"])}</p></section>')
     services = [item for group in model["services"] for item in group["items"]]
     arrow = '<div class="arrow" aria-hidden="true">↓</div>'
     development = card(d["owner"], "tint") + arrow
@@ -149,7 +148,7 @@ def guide_html(model):
         practices += f'<p><strong>{heading}</strong>　{escape(" ".join(model["verification"][key]))}</p>'
     practices += "</section>"
     references = '<ul class="references">' + "".join(
-        '<li class="reference">'
+        ('<li class="reference" id="guide-qr">' if entry["url"] == url else '<li class="reference">')
         + qr(entry["url"], entry["label"])
         + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}</div></li>'
         for entry in model["references"]
@@ -355,16 +354,18 @@ def validate_pdf(path, model):
         if link_action and link_action.get("/URI"):
             annotations.append(str(link_action["/URI"]))
     expected = {entry["url"] for entry in model["references"]}
+    if doc.pages[0].get("/Annots") or any(url in texts[0] for url in expected):
+        raise ValueError("The cover must not contain links")
     if set(annotations) != expected or not all(url in texts[5] for url in expected):
         raise ValueError("Some printed URLs or PDF link annotations are missing")
     with tempfile.TemporaryDirectory() as tmp:
-        for page, expected_urls in [(1, {guide_url(model)}), (6, expected)]:
+        for page, expected_urls in [(1, set()), (6, expected)]:
             prefix = Path(tmp) / f"page-{page}"
             subprocess.run(["pdftoppm", "-png", "-r", "220", "-f", str(page), "-l", str(page),
                             "-singlefile", str(path), str(prefix)], check=True, capture_output=True)
             decoded = {c.text for c in zxingcpp.read_barcodes(Image.open(prefix.with_suffix(".png")))}
             if decoded != expected_urls:
-                raise ValueError(f"QR mismatch on PDF page {page}: missing {sorted(expected_urls - decoded)}")
+                raise ValueError(f"QR mismatch on PDF page {page}: missing {sorted(expected_urls - decoded)}, unexpected {sorted(decoded - expected_urls)}")
 
 
 def validate_model(model):
