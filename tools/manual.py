@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Generate the public guide, its PDF, and the versioned product projections."""
 import argparse
+from collections import Counter
 from hashlib import sha256
 from html import escape
+from html.parser import HTMLParser
 from itertools import groupby
 import json
 import os
@@ -25,6 +27,9 @@ MANIFEST = ROOT / "docs/manual-artifacts.json"
 APP_BLOCK = "DEVELOPMENT GUIDE"
 HISTORY_BLOCK = "RELEASE HISTORY"
 CHANGE_BLOCK = "RELEASE ENTRIES"
+LINKS_HEADING = "ULTRA TUNEへのアクセス"
+WEB_URL = re.compile(r"""(?:https?://|(?<![:/])//(?=[\w-]+\.[\w.-]+)|\bwww\.)[^\s<>"'`\\)\]}]+""", re.I)
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 ICON_PATHS = {
     "logo": '<path d="M11 5v17a13 13 0 0 0 26 0V5M24 35v9" stroke-width="5"/>',
     "teacher": '<circle cx="24" cy="12" r="8"/><path d="M9 43V33c0-9 7-13 15-13s15 4 15 13v10M16 34v9m16-9v9"/>',
@@ -92,6 +97,29 @@ def guide_url(model):
     return urljoin(model["appUrl"], model["guidePath"])
 
 
+def public_urls(model):
+    return {model["appUrl"], guide_url(model)}
+
+
+def validate_public_text(text, allowed, source):
+    unexpected = set(WEB_URL.findall(text)) - allowed
+    if unexpected:
+        raise ValueError(f"{source} contains URLs outside the public materials: {sorted(unexpected)}")
+
+
+class PublicHTMLLinks(HTMLParser):
+    def __init__(self, page_url, app_url):
+        super().__init__()
+        self.page_url = page_url
+        self.app_url = app_url
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name in {"href", "src", "action", "formaction", "poster"} and value:
+                if not urljoin(self.page_url, value).startswith(self.app_url):
+                    raise ValueError(f"{self.page_url} contains a link outside ULTRA TUNE: {value}")
+
+
 def pdf_name(model):
     return f'ULTRA_TUNE_Ver.{model["release"]["version"]}_開発説明書.pdf'
 
@@ -151,7 +179,7 @@ def guide_html(model):
         ('<li class="reference" id="guide-qr">' if entry["url"] == url else '<li class="reference">')
         + qr(entry["url"], entry["label"])
         + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}</div></li>'
-        for entry in model["references"]
+        for entry in model["publicReferences"]
     ) + "</ul>"
     content = "\n".join([
         cover,
@@ -159,7 +187,7 @@ def guide_html(model):
         sheet(3, "cycle", "新しい機能ができるまで", "例｜リズムトレーニングの機能追加", cycle),
         sheet(4, "services", "活用している企業とサービス", "開発・公開に使うサービスと、アプリで利用できる機能", service_groups),
         sheet(5, "data", "学校での利用とデータの取扱い", "開発時のAI利用と、利用端末での処理", practices),
-        sheet(6, "links", "関連リンク・参考資料", "公式サイト・開発資料｜URL・QRコード", references),
+        sheet(6, "links", LINKS_HEADING, "Webアプリと開発説明書｜URL・QRコード", references),
     ])
     template = (ROOT / "tools/manual.html").read_text(encoding="utf-8")
     values = {"title": escape(model["title"]), "guide_url": escape(url, quote=True),
@@ -199,13 +227,13 @@ def app_facts(model):
     for title, items in product_groups(model):
         summary = "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>' for i in items)
         sections.append(f"<details><summary>{escape(title)}</summary><ul>{summary}</ul></details>")
-    links = "<ul>" + "".join(f'<li>{link(r["url"], r["label"])}</li>' for r in model["references"]) + "</ul>"
+    links = "<ul>" + "".join(f'<li>{link(r["url"], r["label"])}</li>' for r in model["publicReferences"]) + "</ul>"
     return (f'<section data-help-panel="development" hidden><h3>{escape(model["title"])}</h3>'
             f'<p>確認基準 {escape(baseline(model))}</p>'
             f'<p><a href="./{escape(model["guidePath"])}">開発説明書を開く</a>（PDF・QRコード）</p>'
             f'<details><summary>機能と仕様</summary>{feature_details(model)}</details>'
             + "".join(sections)
-            + f"<details><summary>関連リンク・参考資料</summary>{links}</details></section>")
+            + f"<details><summary>{LINKS_HEADING}</summary>{links}</details></section>")
 
 
 def releases(model):
@@ -254,8 +282,7 @@ def sync_worker(source, model, normalize=False):
 def specification(model):
     lines = [
         "# ULTRA TUNE 現行仕様", "",
-        f"基準は {baseline(model)}。開発説明書と共通の [製品データ](docs/product.json) から生成。",
-        "端末上の検証状況は [TESTING.md](TESTING.md) を参照。", "",
+        f"基準は {baseline(model)}。開発説明書と共通の製品データから生成。", "",
         "## 構成", "", "| パス | 役割 |", "|---|---|",
         "| `index.html` | 画面、CSS、合成音源、練習・録音・分析、アプリ内ガイドと更新履歴 |",
         "| `song-capture.js` | AudioWorklet でモノラル PCM を収集。マイク入力をスピーカーに流さない。 |",
@@ -270,8 +297,8 @@ def specification(model):
     for title, items in product_groups(model):
         lines.extend(("", f"## {title}", ""))
         lines.extend(f'- **{i["title"]}**　{i["text"]}' for i in items)
-    lines.extend(("", "## 関連リンク・参考資料", ""))
-    lines.extend(f'- [{r["label"]}]({r["url"]})' for r in model["references"])
+    lines.extend(("", f"## {LINKS_HEADING}", ""))
+    lines.extend(f'- [{r["label"]}]({r["url"]})' for r in model["publicReferences"])
     lines.extend(("", model["specificationNotes"], ""))
     return "\n".join(lines)
 
@@ -337,10 +364,12 @@ def validate_pdf(path, model):
         if abs(float(page.mediabox.width)-595.28) > 1 or abs(float(page.mediabox.height)-841.89) > 1:
             raise ValueError("PDF must use A4 portrait")
     extracted = subprocess.check_output(["pdftotext", "-layout", str(path), "-"], text=True, encoding="utf-8")
+    expected = public_urls(model)
+    validate_public_text(extracted, expected, "PDF text")
     texts = [re.sub(r"\s+", "", page) for page in extracted.split("\f") if page.strip()]
     normalize = lambda s: re.sub(r"\s+", "", s)
     for title, page in zip([model["title"], "スマートフォンからアプリを開発", "新しい機能ができるまで",
-                            "活用している企業とサービス", "学校での利用とデータの取扱い", "関連リンク・参考資料"], texts):
+                            "活用している企業とサービス", "学校での利用とデータの取扱い", LINKS_HEADING], texts):
         if normalize(title) not in page or "\ufffd" in page:
             raise ValueError(f"Missing or malformed text on PDF page: {title}")
     if len(texts) != 6:
@@ -348,24 +377,24 @@ def validate_pdf(path, model):
     ref = normalize(baseline(model))
     if ref not in texts[4] or any(ref in p for i, p in enumerate(texts) if i != 4):
         raise ValueError("The version and build belong in the verification section only")
-    annotations = []
-    for entry in doc.pages[5].get("/Annots", []):
-        link_action = entry.get_object().get("/A")
-        if link_action and link_action.get("/URI"):
-            annotations.append(str(link_action["/URI"]))
-    expected = {entry["url"] for entry in model["references"]}
-    if doc.pages[0].get("/Annots") or any(url in texts[0] for url in expected):
-        raise ValueError("The cover must not contain links")
-    if set(annotations) != expected or not all(url in texts[5] for url in expected):
-        raise ValueError("Some printed URLs or PDF link annotations are missing")
+    for number, page in enumerate(doc.pages, 1):
+        annotations = Counter(
+            str(entry.get_object().get("/A", {}).get("/URI", ""))
+            for entry in page.get("/Annots", [])
+        )
+        if annotations != Counter(expected if number == 6 else ()):
+            raise ValueError(f"Unexpected or missing PDF link annotations on page {number}: {annotations}")
+    if not all(url in texts[5] for url in expected) or any(url in text for text in texts[:5] for url in expected):
+        raise ValueError("Both public URLs must appear in print on the last page only")
     with tempfile.TemporaryDirectory() as tmp:
-        for page, expected_urls in [(1, set()), (6, expected)]:
+        for page in range(1, 7):
             prefix = Path(tmp) / f"page-{page}"
             subprocess.run(["pdftoppm", "-png", "-r", "220", "-f", str(page), "-l", str(page),
                             "-singlefile", str(path), str(prefix)], check=True, capture_output=True)
-            decoded = {c.text for c in zxingcpp.read_barcodes(Image.open(prefix.with_suffix(".png")))}
-            if decoded != expected_urls:
-                raise ValueError(f"QR mismatch on PDF page {page}: missing {sorted(expected_urls - decoded)}, unexpected {sorted(decoded - expected_urls)}")
+            with Image.open(prefix.with_suffix(".png")) as image:
+                decoded = Counter(c.text for c in zxingcpp.read_barcodes(image))
+            if decoded != Counter(expected if page == 6 else ()):
+                raise ValueError(f"Unexpected or missing QR codes on PDF page {page}: {decoded}")
 
 
 def validate_model(model):
@@ -375,13 +404,14 @@ def validate_model(model):
         raise ValueError("Invalid release version, build, or change summary")
     if model["guidePath"] != "development-guide/":
         raise ValueError("The public manual route is development-guide/")
-    urls = [entry["url"] for entry in model["references"]]
-    if len(urls) != len(set(urls)) or not {guide_url(model), model["appUrl"]}.issubset(urls):
-        raise ValueError("The app and guide must have their own reference entries")
+    urls = [entry["url"] for entry in model["publicReferences"]]
+    if Counter(urls) != Counter(public_urls(model)):
+        raise ValueError("Public references must link only to ULTRA TUNE and its guide, once each")
     for url in urls:
         parts = urlsplit(url)
-        if parts.scheme != "https" or not parts.netloc or parts.query or parts.fragment:
+        if parts.scheme != "https" or not parts.hostname or parts.username or not parts.path.endswith("/") or parts.query or parts.fragment:
             raise ValueError(f"Use a canonical HTTPS URL without parameters: {url}")
+    validate_public_text(json.dumps(model, ensure_ascii=False), public_urls(model), "Product data")
 
 
 def main():
@@ -411,6 +441,12 @@ def main():
         ROOT / "SPECIFICATION.md": specification(model).encode("utf-8"),
         GUIDE / "index.html": html,
     }
+    allowed = public_urls(model)
+    for path, page_url in [(app, model["appUrl"]), (GUIDE / "index.html", guide_url(model))]:
+        page = outputs[path].decode("utf-8")
+        validate_public_text(page, allowed | {SVG_NAMESPACE}, path.name)
+        PublicHTMLLinks(page_url, model["appUrl"]).feed(page)
+    validate_public_text(outputs[ROOT / "SPECIFICATION.md"].decode("utf-8"), allowed, "Specification")
     sync_documents(model, outputs)
     pdf = GUIDE / pdf_name(model)
     if args.write:
