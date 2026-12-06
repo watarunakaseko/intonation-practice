@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<link rel="canonical" href="{{guide_url}}">
+<meta name="description" content="ULTRA TUNE の開発・公開、仕様とデータの取扱い、関連資料をまとめた説明書。">
+<style>
+:root{color-scheme:light;--ink:#172b40;--muted:#40566a;--teal:#007980;--pale:#e5f2f2;--blue:#244f92;--wash:#ebf1f7;--line:#ccd9e4}
+*{box-sizing:border-box}
+body{margin:0;background:#e9eef3;color:var(--ink);font:16px/1.65 "Noto Sans CJK JP",system-ui,sans-serif}
+a{color:#204f8a;text-underline-offset:.18em}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.toolbar{position:sticky;top:0;z-index:2;background:#f8fafc;border-bottom:1px solid var(--line);padding:10px 16px}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:860px;margin:auto}
+.controls>a,.controls>button{display:inline-flex;align-items:center;min-height:42px;border:1px solid #8c9eb3;padding:6px 12px;border-radius:8px;background:#fff;color:#163c66;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;text-decoration:none}
+.controls .primary{background:#173e67;color:#fff;border-color:#173e67}
+.controls .home{margin-right:auto}
+#copy-status{margin:0 auto;max-width:860px;color:#16565d;font-size:.9rem}
+#copy-fallback{max-width:860px;margin:6px auto 0}
+#copy-fallback input{width:100%;padding:8px;font:inherit}
+main{max-width:880px;margin:0 auto;padding:18px 12px 40px}
+.sheet{display:flex;flex-direction:column;min-width:0;margin-bottom:16px;padding:clamp(20px,5vw,48px);border-top:5px solid var(--teal);background:#fff;border-radius:0 0 12px 12px}
+.sheet header{border-bottom:1px solid var(--line);margin-bottom:18px;padding-bottom:10px}
+.kicker{margin:0 0 5px;color:var(--teal);font-size:.77em;font-weight:800;letter-spacing:.1em}
+h1,h2,h3,p{margin:0}
+h2{margin-bottom:4px;font-size:clamp(1.35rem,4vw,2rem);line-height:1.32}
+h3{font-size:1.06em;line-height:1.35}
+.subtitle{color:var(--muted);font-size:.93em}
+.sheet footer{display:flex;justify-content:space-between;gap:12px;margin-top:24px;padding-top:9px;border-top:1px solid var(--line);color:var(--muted);font-size:.75em}
+.cover{min-height: min(76vh,820px);align-items:center;justify-content:center;text-align:center;background:#f2f5f8;border-color:#164b95}
+.cover-mark{width:94px;color:#0049d5;margin-bottom:14px}
+.cover h1{max-width:100%;font-size:clamp(1.8rem,7vw,3.45rem);line-height:1.25}
+.cover h1 span{display:block;margin-bottom:10px;font-size:.56em;letter-spacing:.13em}
+.cover .subtitle{margin-top:12px}
+.cover-qr{margin-top:32px;max-width:100%;scroll-margin-top:110px}
+.cover-qr svg{width:120px;height:120px}
+.cover-qr figcaption a{font-size:.84em;overflow-wrap:anywhere}
+.icon{width:42px;height:42px;flex:none;color:var(--teal)}
+.card{display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:10px;background:var(--wash)}
+.card p{color:var(--muted);font-size:.91em;margin-top:3px}
+.tint{background:var(--pale)}
+.blue,.blue .icon{color:var(--blue)}
+.violet .icon{color:#664291}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.arrow{text-align:center;color:var(--teal);font-size:1.35em;line-height:1.1;padding:4px 0}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.flow .card{flex-direction:column;align-items:flex-start;gap:5px}
+.flow .card+.card{position:relative}
+.flow .card+.card::before{content:"→";position:absolute;left:-12px;top:42%;color:var(--teal);font-weight:800}
+.cycle{display:grid;gap:9px;list-style:none;counter-reset:steps;margin:0;padding:0}
+.cycle li{counter-increment:steps}
+.cycle li .card::before{content:counter(steps,decimal-leading-zero);color:var(--teal);font-size:1.25em;font-weight:800}
+.note{margin-top:14px;padding:11px 14px;border-radius:8px;background:var(--pale);color:var(--ink)}
+.service-col{padding:12px;background:var(--pale);border-radius:10px}
+.service-col.blue{background:#e8eef9}
+.service-col .card{margin-top:8px;background:#fff}
+.service-col .icon{width:33px;height:33px}
+.service-note{margin-top:12px;color:var(--muted);font-size:.9em}
+.features{margin-top:18px}
+.features ul{margin:8px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 14px}
+.features li{border-bottom:1px solid var(--line);padding:5px 0;font-size:.87em}
+.features li span{display:block;color:var(--muted)}
+.details-web{margin-top:12px}
+.details-web summary{cursor:pointer;font-weight:700}
+.details-web dl dt{font-weight:700;margin-top:8px}
+.details-web dl dd{margin:2px 0 8px}
+.data-block{margin-top:9px}
+.data-block .card{align-items:flex-start}
+.data-block p{font-size:.88em}
+.safety{background:#fcf0df}
+.safety .icon{color:#925118}
+.verification{margin-top:13px;padding-top:8px;border-top:1px solid var(--line);font-size:.83em}
+.verification p+p{margin-top:3px}
+.references{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.reference{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;padding:6px 12px;border-radius:8px;background:var(--wash);scroll-margin-top:110px}
+.reference svg{width:56px;height:56px;display:block}
+.reference strong{display:block;font-size:.95em}
+.reference a{display:block;font-size:.82em;overflow-wrap:anywhere}
+@media(max-width:560px){
+ .controls .home{margin-right:0}
+ .controls>a,.controls>button{min-height:38px;padding:5px 9px;font-size:.79rem}
+ main{padding:12px 9px 24px}
+ .sheet{padding:18px 14px}
+ .sheet header{margin-bottom:13px}
+ .cover-qr{scroll-margin-top:170px}
+ .card{gap:10px;padding:10px}
+ .icon{width:33px;height:33px}
+ .service-col{padding:9px}
+ .service-col .card{align-items:flex-start;flex-direction:column;gap:5px}
+ .flow{grid-template-columns:1fr;gap:7px}
+ .flow .card{flex-direction:row;align-items:center;gap:10px}
+ .flow .card+.card::before{display:none}
+ .reference{gap:8px;padding:6px 8px}
+}
+@page{size:A4 portrait;margin:10mm 11mm}
+@media print{
+ html,body{margin:0;padding:0;background:#fff;color:var(--ink);font-size:10.5pt;line-height:1.52;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .toolbar,.details-web{display:none!important}
+ main{max-width:none;margin:0;padding:0}
+ .sheet{break-after:page;margin:0;min-height:276mm;padding:8mm 7mm 5mm;border-radius:0;border-top-width:1mm}
+ .sheet:last-child{break-after:auto}
+ .sheet header{margin-bottom:12px}
+ .sheet footer{margin-top:auto;padding-top:7px}
+ .sheet h2{font-size:20pt}
+ .cover h1{font-size:32pt}
+ .cover-mark{width:100px}
+ .cover-qr{margin-top:40px}
+ .cover-qr svg{width:126px;height:126px}
+ .card{padding:9px 12px;break-inside:avoid}
+ #development .card{min-height:32mm}
+ #development .icon,#cycle .icon{width:50px;height:50px}
+ #development .arrow{padding:3mm 0}
+ .cycle{gap:3mm}
+ .cycle .card{min-height:24mm}
+ .flow{gap:11px}
+ .note,.verification{break-inside:avoid}
+ .reference{padding:3px 9px;gap:8px;break-inside:avoid}
+ .reference svg{width:62px;height:62px}
+ .references{gap:4px}
+ .service-col .card{flex-direction:row}
+}
+</style>
+</head>
+<body>
+<header class="toolbar" aria-label="共有と保存">
+ <nav class="controls" aria-label="開発説明書の操作">
+  <a class="home" href="../">ULTRA TUNE に戻る</a>
+  <a class="primary" href="{{pdf_href}}" download="{{pdf_name}}">PDFを保存</a>
+  <button id="copy-url" type="button">URLをコピー</button>
+  <a href="#guide-qr">QRコード</a>
+ </nav>
+ <p id="copy-status" role="status"></p>
+ <div id="copy-fallback" hidden><input id="manual-url" type="url" aria-label="開発説明書の公開URL" value="{{guide_url}}" readonly></div>
+</header>
+<main>
+{{content}}
+</main>
+<script>
+const copy = document.getElementById('copy-url');
+const status = document.getElementById('copy-status');
+const fallback = document.getElementById('copy-fallback');
+const url = document.getElementById('manual-url');
+copy.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(url.value);
+    fallback.hidden = true;
+    status.textContent = '開発説明書のURLをコピーしました。';
+  } catch {
+    fallback.hidden = false;
+    status.textContent = 'URLを選択して手動でコピーしてください。';
+    url.focus();
+    url.select();
+  }
+});
+</script>
+</body>
+</html>

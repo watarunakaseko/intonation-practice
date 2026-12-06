@@ -1,0 +1,4 @@
+qrcode==8.2
+pypdf==6.4.1
+Pillow==11.3.0
+zxing-cpp==2.3.0
