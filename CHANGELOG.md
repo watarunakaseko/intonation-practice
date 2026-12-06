@@ -1,11 +1,13 @@
 # ULTRA TUNE 更新履歴
 
-基準は Ver.1.4.9（Build 157）の [main スナップショット](https://github.com/watarunakaseko/intonation-practice/tree/e73197cf6ce36fbc5046d405a05a89ecd2c9f817)。アプリ内履歴にある版はその記載を採録し、Git 履歴で補足した。「—」は対応する版名のコミット件名が確認できなかったことを示す。アプリ内に記載のない更新日は補っていない。複数のコミットが同じ版名を持つ場合は併記した。
+基準は Ver.1.4.11（Build 159）。アプリ内履歴にある版はその記載を採録し、Git 履歴で補足した。「—」は対応する版名のコミット件名が確認できなかったことを示す。アプリ内に記載のない更新日は補っていない。複数のコミットが同じ版名を持つ場合は併記した。
 
 ## Ver.1.4系
 
 | バージョン | 変更内容 | 確認元 |
 |---|---|---|
+| 1.4.11（Build 159） | ホームとモード切替に ULTRA BASICS の入口を追加。練習メニューは準備中。 | アプリ内履歴 |
+| 1.4.10（Build 158） | 再録音で基準音の開始設定を引き継ぎ、鍵盤の初期音色を B♭クラリネットに設定。リズムにガイド線付き再試行、結果への自動移動、番号つきの音符の振り返りを追加し、タッチ操作とキー案内を改善。ソルフェージュに練習選択画面を追加。 | アプリ内履歴・[PR #5](https://github.com/watarunakaseko/intonation-practice/pull/5) |
 | 1.4.9（Build 157） | 自動更新に使うビルド番号を統一。リズム練習の案内で元素材36小節と出題候補34小節を区別。 | アプリ内履歴・[PR #2](https://github.com/watarunakaseko/intonation-practice/pull/2) |
 | 1.4.8（Build 156） | リズム練習の演奏キーをA〜Z・スペースに拡大。事前設定不要で、使用可能キーの図を追加。 | アプリ内履歴・[eb8a187](https://github.com/watarunakaseko/intonation-practice/commit/eb8a187) |
 | 1.4.7 | リズム練習でキー入力の後着優先に対応。練習結果のお手本・自分の演奏の同時比較再生（高音・低音）を追加。 | アプリ内履歴・[232113e](https://github.com/watarunakaseko/intonation-practice/commit/232113e) |
@@ -162,4 +164,4 @@ Ver.1.4.1 と Ver.1.4.5 はアプリ内履歴で確認した。Ver.1.4.3 は確�
 | 5 | — | 「音律を聴き比べる」ボタンを削除し、操作画面を整理しました。 | — |
 | 4 | — | 単音・長3・短3の切り替え時に、再生中の音も即座に切り替わるよう改善しました。 | — |
 
-[アプリ内履歴の HTML](https://github.com/watarunakaseko/intonation-practice/blob/eb8a187/index.html#L1484) · [Git のコミット履歴](https://github.com/watarunakaseko/intonation-practice/commits/eb8a1876b47b4bc00303a1f671f240f5b80c561e/)
+[アプリ内履歴の HTML](index.html) · [Git のコミット履歴](https://github.com/watarunakaseko/intonation-practice/commits/main/)
