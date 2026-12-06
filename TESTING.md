@@ -1,6 +1,6 @@
 # ULTRA TUNE テスト手順
 
-対象は Ver.1.4.12（Build 160）を基準とする。現行ツリーにはテストコード、パッケージ定義、テストコマンド、テスト用 GitHub Actions 設定が見当たらない。GitHub Pages の [デプロイ記録](https://github.com/watarunakaseko/intonation-practice/actions/runs/47363183952) は確認済み。専用ステージングの有無は未確認。
+対象は Ver.1.4.13（Build 161）を基準とする。開発説明書の生成と整合性チェックは下記の手順を使う。アプリ機能は手動回帰チェックも行う。GitHub Pages の [デプロイ記録](https://github.com/watarunakaseko/intonation-practice/actions/runs/47363183952) は確認済み。専用ステージングの有無は未確認。
 
 ## ローカルでの起動
 
@@ -48,3 +48,13 @@ Ver.1.4.9 では Chromium の検証用 HTTPS で Build 156 から 157 への更�
 Ver.1.4.11 では Chromium のスマホ相当の縦横画面とPC画面で ULTRA BASICS の出入りと既存モードの切り替えを確認した。検証用 HTTPS で Build 158 から 159 への更新、同一版での再読み込み抑止、キャッシュ作成とオフライン再表示を確認した。iPhone 実機での個別の動作検証は未実施。
 
 Ver.1.4.12 では Chromium のスマホ相当の縦・横画面とPC画面で、共有リンクのコピー、コピーを拒否された場合の手動コピー用URLの表示、上部ボタンの収まりを確認した。検証用 HTTPS で Build 159 から 160 への更新を確認した。iPhone のホーム画面から起動した状態での実機検証は未実施。
+
+## 開発説明書の生成と検証
+
+1. `docs/product.json` の版、仕様、開発・公開の流れ、データ取扱い、確認事項、関連リンクを変更内容・コードに照らして確認する。確認した範囲を `review.scope` に記録する。
+2. Python 3.12、Chromium または Google Chrome、日本語の Noto Sans CJK、Poppler（`pdftoppm`）を用意する。仮想環境で `python -m pip install -r tools/requirements-manual.txt -r tools/requirements-manual-build.txt` を実行する。
+3. 対象コードの変更に伴って説明を照合したら `python tools/manual.py --write --record-review` でバージョン、アプリ内の開発情報、仕様書、履歴、Web説明書、印刷用PDFを生成する。共通データや見た目だけを変更した場合は `--write` で再生成する。生成済みの箇所は直接編集しない。
+4. `python tools/manual.py --check` で生成漏れ、版の整合性、参照するコードの変更、PDFのページ数・用紙・文字・リンク、印刷したQRの読み取りを確認する。PRでも同じチェックが動く。さらに縦横のブラウザ表示とPDF各ページを目視し、改ページ、文字間隔、URLの折り返し、図解の重なりを確認する。
+5. 開発説明書の直リンク、アプリ内の導線、正式URLのコピーとコピー拒否時の手動選択、PDFのダウンロード名を確認する。検証先で公開URLをコピーして表示が一致することを確認する。
+
+Ver.1.4.13 では説明書とPDFの連動、画面幅ごとの表示、共有とPDF出力を Chromium および静的検査で確認した。実機での印刷、端末・学校環境での網羅検証は未実施。

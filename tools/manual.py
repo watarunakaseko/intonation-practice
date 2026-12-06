@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Generate the public guide, its PDF, and the versioned product projections."""
+import argparse
+from hashlib import sha256
+from html import escape
+from itertools import groupby
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from urllib.parse import quote, urljoin, urlsplit
+
+import qrcode
+from PIL import Image
+from pypdf import PdfReader
+import zxingcpp
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL = ROOT / "docs/product.json"
+GUIDE = ROOT / "development-guide"
+MANIFEST = ROOT / "docs/manual-artifacts.json"
+APP_BLOCK = "DEVELOPMENT GUIDE"
+HISTORY_BLOCK = "RELEASE HISTORY"
+CHANGE_BLOCK = "RELEASE ENTRIES"
+ICON_PATHS = {
+    "logo": '<path d="M11 5v17a13 13 0 0 0 26 0V5M24 35v9" stroke-width="5"/>',
+    "teacher": '<circle cx="24" cy="12" r="8"/><path d="M9 43V33c0-9 7-13 15-13s15 4 15 13v10M16 34v9m16-9v9"/>',
+    "phone": '<rect x="13" y="3" width="22" height="42" rx="4"/><path d="M13 10h22M13 37h22m-13 4h4M19 22h10m-5-5v10"/>',
+    "chat": '<path d="M8 7h32a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H22L12 43v-8H8a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4z"/><path d="M14 21h2m7 0h2m7 0h2"/>',
+    "code": '<rect x="4" y="5" width="40" height="37" rx="5"/><path d="M4 15h40m-26 7-6 5 6 5m12-10 6 5-6 5m-4-12-4 14"/>',
+    "repository": '<path d="M8 7h28a5 5 0 0 1 5 5v19H13a5 5 0 0 0 0 10h29M8 7v28m8-21h17m-17 8h17m-17 14h25"/>',
+    "web": '<rect x="4" y="7" width="40" height="34" rx="5"/><path d="M4 16h40m-34-4h1m5 0h1m-4 13 5 7 6-9 6 9 5-7"/>',
+    "music": '<path d="M7 35h34M7 41h34M23 29V6l15 5v6l-15-4"/><ellipse cx="17" cy="30" rx="6" ry="4"/>',
+    "mic": '<rect x="17" y="3" width="14" height="27" rx="7"/><path d="M11 21v2a13 13 0 0 0 26 0v-2M24 36v8m-8 0h16"/>',
+    "wave": '<path d="M4 24h4m4-7v14m6-21v28m6-34v40m6-34v28m6-21v14m4-7h4"/>',
+    "graph": '<rect x="4" y="6" width="40" height="36" rx="4"/><path d="M9 34l8-9 8 4 10-13 4 6M9 37h30"/>',
+    "globe": '<circle cx="24" cy="24" r="19"/><ellipse cx="24" cy="24" rx="9" ry="19"/><path d="M6 18h36M6 30h36"/>',
+    "check": '<rect x="7" y="6" width="34" height="36" rx="4"/><path d="m15 23 6 6 12-13m-18 20h18"/>',
+}
+
+
+def icon(name, css="icon"):
+    return (f'<svg class="{css}" viewBox="0 0 48 48" aria-hidden="true" '
+            'fill="none" stroke="currentColor" stroke-width="2.4" '
+            f'stroke-linecap="round" stroke-linejoin="round">{ICON_PATHS[name]}</svg>')
+
+
+def card(item, css=""):
+    picture = icon(item["icon"]) if "icon" in item else ""
+    return (f'<div class="card {css}">{picture}<div><h3>{escape(item["title"])}</h3>'
+            f'<p>{escape(item["text"])}</p></div></div>')
+
+
+def link(url, text=None):
+    return f'<a href="{escape(url, quote=True)}">{escape(text or url)}</a>'
+
+
+def qr(url, label):
+    encoder = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=4)
+    encoder.add_data(url)
+    encoder.make(fit=True)
+    matrix = encoder.get_matrix()
+    span = len(matrix)
+    runs = []
+    for y, row in enumerate(matrix):
+        for dark, group in groupby(enumerate(row), key=lambda cell: cell[1]):
+            cells = list(group)
+            if dark:
+                x = cells[0][0]
+                w = len(cells)
+                runs.append(f"M{x} {y}h{w}v1h-{w}z")
+    path = "".join(runs)
+    return (f'<svg viewBox="0 0 {span} {span}" role="img" '
+            f'aria-label="{escape(label, quote=True)} のQRコード" shape-rendering="crispEdges">'
+            f'<path fill="#fff" d="M0 0h{span}v{span}H0z"/><path d="{path}"/></svg>')
+
+
+def footer(page):
+    return f'<footer><span>ULTRA TUNE ｜ 開発説明書</span><span>{page} / 6</span></footer>'
+
+
+def sheet(page, anchor, title, subtitle, body):
+    return (f'<section class="sheet" id="{anchor}"><header><p class="kicker">ULTRA TUNE / DEVELOPMENT GUIDE</p>'
+            f'<h2>{escape(title)}</h2><p class="subtitle">{escape(subtitle)}</p></header>'
+            f'{body}{footer(page)}</section>')
+
+
+def guide_url(model):
+    return urljoin(model["appUrl"], model["guidePath"])
+
+
+def pdf_name(model):
+    return f'ULTRA_TUNE_Ver.{model["release"]["version"]}_開発説明書.pdf'
+
+
+def baseline(model):
+    r = model["release"]
+    return f'Ver.{r["version"]}（Build {r["build"]}）'
+
+
+def feature_details(model):
+    return "<dl>" + "".join(
+        f'<dt>{escape(item["title"])}</dt><dd>{escape(item["detail"])}</dd>'
+        for item in model["features"]
+    ) + "</dl>"
+
+
+def guide_html(model):
+    d, data = model["development"], model["dataPractices"]
+    url = guide_url(model)
+    brand, heading = model["title"].rsplit(" ", 1)
+    cover = (f'<section class="sheet cover" id="cover">{icon("logo", "cover-mark")}'
+             f'<h1><span>{escape(brand)}</span> {escape(heading)}</h1><p class="subtitle">{escape(model["summary"])}</p>'
+             f'<figure class="cover-qr" id="guide-qr">{qr(url, "ULTRA TUNE 開発説明書")}'
+             f'<figcaption><strong>ULTRA TUNE｜開発説明書</strong><br>{link(url)}</figcaption></figure></section>')
+    services = [item for group in model["services"] for item in group["items"]]
+    arrow = '<div class="arrow" aria-hidden="true">↓</div>'
+    development = card(d["owner"], "tint") + arrow
+    development += '<div class="split">' + card(services[0]) + card(services[1], "violet") + "</div>" + arrow
+    development += '<div class="split">' + card(services[3], "blue") + card(services[2], "blue") + "</div>" + arrow
+    development += card(d["audience"], "tint")
+    cycle = '<ol class="cycle">' + "".join(f"<li>{card(item)}</li>" for item in d["phases"]) + "</ol>"
+    cycle += f'<p class="note">{escape(d["approval"])}</p>'
+
+    service_groups = '<div class="split">' + "".join(
+        f'<section class="service-col {escape(group["tone"])}"><h3>{escape(group["title"])}</h3>'
+        + "".join(card(item, "violet" if item["icon"] == "code" else "") for item in group["items"])
+        + "</section>" for group in model["services"]
+    ) + "</div>"
+    service_groups += f'<p class="service-note">{escape(model["serviceNote"])}</p>'
+    service_groups += '<div class="features"><h3>現在の機能</h3><ul>' + "".join(
+        f'<li><strong>{escape(item["title"])}</strong><span>{escape(item["summary"])}</span></li>'
+        for item in model["features"]
+    ) + "</ul></div>"
+    service_groups += '<details class="details-web"><summary>各機能の仕様</summary>' + feature_details(model) + "</details>"
+
+    practices = '<div class="split">' + card(d["owner"], "tint") + card(data["account"], "blue") + "</div>"
+    practices += '<section class="data-block"><h3>利用端末のブラウザ内</h3><div class="flow">' + "".join(
+        card(item) for item in data["flow"]
+    ) + "</div></section>"
+    practices += '<section class="data-block">' + card(data["storage"]) + "</section>"
+    practices += '<section class="data-block">' + card(data["network"], "blue") + "</section>"
+    practices += '<section class="data-block">' + card(data["safety"], "safety") + "</section>"
+    practices += f'<section class="verification"><h3>確認基準</h3><p>{escape(baseline(model))}</p>'
+    for heading, key in (("確認済み", "confirmed"), ("未確認", "unverified")):
+        practices += f'<p><strong>{heading}</strong>　{escape(" ".join(model["verification"][key]))}</p>'
+    practices += "</section>"
+    references = '<ul class="references">' + "".join(
+        '<li class="reference">'
+        + qr(entry["url"], entry["label"])
+        + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}</div></li>'
+        for entry in model["references"]
+    ) + "</ul>"
+    content = "\n".join([
+        cover,
+        sheet(2, "development", "スマートフォンからアプリを開発", "音楽科教員が主体となり、クラウド上のサービスを活用", development),
+        sheet(3, "cycle", "新しい機能ができるまで", "例｜リズムトレーニングの機能追加", cycle),
+        sheet(4, "services", "活用している企業とサービス", "開発・公開に使うサービスと、アプリで利用できる機能", service_groups),
+        sheet(5, "data", "学校での利用とデータの取扱い", "開発時のAI利用と、利用端末での処理", practices),
+        sheet(6, "links", "関連リンク・参考資料", "公式サイト・開発資料｜URL・QRコード", references),
+    ])
+    template = (ROOT / "tools/manual.html").read_text(encoding="utf-8")
+    values = {"title": escape(model["title"]), "guide_url": escape(url, quote=True),
+              "pdf_name": escape(pdf_name(model), quote=True), "pdf_href": quote(pdf_name(model)), "content": content}
+    return re.sub(r"\{\{(\w+)\}\}", lambda match: values[match[1]], template)
+
+
+def generated_block(text, name, value):
+    start = f"<!-- BEGIN GENERATED {name} -->" if name != HISTORY_BLOCK else f"// BEGIN GENERATED {name}"
+    end = f"<!-- END GENERATED {name} -->" if name != HISTORY_BLOCK else f"// END GENERATED {name}"
+    return replace_once(text, re.escape(start) + r".*?" + re.escape(end), f"{start}\n{value}\n{end}", re.S)
+
+
+def replace_once(text, pattern, substitution, flags=0):
+    result, count = re.subn(pattern, lambda _: substitution, text, flags=flags)
+    if count != 1:
+        raise ValueError(f"Expected one match for {pattern!r}, found {count}")
+    return result
+
+
+def product_groups(model):
+    d, practices = model["development"], model["dataPractices"]
+    return [
+        ("開発と公開", [d["owner"], *d["phases"], {"title": "公開の承認", "text": d["approval"]}]),
+        ("利用サービス", [item for group in model["services"] for item in group["items"]]
+         + [{"title": "開発時と利用時", "text": model["serviceNote"]}]),
+        ("データの取扱い", [practices["account"], *practices["flow"], practices["storage"], practices["network"], practices["safety"]]),
+        ("確認したこと・未確認のこと", [
+            {"title": "確認済み", "text": " ".join(model["verification"]["confirmed"])},
+            {"title": "未確認", "text": " ".join(model["verification"]["unverified"])},
+        ]),
+    ]
+
+
+def app_facts(model):
+    sections = []
+    for title, items in product_groups(model):
+        summary = "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>' for i in items)
+        sections.append(f"<details><summary>{escape(title)}</summary><ul>{summary}</ul></details>")
+    links = "<ul>" + "".join(f'<li>{link(r["url"], r["label"])}</li>' for r in model["references"]) + "</ul>"
+    return (f'<section data-help-panel="development" hidden><h3>{escape(model["title"])}</h3>'
+            f'<p>確認基準 {escape(baseline(model))}</p>'
+            f'<p><a href="./{escape(model["guidePath"])}">開発説明書を開く</a>（PDF・QRコード）</p>'
+            f'<details><summary>機能と仕様</summary>{feature_details(model)}</details>'
+            + "".join(sections)
+            + f"<details><summary>関連リンク・参考資料</summary>{links}</details></section>")
+
+
+def releases(model):
+    return [model["release"], *model.get("previousReleases", [])]
+
+
+def sync_app(source, model, normalize=False):
+    release = model["release"]
+    version = "@version" if normalize else release["version"]
+    build = "@build" if normalize else release["build"]
+    v = r"(?:\d+\.\d+\.\d+|@version)"
+    b = r"(?:\d+|@build)"
+    for pattern, value in [
+        (rf'<meta name="app-version" content="{b}">', f'<meta name="app-version" content="{build}">'),
+        (rf'<meta name="app-release" content="{v}">', f'<meta name="app-release" content="{version}">'),
+        (rf'<!-- PROTOTYPE v{b}: legacy update detection marker \(internal build\) -->',
+         f'<!-- PROTOTYPE v{build}: legacy update detection marker (internal build) -->'),
+        (rf'<div class="utSplashVersion">Ver\.{v}</div>', f'<div class="utSplashVersion">Ver.{version}</div>'),
+        (rf'<span class="brand-version">{v}</span>', f'<span class="brand-version">{version}</span>'),
+        (rf'<span>ULTRA TUNE · Ver\.{v}</span>', f'<span>ULTRA TUNE · Ver.{version}</span>'),
+        (rf"const APP_RELEASE='{v}';", f"const APP_RELEASE='{version}';"),
+        (rf"const APP_BUILD={b};", f"const APP_BUILD={build};"),
+        (r"const publicAppURL='[^']+';", f"const publicAppURL='{model['appUrl']}';"
+         if not normalize else "const publicAppURL='@public-url';"),
+        (r'data-development-guide href="[^"]+"', f'data-development-guide href="./{escape(model["guidePath"])}"'
+         if not normalize else 'data-development-guide href="@guide-path"'),
+    ]:
+        source = replace_once(source, pattern, value)
+    history = []
+    if not normalize:
+        for row in reversed(releases(model)):
+            line = f'Ver.{row["version"]}（Build {row["build"]}） — {row["change"]}'
+            history.append(f"addReleaseHistory({json.dumps(line, ensure_ascii=False)});")
+    source = generated_block(source, HISTORY_BLOCK, "\n".join(history))
+    return generated_block(source, APP_BLOCK, "" if normalize else app_facts(model))
+
+
+def sync_worker(source, model, normalize=False):
+    r = model["release"]
+    version = "@version" if normalize else r["version"]
+    build = "@build" if normalize else str(r["build"])
+    source = replace_once(source, r"^/\* ULTRA TUNE [\d.]+ \(build \d+\)(?=[:,])", f"/* ULTRA TUNE {version} (build {build})")
+    return replace_once(source, r"const CACHE_NAME = 'intonation-nav-v\d+';", f"const CACHE_NAME = 'intonation-nav-v{build}';")
+
+
+def specification(model):
+    lines = [
+        "# ULTRA TUNE 現行仕様", "",
+        f"基準は {baseline(model)}。開発説明書と共通の [製品データ](docs/product.json) から生成。",
+        "端末上の検証状況は [TESTING.md](TESTING.md) を参照。", "",
+        "## 構成", "", "| パス | 役割 |", "|---|---|",
+        "| `index.html` | 画面、CSS、合成音源、練習・録音・分析、アプリ内ガイドと更新履歴 |",
+        "| `song-capture.js` | AudioWorklet でモノラル PCM を収集。マイク入力をスピーカーに流さない。 |",
+        "| `sw.js` | HTTPS で登録。対象をネットワーク優先で取得し、通信障害時はキャッシュまたは再試行案内を返す。 |",
+        "| `songs/` | 曲カタログ、MusicXML、譜面画像と位置情報 JSON |",
+        "| `staff/`、`guide/` | 五線譜、音程判定例、色覚シミュレーション画像 |",
+        "| `icon.svg`、`logo.svg`、`apple-touch-icon.png` | アイコン・ロゴ |",
+        "| `development-guide/` | 開発説明書の公開ページと印刷用PDF |", "",
+        "## 現行コードで確認した機能", "", "| 画面・機能 | 動作 |", "|---|---|",
+    ]
+    lines.extend(f'| {i["title"]} | {i["detail"]} |' for i in model["features"])
+    for title, items in product_groups(model):
+        lines.extend(("", f"## {title}", ""))
+        lines.extend(f'- **{i["title"]}**　{i["text"]}' for i in items)
+    lines.extend(("", "## 関連リンク・参考資料", ""))
+    lines.extend(f'- [{r["label"]}]({r["url"]})' for r in model["references"])
+    lines.extend(("", model["specificationNotes"], ""))
+    return "\n".join(lines)
+
+
+def sync_documents(model, outputs):
+    r = model["release"]
+    version_match = r"Ver\.\d+\.\d+\.\d+（Build \d+）"
+    next_version = f'Ver.{r["nextVersion"]}（Build {r["nextBuild"]}）'
+    published = baseline(model)
+    for name, pattern, text in [
+        ("AGENTS.md", rf"- 現在の正式版は \*\*{version_match}\*\*。次回の機能修正は \*\*{version_match}\*\* を使用する。",
+         f"- 現在の正式版は **{published}**。次回の機能修正は **{next_version}** を使用する。"),
+        ("ROADMAP.md", rf"現行の正式版は {version_match}。次回の開発は {version_match}から開始する。",
+         f"現行の正式版は {published}。次回の開発は {next_version}から開始する。"),
+        ("TESTING.md", rf"対象は {version_match}を基準とする。", f"対象は {published}を基準とする。"),
+        ("CHANGELOG.md", rf"基準は {version_match}。", f"基準は {published}。"),
+    ]:
+        path = ROOT / name
+        source = replace_once(path.read_text(encoding="utf-8"), pattern, text)
+        if name == "CHANGELOG.md":
+            entries = "\n".join(f'| {i["version"]}（Build {i["build"]}） | {i["change"]} | 共通データ・アプリ内履歴 |'
+                                for i in releases(model))
+            source = generated_block(source, CHANGE_BLOCK, "| バージョン | 変更内容 | 確認元 |\n|---|---|---|\n" + entries)
+        outputs[path] = source.encode("utf-8")
+
+
+def checksum(content):
+    return sha256(content).hexdigest()
+
+
+def runtime_fingerprint(model):
+    sources = {
+        "index.html": sync_app((ROOT / "index.html").read_text(encoding="utf-8"), model, normalize=True),
+        "sw.js": sync_worker((ROOT / "sw.js").read_text(encoding="utf-8"), model, normalize=True),
+        "song-capture.js": (ROOT / "song-capture.js").read_text(encoding="utf-8"),
+        "songs/catalog.json": (ROOT / "songs/catalog.json").read_text(encoding="utf-8"),
+    }
+    return checksum(json.dumps(sources, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+
+
+def render_pdf(html):
+    from playwright.sync_api import sync_playwright
+
+    browser = os.environ.get("CHROMIUM") or shutil.which("chromium") or shutil.which("google-chrome")
+    if not browser:
+        raise ValueError("Chromium or Google Chrome is required to generate the print PDF")
+    with sync_playwright() as playwright:
+        chromium = playwright.chromium.launch(executable_path=browser, args=["--disable-dev-shm-usage"])
+        try:
+            page = chromium.new_page()
+            page.set_content(html.decode("utf-8"))
+            page.evaluate("document.fonts.ready")
+            return page.pdf(prefer_css_page_size=True, print_background=True)
+        finally:
+            chromium.close()
+
+
+def validate_pdf(path, model):
+    doc = PdfReader(path)
+    if len(doc.pages) != 6 or doc.metadata.title != model["title"]:
+        raise ValueError(f"Expected six pages and the official title, got {len(doc.pages)} and {doc.metadata.title}")
+    for page in doc.pages:
+        if abs(float(page.mediabox.width)-595.28) > 1 or abs(float(page.mediabox.height)-841.89) > 1:
+            raise ValueError("PDF must use A4 portrait")
+    extracted = subprocess.check_output(["pdftotext", "-layout", str(path), "-"], text=True, encoding="utf-8")
+    texts = [re.sub(r"\s+", "", page) for page in extracted.split("\f") if page.strip()]
+    normalize = lambda s: re.sub(r"\s+", "", s)
+    for title, page in zip([model["title"], "スマートフォンからアプリを開発", "新しい機能ができるまで",
+                            "活用している企業とサービス", "学校での利用とデータの取扱い", "関連リンク・参考資料"], texts):
+        if normalize(title) not in page or "\ufffd" in page:
+            raise ValueError(f"Missing or malformed text on PDF page: {title}")
+    if len(texts) != 6:
+        raise ValueError("Every PDF page must contain extractable text")
+    ref = normalize(baseline(model))
+    if ref not in texts[4] or any(ref in p for i, p in enumerate(texts) if i != 4):
+        raise ValueError("The version and build belong in the verification section only")
+    annotations = []
+    for entry in doc.pages[5].get("/Annots", []):
+        link_action = entry.get_object().get("/A")
+        if link_action and link_action.get("/URI"):
+            annotations.append(str(link_action["/URI"]))
+    expected = {entry["url"] for entry in model["references"]}
+    if set(annotations) != expected or not all(url in texts[5] for url in expected):
+        raise ValueError("Some printed URLs or PDF link annotations are missing")
+    with tempfile.TemporaryDirectory() as tmp:
+        for page, expected_urls in [(1, {guide_url(model)}), (6, expected)]:
+            prefix = Path(tmp) / f"page-{page}"
+            subprocess.run(["pdftoppm", "-png", "-r", "220", "-f", str(page), "-l", str(page),
+                            "-singlefile", str(path), str(prefix)], check=True, capture_output=True)
+            decoded = {c.text for c in zxingcpp.read_barcodes(Image.open(prefix.with_suffix(".png")))}
+            if decoded != expected_urls:
+                raise ValueError(f"QR mismatch on PDF page {page}: missing {sorted(expected_urls - decoded)}")
+
+
+def validate_model(model):
+    version = model["release"]
+    if (not all(re.fullmatch(r"\d+\.\d+\.\d+", version[key]) for key in ("version", "nextVersion"))
+            or not version["change"].strip() or version["nextBuild"] != version["build"] + 1):
+        raise ValueError("Invalid release version, build, or change summary")
+    if model["guidePath"] != "development-guide/":
+        raise ValueError("The public manual route is development-guide/")
+    urls = [entry["url"] for entry in model["references"]]
+    if len(urls) != len(set(urls)) or not {guide_url(model), model["appUrl"]}.issubset(urls):
+        raise ValueError("The app and guide must have their own reference entries")
+    for url in urls:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.netloc or parts.query or parts.fragment:
+            raise ValueError(f"Use a canonical HTTPS URL without parameters: {url}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--write", action="store_true", help="Regenerate outputs and the print PDF")
+    action.add_argument("--check", action="store_true", help="Verify all generated outputs and PDF links/QR codes")
+    parser.add_argument("--record-review", action="store_true", help="Record a completed runtime/description review (with --write)")
+    args = parser.parse_args()
+    if args.record_review and not args.write:
+        parser.error("--record-review requires --write")
+    model = json.loads(MODEL.read_text(encoding="utf-8"))
+    validate_model(model)
+    fingerprint = runtime_fingerprint(model)
+    if args.record_review:
+        model["review"]["fingerprint"] = fingerprint
+        MODEL.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if not model["review"]["scope"].strip() or model["review"]["fingerprint"] != fingerprint:
+        raise ValueError("Runtime changed: review the shared description, then run --write --record-review")
+
+    app = ROOT / "index.html"
+    worker = ROOT / "sw.js"
+    html = guide_html(model).encode("utf-8")
+    outputs = {
+        app: sync_app(app.read_text(encoding="utf-8"), model).encode("utf-8"),
+        worker: sync_worker(worker.read_text(encoding="utf-8"), model).encode("utf-8"),
+        ROOT / "SPECIFICATION.md": specification(model).encode("utf-8"),
+        GUIDE / "index.html": html,
+    }
+    sync_documents(model, outputs)
+    pdf = GUIDE / pdf_name(model)
+    if args.write:
+        GUIDE.mkdir(exist_ok=True)
+        data = render_pdf(html)
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = Path(tmp) / "candidate.pdf"
+            candidate.write_bytes(data)
+            validate_pdf(candidate, model)
+        pdf.write_bytes(data)
+        for old in GUIDE.glob("ULTRA_TUNE_Ver.*_開発説明書.pdf"):
+            if old != pdf:
+                old.unlink()
+    if not pdf.is_file():
+        raise ValueError(f"Missing PDF: {pdf.relative_to(ROOT)}")
+    expected_pdf = {p.name for p in GUIDE.glob("ULTRA_TUNE_Ver.*_開発説明書.pdf")}
+    if expected_pdf != {pdf.name}:
+        raise ValueError("Regenerate to remove obsolete PDF versions")
+    manifest = {"model": checksum(MODEL.read_bytes()), "html": checksum(html), "pdf": checksum(pdf.read_bytes())}
+    outputs[MANIFEST] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    if args.write:
+        for path, content in outputs.items():
+            path.write_bytes(content)
+        print("Generated Web guide, A4 PDF, app release data, specification, and release history.")
+        return
+    changed = [str(path.relative_to(ROOT)) for path, content in outputs.items()
+               if not path.is_file() or path.read_bytes() != content]
+    if changed:
+        raise ValueError("Stale generated output: " + ", ".join(changed) + ". Run --write.")
+    validate_pdf(pdf, model)
+    print("Product, app, documentation and PDF agree. A4, links and printed QR codes checked.")
+
+
+if __name__ == "__main__":
+    main()

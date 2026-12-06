@@ -1,0 +1,25 @@
+name: 開発説明書の整合性
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 検証ツールを準備
+        run: |
+          python -m pip install -r tools/requirements-manual.txt
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+      - name: 仕様・版表記・印刷用PDFを照合
+        run: python tools/manual.py --check
