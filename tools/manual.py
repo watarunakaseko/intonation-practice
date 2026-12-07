@@ -27,6 +27,8 @@ MANIFEST = ROOT / "docs/manual-artifacts.json"
 APP_BLOCK = "DEVELOPMENT GUIDE"
 HISTORY_BLOCK = "RELEASE HISTORY"
 CHANGE_BLOCK = "RELEASE ENTRIES"
+DEVELOPMENT_HEADING = "開発の仕組みと活用サービス"
+FEATURES_HEADING = "ULTRA TUNEの機能"
 LINKS_HEADING = "ULTRA TUNEへのアクセス"
 WEB_URL = re.compile(r"""(?:https?://|(?<![:/])//(?=[\w-]+\.[\w.-]+)|\bwww\.)[^\s<>"'`\\)\]}]+""", re.I)
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
@@ -44,6 +46,13 @@ ICON_PATHS = {
     "music": '<path d="M7 35h34M7 41h34M23 29V6l15 5v6l-15-4"/><ellipse cx="17" cy="30" rx="6" ry="4"/>',
     "mic": '<rect x="17" y="3" width="14" height="27" rx="7"/><path d="M11 21v2a13 13 0 0 0 26 0v-2M24 36v8m-8 0h16"/>',
     "wave": '<path d="M4 24h4m4-7v14m6-21v28m6-34v40m6-34v28m6-21v14m4-7h4"/>',
+    "keyboard": '<rect x="4" y="9" width="40" height="30" rx="3"/><path d="M14 25v14m10-14v14m10-14v14"/><path d="M11 9h6v17h-6zm10 0h6v17h-6zm10 0h6v17h-6z" fill="currentColor"/>',
+    "staff": '<path d="M5 10h38M5 17h38M5 24h38M5 31h38M5 38h38m-15-7V10"/><ellipse cx="23" cy="31" rx="6" ry="4" fill="currentColor"/>',
+    "tuner": '<rect x="5" y="7" width="38" height="34" rx="5"/><path d="M11 27a13 13 0 0 1 26 0m-13 2 7-11m-13 16h12"/>',
+    "brass": '<path d="M4 20h5m0 1h17c7 0 12-3 17-7v20c-5-4-10-7-17-7H9zm8 6v6a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-5M16 16v5m6-5v5m6-5v5"/>',
+    "practice": '<rect x="9" y="5" width="30" height="38" rx="4"/><path d="M16 16h16m-16 8h8m4 9 3 3 6-7"/>',
+    "metronome": '<path d="M12 40h24l-7-31H19zm4-6h16m-8 0 12-22m-5 5 6 3"/>',
+    "sliders": '<path d="M5 12h11m7 0h20M5 24h22m7 0h9M5 36h8m7 0h23"/><circle cx="19" cy="12" r="3.5"/><circle cx="31" cy="24" r="3.5"/><circle cx="16" cy="36" r="3.5"/>',
     "graph": '<rect x="4" y="6" width="40" height="36" rx="4"/><path d="M9 34l8-9 8 4 10-13 4 6M9 37h30"/>',
     "globe": '<circle cx="24" cy="24" r="19"/><ellipse cx="24" cy="24" rx="9" ry="19"/><path d="M6 18h36M6 30h36"/>',
     "check": '<rect x="7" y="6" width="34" height="36" rx="4"/><path d="m15 23 6 6 12-13m-18 20h18"/>',
@@ -108,9 +117,9 @@ def icon(name, css="icon"):
             f'stroke-linecap="round" stroke-linejoin="round">{ICON_PATHS[name]}</svg>')
 
 
-def card(item, css=""):
+def card(item, css="", heading="h3"):
     picture = icon(item["icon"]) if "icon" in item else ""
-    return (f'<div class="card {css}">{picture}<div><h3>{escape(item["title"])}</h3>'
+    return (f'<div class="card {css}">{picture}<div><{heading}>{escape(item["title"])}</{heading}>'
             f'<p>{escape(item["text"])}</p></div></div>')
 
 
@@ -242,6 +251,39 @@ def cycle_html(development):
             f'<p class="cycle-note">※ {escape(development["exampleNote"])}</p>')
 
 
+def service_group(group):
+    first, second = group["items"]
+    return (f'<section class="service-group {escape(group["tone"])}">'
+            f'<h3>{escape(group["title"])} <small>{escape(group["role"])}</small></h3>'
+            f'<div class="service-track">{card(first, heading="h4")}'
+            f'<p class="service-handoff">{escape(group["handoff"])}</p>'
+            f'{card(second, heading="h4")}</div></section>')
+
+
+def development_html(model):
+    d = model["development"]
+    create, publish = model["services"]
+    actions = "".join(f'<li>{escape(action)}</li>' for action in d["ownerActions"])
+    arrow = '<div class="dev-connector" aria-hidden="true">↓</div>'
+    return (f'<section class="dev-owner">{icon("phone", "dev-phone")}'
+            '<div><p class="dev-owner-lead">スマートフォンから開発を進める</p>'
+            f'<h3>{escape(d["owner"]["title"])}</h3><ul>{actions}</ul></div></section>'
+            f'<div id="services">{arrow}{service_group(create)}'
+            f'<p class="dev-connector dev-approval"><span aria-hidden="true">↓</span>{escape(d["publicationApproval"])}</p>'
+            f'{service_group(publish)}{arrow}</div>'
+            f'<section class="dev-app">{card(d["audience"])}'
+            f'<p class="service-note">{escape(model["serviceNote"])}</p></section>')
+
+
+def features_html(features):
+    return '<ul class="feature-list" role="list">' + "".join(
+        f'<li class="feature-card"><div class="feature-heading">{icon(item["icon"], "feature-icon")}'
+        f'<div><h3>{escape(item["title"])}</h3><p class="feature-summary">{escape(item["summary"])}</p></div></div>'
+        f'<p class="feature-detail">{escape(item["detail"])}</p></li>'
+        for item in features
+    ) + "</ul>"
+
+
 def guide_html(model):
     d, data = model["development"], model["dataPractices"]
     url = guide_url(model)
@@ -249,24 +291,6 @@ def guide_html(model):
     cover = (f'<section class="sheet cover" id="cover">{icon("logo", "cover-mark")}'
              f'<h1><span>{escape(brand)}</span> {escape(heading)}</h1>'
              f'<p class="subtitle">{escape(model["summary"])}</p></section>')
-    services = [item for group in model["services"] for item in group["items"]]
-    arrow = '<div class="arrow" aria-hidden="true">↓</div>'
-    development = card(d["owner"], "tint") + arrow
-    development += '<div class="split">' + card(services[0]) + card(services[1], "violet") + "</div>" + arrow
-    development += '<div class="split">' + card(services[3], "blue") + card(services[2], "blue") + "</div>" + arrow
-    development += card(d["audience"], "tint")
-    service_groups = '<div class="split">' + "".join(
-        f'<section class="service-col {escape(group["tone"])}"><h3>{escape(group["title"])}</h3>'
-        + "".join(card(item, "violet" if item["icon"] == "code" else "") for item in group["items"])
-        + "</section>" for group in model["services"]
-    ) + "</div>"
-    service_groups += f'<p class="service-note">{escape(model["serviceNote"])}</p>'
-    service_groups += '<div class="features"><h3>現在の機能</h3><ul>' + "".join(
-        f'<li><strong>{escape(item["title"])}</strong><span>{escape(item["summary"])}</span></li>'
-        for item in model["features"]
-    ) + "</ul></div>"
-    service_groups += '<details class="details-web"><summary>各機能の仕様</summary>' + feature_details(model) + "</details>"
-
     practices = '<div class="split">' + card(d["owner"], "tint") + card(data["account"], "blue") + "</div>"
     practices += '<section class="data-block"><h3>利用端末のブラウザ内</h3><div class="flow">' + "".join(
         card(item) for item in data["flow"]
@@ -286,9 +310,9 @@ def guide_html(model):
     ) + "</ul>"
     content = "\n".join([
         cover,
-        sheet(2, "development", "スマートフォンからアプリを開発", "音楽科教員が主体となり、クラウド上のサービスを活用", development),
+        sheet(2, "development", DEVELOPMENT_HEADING, "相談から動作確認、公開まで", development_html(model)),
         sheet(3, "cycle", "新しい機能ができるまで", "例｜リズムトレーニングの機能追加", cycle_html(d)),
-        sheet(4, "services", "活用している企業とサービス", "開発・公開に使うサービスと、アプリで利用できる機能", service_groups),
+        sheet(4, "features", FEATURES_HEADING, "現在の機能一覧｜概要と仕様", features_html(model["features"])),
         sheet(5, "data", "学校での利用とデータの取扱い", "開発時のAI利用と、利用端末での処理", practices),
         sheet(6, "links", LINKS_HEADING, "Webアプリと開発説明書｜URL・QRコード", references),
     ])
@@ -482,17 +506,26 @@ def validate_pdf(path, model):
     validate_public_text(extracted, expected, "PDF text")
     texts = [re.sub(r"\s+", "", page) for page in extracted.split("\f") if page.strip()]
     normalize = lambda s: re.sub(r"\s+", "", s)
-    for title, page in zip([model["title"], "スマートフォンからアプリを開発", "新しい機能ができるまで",
-                            "活用している企業とサービス", "学校での利用とデータの取扱い", LINKS_HEADING], texts):
+    for title, page in zip([model["title"], DEVELOPMENT_HEADING, "新しい機能ができるまで",
+                            FEATURES_HEADING, "学校での利用とデータの取扱い", LINKS_HEADING], texts):
         if normalize(title) not in page or "\ufffd" in page:
             raise ValueError(f"Missing or malformed text on PDF page: {title}")
     if len(texts) != 6:
         raise ValueError("Every PDF page must contain extractable text")
+    raw = subprocess.check_output(["pdftotext", "-raw", str(path), "-"], text=True, encoding="utf-8")
+    development_page, cycle_page, feature_page = map(normalize, raw.split("\f")[1:4])
     development = model["development"]
+    development_text = [development["owner"]["title"], *development["ownerActions"],
+                        development["publicationApproval"], development["audience"]["title"],
+                        model["serviceNote"]]
+    for group in model["services"]:
+        development_text.extend([group["title"], group["role"], group["handoff"]])
+        for item in group["items"]:
+            development_text.extend([item["title"], item["text"]])
+    for text in development_text:
+        if normalize(text) not in development_page:
+            raise ValueError(f"Missing text on PDF page 2: {text}")
     handoff, takeaway = development["handoff"], development["takeaway"]
-    cycle_page = normalize(subprocess.check_output(
-        ["pdftotext", "-f", "3", "-l", "3", "-raw", str(path), "-"], text=True, encoding="utf-8"
-    ))
     for phase in development["phases"]:
         for turn in phase["dialogue"]:
             if normalize(turn["speaker"] + turn["text"]) not in cycle_page:
@@ -504,6 +537,10 @@ def validate_pdf(path, model):
     ]:
         if normalize(text) not in cycle_page:
             raise ValueError(f"Missing text on PDF page 3: {text}")
+    for feature in model["features"]:
+        for field in ("title", "summary", "detail"):
+            if normalize(feature[field]) not in feature_page:
+                raise ValueError(f"Missing feature text on PDF page 4: {feature['title']} / {field}")
     ref = normalize(baseline(model))
     if ref not in texts[4] or any(ref in p for i, p in enumerate(texts) if i != 4):
         raise ValueError("The version and build belong in the verification section only")
