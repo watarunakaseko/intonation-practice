@@ -2,11 +2,11 @@
   "title": "ULTRA TUNE 開発説明書",
   "summary": "音楽学習用Webアプリ",
   "release": {
-    "version": "1.4.16",
-    "build": 164,
-    "nextVersion": "1.4.17",
-    "nextBuild": 165,
-    "change": "ホームの「音楽教材」と「ULTRA BASICS」を左寄せに揃え、「ULTRA BASICS」にアイコンと「基礎合奏・練習支援」の案内を追加。"
+    "version": "1.4.17",
+    "build": 165,
+    "nextVersion": "1.4.18",
+    "nextBuild": 166,
+    "change": "ホームの練習・教材カードを共通の横並びに揃え、表示領域に応じた1列・2列の配置に改善。"
   },
   "appUrl": "https://watarunakaseko.github.io/intonation-practice/",
   "guidePath": "development-guide/",
@@ -317,10 +317,17 @@
     }
   ],
   "review": {
-    "scope": "説明書への導線、データ・録音処理、通信先、および授業の音色・音域選択とリアルタイム・振り返りの判定幅をコードで確認。 教材登録に向け、公開面への導線と共通データを照合し、外部の参照先を開発管理資料へ移動。 教材ビューアと関連する練習への移動を確認。閲覧位置は端末内で保持し、教材は同じサイトから取得。 ホームの音楽教材と ULTRA BASICS の表示および移動先を確認。",
-    "fingerprint": "45a619cda89c4483d09caaf70a57cbd71103a3bfe0fb8ac7b1a0c66b73d71236"
+    "scope": "説明書への導線、データ・録音処理、通信先、および授業の音色・音域選択とリアルタイム・振り返りの判定幅をコードで確認。 教材登録に向け、公開面への導線と共通データを照合し、外部の参照先を開発管理資料へ移動。 教材ビューアと関連する練習への移動を確認。閲覧位置は端末内で保持し、教材は同じサイトから取得。 ホームの練習・教材カードの1列・2列表示と、音楽教材および各練習への導線を確認。",
+    "fingerprint": "7469ad0652663952c4587459c64c653d2dbd542052b05709f560fbf7435827ec"
   },
   "previousReleases": [
+    {
+      "version": "1.4.16",
+      "build": 164,
+      "nextVersion": "1.4.17",
+      "nextBuild": 165,
+      "change": "ホームの「音楽教材」と「ULTRA BASICS」を左寄せに揃え、「ULTRA BASICS」にアイコンと「基礎合奏・練習支援」の案内を追加。"
+    },
     {
       "version": "1.4.15",
       "build": 163,
