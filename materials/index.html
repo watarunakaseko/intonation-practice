@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <link rel="canonical" href="https://watarunakaseko.github.io/intonation-practice/materials/">
+ <link rel="icon" href="../icon.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="./reader.css">
+ <script src="./reader.js" defer></script>
+ <title>音楽教材 | ULTRA TUNE</title>
+</head>
+<body>
+ <header class="topbar">
+  <a href="../" class="brand" aria-label="ULTRA TUNE ホーム"><img src="../logo.svg" alt="ULTRA TUNE" width="142" height="29"></a>
+  <a href="./" id="catalog-link" hidden>教材一覧</a>
+  <a href="../">ホーム</a>
+ </header>
+ <main>
+  <section id="catalog" aria-labelledby="catalog-title">
+   <h1 id="catalog-title">音楽教材</h1>
+   <p>音楽の仕組みや演奏について学ぶ</p>
+   <p id="catalog-status" role="status">教材を読み込んでいます…</p>
+   <div id="material-list" class="material-list"></div>
+  </section>
+  <section id="reader" aria-labelledby="page-title" hidden>
+   <div class="reader-tools">
+    <button id="toc-open" type="button">目次</button>
+    <button id="present" type="button" aria-pressed="false">授業提示</button>
+    <button id="share-open" type="button">共有</button>
+    <a id="pdf-view" target="_blank" rel="noopener">原本PDF・印刷</a>
+    <a id="pdf-save" download>PDFを保存</a>
+   </div>
+   <article id="lesson">
+    <header>
+     <p class="eyebrow" id="page-kicker"></p>
+     <p class="page-number" id="page-number" aria-live="polite"></p>
+     <h1 id="page-title" tabindex="-1"></h1>
+     <p class="subtitle" id="page-subtitle"></p>
+    </header>
+    <div class="spread">
+     <div class="illustrations" id="illustrations"></div>
+     <div class="lesson-text" id="lesson-text"></div>
+    </div>
+    <div id="lesson-quotes" class="lesson-quotes"></div>
+    <p class="source-note" id="source-note"></p>
+   </article>
+   <section id="related" class="related" aria-labelledby="related-title" hidden>
+    <h2 id="related-title">関連する練習</h2>
+    <div id="practice-links"></div>
+   </section>
+   <nav class="pagination" aria-label="教材ページ">
+    <button type="button" id="previous">← 前のページ</button>
+    <button type="button" id="toc-bottom" aria-label="目次・ページ選択"></button>
+    <button type="button" id="next">次のページ →</button>
+   </nav>
+  </section>
+ </main>
+ <dialog id="toc" aria-labelledby="toc-title">
+  <div class="dialog-head"><h2 id="toc-title">目次</h2><form method="dialog"><button aria-label="目次を閉じる">閉じる</button></form></div>
+  <ol id="chapter-list"></ol>
+ </dialog>
+ <dialog id="art-view" aria-label="イラストの拡大表示">
+  <div class="dialog-head"><p>イラスト</p><form method="dialog"><button aria-label="拡大表示を閉じる">閉じる</button></form></div>
+  <img alt="">
+ </dialog>
+ <dialog id="share" aria-labelledby="share-title">
+  <div class="dialog-head"><h2 id="share-title">このページを共有</h2><form method="dialog"><button aria-label="共有を閉じる">閉じる</button></form></div>
+  <img id="qr-image" width="185" height="185" alt="この教材ページのQRコード">
+  <p id="qr-error" role="status" hidden>QRコードを表示できませんでした。共有URLをご利用ください。</p>
+  <label for="share-url">共有URL</label><input id="share-url" type="url" readonly>
+  <button id="copy" type="button">URLをコピー</button><p id="copy-status" role="status"></p>
+ </dialog>
+</body>
+</html>
