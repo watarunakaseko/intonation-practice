@@ -30,7 +30,10 @@ CHANGE_BLOCK = "RELEASE ENTRIES"
 LINKS_HEADING = "ULTRA TUNEへのアクセス"
 WEB_URL = re.compile(r"""(?:https?://|(?<![:/])//(?=[\w-]+\.[\w.-]+)|\bwww\.)[^\s<>"'`\\)\]}]+""", re.I)
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+SPEAKERS = {"教員": "teacher", "ChatGPT": "chat", "Codex": "code"}
 ICON_PATHS = {
+    "document": '<path d="M11 4h17l9 9v31H11zM28 4v10h9M17 22h14m-14 6h14m-14 6h9"/>',
+    "repeat": '<path d="M40 19a16 16 0 0 0-28-7l-5 6m0-9v9h9m-8 11a16 16 0 0 0 28 7l5-6m0 9v-9h-9"/>',
     "logo": '<path d="M11 5v17a13 13 0 0 0 26 0V5M24 35v9" stroke-width="5"/>',
     "teacher": '<circle cx="24" cy="12" r="8"/><path d="M9 43V33c0-9 7-13 15-13s15 4 15 13v10M16 34v9m16-9v9"/>',
     "phone": '<rect x="13" y="3" width="22" height="42" rx="4"/><path d="M13 10h22M13 37h22m-13 4h4M19 22h10m-5-5v10"/>',
@@ -44,6 +47,58 @@ ICON_PATHS = {
     "graph": '<rect x="4" y="6" width="40" height="36" rx="4"/><path d="M9 34l8-9 8 4 10-13 4 6M9 37h30"/>',
     "globe": '<circle cx="24" cy="24" r="19"/><ellipse cx="24" cy="24" rx="9" ry="19"/><path d="M6 18h36M6 30h36"/>',
     "check": '<rect x="7" y="6" width="34" height="36" rx="4"/><path d="m15 23 6 6 12-13m-18 20h18"/>',
+}
+
+CYCLE_ART = {
+    "note": '''
+    <rect class="art-panel" x="2" y="2" width="152" height="86" rx="12"/>
+    <path class="art-rule" d="M23 16h110m-110 7h110m-110 7h110m-110 7h110m-110 7h110"/>
+    <ellipse class="art-ink" cx="74" cy="36" rx="7" ry="4" transform="rotate(-22 74 36)"/>
+    <path class="art-stroke" d="M80 34V14"/>
+    <rect class="art-blue" x="26" y="54" width="104" height="23" rx="11"/>
+    <text class="art-white" x="72" y="66">長押し</text>
+    <path class="art-panel" d="m109 70-4-11a3 3 0 0 1 6-2l3 6 4-2 5 1 7 8-2 9-12 5-6-7-9-3a3 3 0 0 1 3-5z"/>
+    ''',
+    "duration": '''
+    <rect class="art-panel" x="2" y="2" width="152" height="86" rx="12"/>
+    <path class="art-rule" d="M94 12v65m23-65v65m23-65v65M14 45h128"/>
+    <ellipse class="art-ink" cx="22" cy="29" rx="5" ry="3" transform="rotate(-22 22 29)"/>
+    <ellipse class="art-panel" cx="22" cy="66" rx="5" ry="3" transform="rotate(-22 22 66)"/>
+    <path class="art-stroke" d="M26 28V15m0 50V52"/>
+    <text x="52" y="25">1拍</text><text x="52" y="62">2拍</text>
+    <rect class="art-teal" x="94" y="19" width="23" height="12" rx="4"/>
+    <rect class="art-blue" x="94" y="56" width="46" height="12" rx="4"/>
+    ''',
+    "preview": '''
+    <rect class="art-ink" x="2" y="2" width="152" height="86" rx="12"/>
+    <text class="art-white" x="78" y="16">リズム練習</text>
+    <rect fill="white" x="13" y="26" width="130" height="30" rx="6"/>
+    <path class="art-rule" d="M19 34h118m-118 6h118m-118 6h118"/>
+    <path class="art-stroke" d="M34 46V32m20 14V32m29 14V32m19 14V32m24 14V32"/>
+    <path class="art-ink" d="M34 45a4 3 0 1 0 0 3zm20 0a4 3 0 1 0 0 3zm29 0a4 3 0 1 0 0 3zm19 0a4 3 0 1 0 0 3zm24 0a4 3 0 1 0 0 3z"/>
+    <path d="m18 65 9 5-9 5z" fill="white"/>
+    <text class="art-white" x="54" y="70">60 BPM</text>
+    <rect class="art-blue" x="82" y="61" width="61" height="18" rx="5"/>
+    <text class="art-white" x="113" y="70">スタート</text>
+    ''',
+    "playback": '''
+    <rect class="art-panel" x="2" y="2" width="152" height="86" rx="12"/>
+    <rect class="art-tint" x="11" y="11" width="134" height="19" rx="5"/>
+    <rect class="art-tint" x="11" y="35" width="134" height="19" rx="5"/>
+    <rect class="art-blue" x="11" y="59" width="134" height="19" rx="5"/>
+    <path class="art-ink" d="m19 16 8 5-8 5zm0 24 8 5-8 5z"/>
+    <path fill="white" d="m19 64 8 5-8 5z"/>
+    <text x="87" y="21">お手本</text><text x="87" y="45">自分の演奏</text>
+    <text class="art-white" x="87" y="69">同時に再生</text>
+    ''',
+    "publish": '''
+    <rect class="art-panel" x="2" y="2" width="152" height="86" rx="12"/>
+    <path class="art-rule" d="M3 19h150"/>
+    <circle class="art-ink" cx="12" cy="11" r="2"/><circle class="art-ink" cx="20" cy="11" r="2"/>
+    <circle class="art-teal" cx="78" cy="41" r="14"/>
+    <path d="m71 41 5 5 9-10" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="78" y="68">公開完了</text>
+    ''',
 }
 
 
@@ -136,6 +191,57 @@ def feature_details(model):
     ) + "</dl>"
 
 
+def dialogue_html(dialogue, illustrated=False):
+    turns = []
+    for turn in dialogue:
+        speaker = turn["speaker"]
+        role = SPEAKERS[speaker]
+        picture = icon(role, "cycle-speaker-icon") if illustrated else ""
+        turns.append(
+            f'<div class="cycle-turn {role}"><dt>{picture}{escape(speaker)}</dt>'
+            f'<dd>{escape(turn["text"])}</dd></div>'
+        )
+    return '<dl class="cycle-dialogue">' + "".join(turns) + "</dl>"
+
+
+def cycle_handoff(handoff):
+    steps = []
+    for step in handoff["steps"]:
+        highlight = ' class="cycle-sender"' if step["icon"] == "teacher" else ""
+        detail = f'<span>{escape(step["text"])}</span>' if "text" in step else ""
+        steps.append(f'<li{highlight}>{icon(step["icon"], "cycle-handoff-icon")}'
+                     f'<strong>{escape(step["title"])}</strong>{detail}</li>')
+    return (f'<section class="cycle-handoff"><h3>{escape(handoff["title"])}</h3>'
+            f'<p>{escape(handoff["text"])}</p>'
+            f'<ol class="cycle-route" role="list">{"".join(steps)}</ol></section>')
+
+
+def cycle_html(development):
+    stages = []
+    for number, phase in enumerate(development["phases"], 1):
+        art = CYCLE_ART[phase["illustration"]]
+        stages.append(
+            f'<li><div class="cycle-row"><div class="cycle-meta">'
+            f'<div class="cycle-step-title"><span>{number:02}</span>{icon(phase["icon"], "cycle-step-icon")}'
+            f'<h3>{escape(phase["title"])}</h3></div><p>{escape(phase["text"])}</p></div>'
+            f'{dialogue_html(phase["dialogue"], illustrated=True)}'
+            f'<svg class="cycle-art" viewBox="0 0 156 90" aria-hidden="true">{art}</svg></div>'
+        )
+        if number == 2:
+            stages.append(cycle_handoff(development["handoff"]))
+        if number == 4:
+            stages.append(f'<p class="cycle-repeat">{icon("repeat", "cycle-repeat-icon")}'
+                          f'{escape(development["iteration"])}</p>')
+        stages.append("</li>")
+
+    takeaway = development["takeaway"]
+    points = "".join(f'<li>{escape(point)}</li>' for point in takeaway["points"])
+    return ('<ol class="cycle" role="list">' + "".join(stages) + "</ol>"
+            f'<section class="cycle-summary"><div><h3>{escape(takeaway["title"])}</h3>'
+            f'<p>{escape(takeaway["text"])}</p></div><ul>{points}</ul></section>'
+            f'<p class="cycle-note">※ {escape(development["exampleNote"])}</p>')
+
+
 def guide_html(model):
     d, data = model["development"], model["dataPractices"]
     url = guide_url(model)
@@ -149,9 +255,6 @@ def guide_html(model):
     development += '<div class="split">' + card(services[0]) + card(services[1], "violet") + "</div>" + arrow
     development += '<div class="split">' + card(services[3], "blue") + card(services[2], "blue") + "</div>" + arrow
     development += card(d["audience"], "tint")
-    cycle = '<ol class="cycle">' + "".join(f"<li>{card(item)}</li>" for item in d["phases"]) + "</ol>"
-    cycle += f'<p class="note">{escape(d["approval"])}</p>'
-
     service_groups = '<div class="split">' + "".join(
         f'<section class="service-col {escape(group["tone"])}"><h3>{escape(group["title"])}</h3>'
         + "".join(card(item, "violet" if item["icon"] == "code" else "") for item in group["items"])
@@ -184,7 +287,7 @@ def guide_html(model):
     content = "\n".join([
         cover,
         sheet(2, "development", "スマートフォンからアプリを開発", "音楽科教員が主体となり、クラウド上のサービスを活用", development),
-        sheet(3, "cycle", "新しい機能ができるまで", "例｜リズムトレーニングの機能追加", cycle),
+        sheet(3, "cycle", "新しい機能ができるまで", "例｜リズムトレーニングの機能追加", cycle_html(d)),
         sheet(4, "services", "活用している企業とサービス", "開発・公開に使うサービスと、アプリで利用できる機能", service_groups),
         sheet(5, "data", "学校での利用とデータの取扱い", "開発時のAI利用と、利用端末での処理", practices),
         sheet(6, "links", LINKS_HEADING, "Webアプリと開発説明書｜URL・QRコード", references),
@@ -210,8 +313,12 @@ def replace_once(text, pattern, substitution, flags=0):
 
 def product_groups(model):
     d, practices = model["development"], model["dataPractices"]
+    idea, design, prototype, improve, publish = d["phases"]
+    flow = [d["owner"], idea, design, d["handoff"], prototype, improve,
+            {"title": "試作と改善の繰り返し", "text": d["iteration"]},
+            publish, {"title": "公開の承認", "text": d["approval"]}]
     return [
-        ("開発と公開", [d["owner"], *d["phases"], {"title": "公開の承認", "text": d["approval"]}]),
+        ("開発と公開", flow),
         ("利用サービス", [item for group in model["services"] for item in group["items"]]
          + [{"title": "開発時と利用時", "text": model["serviceNote"]}]),
         ("データの取扱い", [practices["account"], *practices["flow"], practices["storage"], practices["network"], practices["safety"]]),
@@ -227,12 +334,19 @@ def app_facts(model):
     for title, items in product_groups(model):
         summary = "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>' for i in items)
         sections.append(f"<details><summary>{escape(title)}</summary><ul>{summary}</ul></details>")
+    d = model["development"]
+    examples = "".join(
+        f'<li><strong>{escape(phase["title"])}</strong>{dialogue_html(phase["dialogue"])}'
+        + (f'<p>{escape(d["handoff"]["text"])}</p>' if number == 2 else "") + "</li>"
+        for number, phase in enumerate(d["phases"], 1)
+    )
+    more = f'<details><summary>リズムトレーニングの開発例</summary><ol>{examples}</ol><p>※ {escape(d["exampleNote"])}</p></details>'
     links = "<ul>" + "".join(f'<li>{link(r["url"], r["label"])}</li>' for r in model["publicReferences"]) + "</ul>"
     return (f'<section data-help-panel="development" hidden><h3>{escape(model["title"])}</h3>'
             f'<p>確認基準 {escape(baseline(model))}</p>'
             f'<p><a href="./{escape(model["guidePath"])}">開発説明書を開く</a>（PDF・QRコード）</p>'
             f'<details><summary>機能と仕様</summary>{feature_details(model)}</details>'
-            + "".join(sections)
+            + "".join(sections) + more
             + f"<details><summary>{LINKS_HEADING}</summary>{links}</details></section>")
 
 
@@ -374,6 +488,22 @@ def validate_pdf(path, model):
             raise ValueError(f"Missing or malformed text on PDF page: {title}")
     if len(texts) != 6:
         raise ValueError("Every PDF page must contain extractable text")
+    development = model["development"]
+    handoff, takeaway = development["handoff"], development["takeaway"]
+    cycle_page = normalize(subprocess.check_output(
+        ["pdftotext", "-f", "3", "-l", "3", "-raw", str(path), "-"], text=True, encoding="utf-8"
+    ))
+    for phase in development["phases"]:
+        for turn in phase["dialogue"]:
+            if normalize(turn["speaker"] + turn["text"]) not in cycle_page:
+                raise ValueError(f"Missing dialogue on PDF page 3: {phase['title']} / {turn['speaker']}")
+    for text in [
+        handoff["text"], *(step["title"] + step.get("text", "") for step in handoff["steps"]),
+        development["iteration"], takeaway["title"], takeaway["text"],
+        *takeaway["points"], development["exampleNote"],
+    ]:
+        if normalize(text) not in cycle_page:
+            raise ValueError(f"Missing text on PDF page 3: {text}")
     ref = normalize(baseline(model))
     if ref not in texts[4] or any(ref in p for i, p in enumerate(texts) if i != 4):
         raise ValueError("The version and build belong in the verification section only")

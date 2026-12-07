@@ -24,31 +24,119 @@
     "phases": [
       {
         "title": "発案",
-        "text": "音符の長さを練習したい。",
-        "icon": "teacher"
+        "text": "やりたいことを自然な言葉で伝える。",
+        "icon": "teacher",
+        "illustration": "note",
+        "dialogue": [
+          {
+            "speaker": "教員",
+            "text": "音符の長さを練習できる機能を作りたいです。"
+          },
+          {
+            "speaker": "ChatGPT",
+            "text": "音符に合わせてボタンを長押しする練習にしてはどうでしょうか。"
+          }
+        ]
       },
       {
         "title": "相談・設計",
-        "text": "タップ・長押しの操作と判定方法を検討。",
-        "icon": "chat"
+        "text": "対話を重ねながら、具体的な機能や操作方法を検討する。",
+        "icon": "chat",
+        "illustration": "duration",
+        "dialogue": [
+          {
+            "speaker": "教員",
+            "text": "四分音符は１拍、二分音符は２拍、長押しする仕組みにしたいです。"
+          },
+          {
+            "speaker": "ChatGPT",
+            "text": "押し始めるタイミングと、押している長さを判定する設計にしましょう。Codexへの開発指示文を作成します。"
+          }
+        ]
       },
       {
-        "title": "実装・テスト",
-        "text": "Codexが実装し、既存機能への影響を確認。",
-        "icon": "code"
+        "title": "試作・テスト",
+        "text": "開発指示文を基に、Codexがプログラムを作成し、テストする。",
+        "icon": "code",
+        "illustration": "preview",
+        "dialogue": [
+          {
+            "speaker": "Codex",
+            "text": "試作版を作成しました。プレビューで動作を確認できます。"
+          }
+        ]
       },
       {
         "title": "動作確認・改善",
-        "text": "教員がプレビューで確認し、必要な修正を指示。",
-        "icon": "phone"
+        "text": "実際に操作し、気になる点や新たな要望を伝えて改善する。",
+        "icon": "phone",
+        "illustration": "playback",
+        "dialogue": [
+          {
+            "speaker": "教員",
+            "text": "お手本と自分の演奏を聴き比べられるようにしたいです。"
+          },
+          {
+            "speaker": "Codex",
+            "text": "個別再生と同時再生の機能を追加しました。"
+          }
+        ]
       },
       {
         "title": "保存・公開",
-        "text": "承認後、GitHubの変更をmainへマージし、GitHub Pagesで公開。",
-        "icon": "web"
+        "text": "動作確認後、「実装」と伝えて正式公開を指示する。",
+        "icon": "web",
+        "illustration": "publish",
+        "dialogue": [
+          {
+            "speaker": "教員",
+            "text": "実装"
+          },
+          {
+            "speaker": "Codex",
+            "text": "最終テスト、バージョン更新、資料更新、GitHubへの反映、公開処理を行いました。"
+          }
+        ]
       }
     ],
-    "approval": "改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。"
+    "approval": "改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。",
+    "handoff": {
+      "title": "教員が開発指示文をつなぐ",
+      "text": "ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。",
+      "steps": [
+        {
+          "title": "ChatGPT",
+          "text": "相談・仕様設計",
+          "icon": "chat"
+        },
+        {
+          "title": "開発指示文の作成",
+          "text": "プロンプト",
+          "icon": "document"
+        },
+        {
+          "title": "教員が",
+          "text": "コピー・送信",
+          "icon": "teacher"
+        },
+        {
+          "title": "Codex",
+          "text": "試作・テスト",
+          "icon": "code"
+        }
+      ]
+    },
+    "iteration": "必要に応じて、試作・動作確認・改善を繰り返します。",
+    "takeaway": {
+      "title": "ChatGPTで考え、Codexで形にする。",
+      "text": "やりたいことを自然な言葉で伝え、対話を重ねることで、構想から開発・改善・公開まで進めることができます。",
+      "points": [
+        "専門的なプログラミング知識がなくても開発に取り組める。",
+        "対話を通して機能や仕様を具体化できる。",
+        "試作と動作確認を繰り返しながら改善できる。"
+      ]
+    },
+    "exampleNote": "掲載しているやり取りは、開発の流れを分かりやすく示した例です。実際の開発では、内容に応じてより詳細なやり取りを行う場合があります。"
   },
   "services": [
     {
