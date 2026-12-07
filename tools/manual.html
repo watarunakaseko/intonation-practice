@@ -39,9 +39,36 @@ h3{font-size:1.06em;line-height:1.35}
 .card p{color:var(--muted);font-size:.91em;margin-top:3px}
 .tint{background:var(--pale)}
 .blue,.blue .icon{color:var(--blue)}
-.violet .icon{color:#664291}
 .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.arrow{text-align:center;color:var(--teal);font-size:1.35em;line-height:1.1;padding:4px 0}
+#development,#services,#features{scroll-margin-top:110px}
+.dev-owner{display:flex;align-items:center;gap:18px;padding:20px;border:1px solid #b7d7da;border-radius:12px;background:var(--pale)}
+.dev-phone{flex:none;width:66px;height:66px;color:var(--teal)}
+.dev-owner-lead{font-weight:750;color:#145f65}
+.dev-owner h3{margin:5px 0 9px;font-size:1.25em}
+.dev-owner ul{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.dev-owner li{padding:4px 9px;border:1px solid #b4cfd4;border-radius:6px;background:#fff;color:var(--ink);font-size:.89em;font-weight:700}
+.dev-connector{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 0;color:var(--teal);font-size:1.25em;font-weight:750}
+.dev-approval{font-size:.92em;text-align:center;color:#164d56}
+.dev-approval span{font-size:1.35em;color:var(--teal)}
+.service-group{padding:14px;border:1px solid #b7d7da;border-radius:12px;background:#eef7f7}
+.service-group.blue{border-color:#b9cce3;background:#eff4fa}
+.service-group h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px;font-size:1.14em}
+.service-group small{color:var(--muted);font-size:.76em;font-weight:700}
+.service-track{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.62fr) minmax(0,1fr);align-items:stretch;gap:6px}
+.service-track .card{padding:10px 12px;gap:10px;border:1px solid var(--line);background:#fff}
+.service-track .icon{width:34px;height:34px}
+.service-track h4{margin:0;font-size:1.02em;line-height:1.3}
+.service-handoff{display:grid;align-content:center;justify-items:center;color:#285b67;text-align:center;text-wrap:balance;font-size:.88em;font-weight:700;line-height:1.45}
+.service-handoff::before{content:"→";font-size:1.6em;line-height:1}
+.dev-app{border:1px solid #b7d7da;border-radius:12px;background:var(--pale)}
+.dev-app .card{background:transparent}
+.service-note{margin:0 16px 13px;padding-top:8px;border-top:1px solid #b7d7da;color:var(--muted);font-size:.92em}
+.feature-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.feature-card{min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#f7fafc}
+.feature-heading{display:flex;align-items:center;gap:8px}
+.feature-icon{flex:none;width:36px;height:36px;padding:6px;border-radius:8px;background:var(--pale);color:#14636c}
+.feature-summary{color:#225e67;font-size:.9em;font-weight:700}
+.feature-detail{margin-top:7px;color:var(--muted);font-size:.93em;line-height:1.58}
 .flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .flow .card{flex-direction:column;align-items:flex-start;gap:5px}
 .flow .card+.card{position:relative}
@@ -88,19 +115,6 @@ h3{font-size:1.06em;line-height:1.35}
 .cycle-summary li+li{margin-top:3px}
 .cycle-summary li::marker{color:#24764f}
 .cycle-note{margin-top:7px;color:var(--muted);font-size:.85em;line-height:1.45}
-.service-col{padding:12px;background:var(--pale);border-radius:10px}
-.service-col.blue{background:#e8eef9}
-.service-col .card{margin-top:8px;background:#fff}
-.service-col .icon{width:33px;height:33px}
-.service-note{margin-top:12px;color:var(--muted);font-size:.9em}
-.features{margin-top:18px}
-.features ul{margin:8px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 14px}
-.features li{border-bottom:1px solid var(--line);padding:5px 0;font-size:.87em}
-.features li span{display:block;color:var(--muted)}
-.details-web{margin-top:12px}
-.details-web summary{cursor:pointer;font-weight:700}
-.details-web dl dt{font-weight:700;margin-top:8px}
-.details-web dl dd{margin:2px 0 8px}
 .data-block{margin-top:9px}
 .data-block .card{align-items:flex-start}
 .data-block p{font-size:.88em}
@@ -122,8 +136,6 @@ h3{font-size:1.06em;line-height:1.35}
  #guide-qr{scroll-margin-top:170px}
  .card{gap:10px;padding:10px}
  .icon{width:33px;height:33px}
- .service-col{padding:9px}
- .service-col .card{align-items:flex-start;flex-direction:column;gap:5px}
  .flow{grid-template-columns:1fr;gap:7px}
  .flow .card{flex-direction:row;align-items:center;gap:10px}
  .flow .card+.card::before{display:none}
@@ -136,6 +148,16 @@ h3{font-size:1.06em;line-height:1.35}
  .cycle-summary{grid-template-columns:1fr;gap:7px}
  .cycle-summary ul{border-left:0}
 }
+@media screen and (max-width:580px){
+ #development,#services,#features{scroll-margin-top:132px}
+ .dev-owner{gap:10px;padding:12px}
+ .dev-phone{width:45px;height:45px}
+ .service-group{padding:10px}
+ .service-track{grid-template-columns:1fr}
+ .service-handoff{display:flex;align-items:center;justify-content:center;gap:7px}
+ .service-handoff::before{content:"↓"}
+ .feature-list{grid-template-columns:1fr;gap:9px}
+}
 @media screen and (max-width:540px){
  .cycle-route{grid-template-columns:1fr;gap:19px}
  .cycle-route li{grid-template-columns:26px auto auto;justify-content:center;justify-items:start;align-items:center;gap:5px 7px}
@@ -144,7 +166,7 @@ h3{font-size:1.06em;line-height:1.35}
 @page{size:A4 portrait;margin:10mm 11mm}
 @media print{
  html,body{margin:0;padding:0;background:#fff;color:var(--ink);font-size:10.5pt;line-height:1.52;print-color-adjust:exact;-webkit-print-color-adjust:exact}
- .toolbar,.details-web{display:none!important}
+ .toolbar{display:none!important}
  main{max-width:none;margin:0;padding:0}
  .sheet{break-after:page;margin:0;min-height:276mm;padding:8mm 7mm 5mm;border-radius:0;border-top-width:1mm}
  .sheet:last-child{break-after:auto}
@@ -154,9 +176,25 @@ h3{font-size:1.06em;line-height:1.35}
  .cover h1{font-size:32pt}
  .cover-mark{width:100px}
  .card{padding:9px 12px;break-inside:avoid}
- #development .card{min-height:32mm}
- #development .icon{width:50px;height:50px}
- #development .arrow{padding:3mm 0}
+ #development{line-height:1.54}
+ .dev-owner{min-height:41mm;padding:5mm}
+ .dev-phone{width:19mm;height:19mm}
+ .dev-owner li{font-size:10pt}
+ .dev-connector{padding:3.5mm 0}
+ .service-group{padding:4mm}
+ .service-track .card{min-height:29mm}
+ .service-handoff{font-size:10pt}
+ .dev-app .card{padding:4mm}
+ .service-note{font-size:10pt;margin:0 4mm 4mm}
+ #features{padding:6mm 5mm 5mm}
+ #features header{margin-bottom:2mm;padding-bottom:1.5mm}
+ .feature-list{display:block;columns:2;column-gap:3mm}
+ .feature-card{margin-bottom:1.8mm;padding:2mm 2.3mm;break-inside:avoid}
+ .feature-heading{gap:2mm}
+ .feature-heading h3{font-size:11pt}
+ .feature-icon{width:8mm;height:8mm;padding:1.2mm}
+ .feature-summary{font-size:9.5pt;line-height:1.36}
+ .feature-detail{margin-top:1.2mm;font-size:10pt;line-height:1.35}
  #cycle{padding-top:6mm;line-height:1.36}
  #cycle header{margin-bottom:2mm;padding-bottom:1.5mm}
  .cycle{gap:1.5mm}
@@ -187,7 +225,6 @@ h3{font-size:1.06em;line-height:1.35}
  .verification{break-inside:avoid}
  .reference{padding:3px 9px;gap:8px;break-inside:avoid}
  .references{gap:4px}
- .service-col .card{flex-direction:row}
 }
 </style>
 </head>
