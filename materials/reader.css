@@ -1,0 +1,64 @@
+:root{color-scheme:light;--ink:#172b40;--muted:#435971;--line:#bdcbd9;--blue:#22558a;--panel:#fff;--warm:#fcf4e3;--brown:#573622;--green:#405a35}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:#edf2f7;font:16px/1.65 system-ui,"Hiragino Sans","Noto Sans CJK JP",sans-serif}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(1.55rem,4vw,2.55rem);line-height:1.33}
+h2{font-size:1.24rem;line-height:1.45}
+button,a{touch-action:manipulation}
+:focus-visible{outline:3px solid #0060cc;outline-offset:3px}
+button,.topbar a:not(.brand),.reader-tools a,.related a,.open-material{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:6px 12px;border:1px solid #809ab5;border-radius:8px;background:white;color:#174575;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.48;cursor:default}
+button:hover:not(:disabled),.reader-tools a:hover,.related a:hover{background:#edf5ff}
+.topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:8px max(12px,calc((100vw - 1176px)/2));background:#f9fbfd;border-bottom:1px solid var(--line)}
+.brand{display:flex;margin-right:auto;min-width:0}
+.brand img{display:block;width:min(142px,36vw);height:auto}
+main{max-width:1180px;margin:auto;padding:clamp(14px,3vw,28px) clamp(12px,3vw,28px) 36px}
+#catalog>p{color:var(--muted);margin-top:5px}
+.material-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:18px;margin-top:20px}
+.material-card{max-width:580px;overflow:hidden;border:1px solid var(--line);border-radius:16px;background:white}
+.material-card .cover-img{display:block;width:100%;height:auto}
+.material-card-body{display:grid;gap:7px;padding:16px 18px}
+.material-card-body .open-material{justify-self:start;background:var(--blue);color:white}
+.catalog-meta{color:var(--muted);font-size:.92rem}
+.reader-tools,.related div{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+#lesson{background:var(--warm);border:1px solid #d8bd94;border-radius:16px;color:var(--brown);padding:clamp(14px,3vw,30px);scroll-margin-top:80px;touch-action:pan-y pinch-zoom}
+#lesson header{margin-bottom:clamp(12px,2vw,20px)}
+.eyebrow{color:#944610;font-size:.88em;letter-spacing:.045em;font-weight:700}
+.page-number{margin:3px 0;color:#745237;font-size:.92em;font-variant-numeric:tabular-nums}
+.subtitle{margin-top:5px;color:var(--green)}
+.spread{display:grid;align-items:start;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(12px,2vw,22px)}
+.illustrations,.lesson-text{display:grid;gap:12px;min-width:0}
+.art-button{position:relative;display:block;width:100%;padding:0;overflow:hidden;border:1px solid #cbb087;border-radius:10px;background:#f7e6c6;touch-action:manipulation}
+.art-button img{display:block;width:100%;height:auto}
+.art-button span{position:absolute;right:7px;bottom:7px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:.82rem}
+.lesson-section{padding:13px 15px;border:1px solid #e2ccab;border-radius:12px;background:#fffdfa}
+.lesson-section h2{color:var(--green);margin-bottom:5px}.lesson-section:first-child h2{color:#944610}
+.lesson-section p+p{margin-top:8px}
+.lesson-quote{margin:0;padding:10px 14px;border-radius:9px;background:#f4ddb2;color:#51331f}
+.source-note{margin-top:15px;padding-top:9px;border-top:1px solid #d9bd94;font-size:.88em;color:#694a33}
+.related{margin-top:15px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:white}
+.related h2{margin-bottom:9px}
+.related div{margin:0}
+.pagination{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:5px;margin-top:15px}
+.pagination button{padding-inline:6px}
+dialog{width:min(92vw,660px);max-height:90dvh;overflow:auto;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:white;color:var(--ink)}
+dialog::backdrop{background:#132337aa}
+.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+#chapter-list{display:grid;gap:6px;margin:0;padding-left:24px}
+#chapter-list button{display:block;width:100%;text-align:left}
+#chapter-list [aria-current=page]{background:#e3effb}
+#art-view{width:min(96vw,1100px)}
+#art-view img{display:block;max-height:calc(90dvh - 90px);max-width:100%;height:auto;margin:auto;object-fit:contain}
+#share img{display:block;margin:0 auto 9px;background:white}
+#share label{display:block}
+#share input{width:100%;margin:4px 0 9px;padding:8px;border:1px solid #9bb0c6;border-radius:7px;font:inherit}
+.presentation main{max-width:1480px}
+.presentation #lesson{font-size:clamp(18px,2.2vw,29px)}
+.presentation .related{display:none}
+@media(max-width:700px) and (orientation:portrait),(max-width:580px){.spread{grid-template-columns:1fr}}
+@media(max-width:420px){.topbar a:not(.brand),.reader-tools a,.reader-tools button{min-height:37px;font-size:.89rem;padding:5px 8px}.pagination button{font-size:.84rem}.reader-tools{gap:5px}.lesson-section{padding:11px 12px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+@media print{.topbar,.reader-tools,.pagination,.related,.art-button span,dialog{display:none!important}body{background:white}main{padding:0}#lesson{border:0}}
+
+.lesson-quotes:not(:empty){display:grid;gap:9px;margin-top:12px}

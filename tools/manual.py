@@ -23,6 +23,7 @@ import zxingcpp
 ROOT = Path(__file__).resolve().parents[1]
 MODEL = ROOT / "docs/product.json"
 GUIDE = ROOT / "development-guide"
+MATERIALS = ROOT / "materials"
 MANIFEST = ROOT / "docs/manual-artifacts.json"
 APP_BLOCK = "DEVELOPMENT GUIDE"
 HISTORY_BLOCK = "RELEASE HISTORY"
@@ -159,6 +160,54 @@ def sheet(page, anchor, title, subtitle, body):
 
 def guide_url(model):
     return urljoin(model["appUrl"], model["guidePath"])
+
+
+def materials_url(model):
+    return urljoin(model["appUrl"], "materials/")
+
+
+def sync_materials(model):
+    url = materials_url(model)
+    page = MATERIALS / "index.html"
+    html = replace_once(page.read_text(encoding="utf-8"), r'<link rel="canonical" href="[^"]+">',
+                        f'<link rel="canonical" href="{escape(url, quote=True)}">')
+    validate_public_text(html, public_urls(model) | {url}, "Materials")
+    PublicHTMLLinks(url, model["appUrl"]).feed(html)
+    outputs = {page: html.encode()}
+    catalog = json.loads((MATERIALS / "index.json").read_text(encoding="utf-8"))
+    if not isinstance(catalog, list) or len(catalog) != len(set(catalog)):
+        raise ValueError("The materials catalog must contain unique IDs")
+    for key in catalog:
+        if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", key):
+            raise ValueError(f"Invalid material ID: {key}")
+        folder = MATERIALS / key
+        data = json.loads((folder / "material.json").read_text(encoding="utf-8"))
+        pages = data["pages"]
+        if not pages or not 1 <= data["coverPage"] <= len(pages):
+            raise ValueError(f"Invalid material pages or cover: {key}")
+
+        resources = [art["src"] for page in pages for art in page.get("illustrations", [])]
+        if data.get("pdf"):
+            resources.append(data["pdf"])
+        for resource in resources:
+            if (not re.fullmatch(r"(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+", resource)
+                    or not (folder / resource).is_file()):
+                raise ValueError(f"Missing or invalid material resource: {key}/{resource}")
+        if data.get("pdf"):
+            doc = PdfReader(folder / data["pdf"])
+            if len(doc.pages) != len(pages):
+                raise ValueError(f"Web and PDF page counts differ for {key}")
+            for page in doc.pages:
+                for entry in page.get("/Annots", []):
+                    uri = entry.get_object().get("/A", {}).get("/URI")
+                    if uri and not str(uri).startswith(model["appUrl"]):
+                        raise ValueError(f"External link in material PDF: {key}")
+        for number, page in enumerate(pages, 1):
+            if not page["title"].strip() or not page["blocks"]:
+                raise ValueError(f"Material title or text missing: {key}/{number}")
+            svg = qr(f"{url}?id={key}&page={number}", f"{data['title']} {number}ページ")
+            outputs[folder / "qr" / f"{number}.svg"] = svg.replace("<svg ", f'<svg xmlns="{SVG_NAMESPACE}" ', 1).encode()
+    return outputs
 
 
 def public_urls(model):
@@ -428,7 +477,8 @@ def specification(model):
         "| `songs/` | 曲カタログ、MusicXML、譜面画像と位置情報 JSON |",
         "| `staff/`、`guide/` | 五線譜、音程判定例、色覚シミュレーション画像 |",
         "| `icon.svg`、`logo.svg`、`apple-touch-icon.png` | アイコン・ロゴ |",
-        "| `development-guide/` | 開発説明書の公開ページと印刷用PDF |", "",
+        "| `development-guide/` | 開発説明書の公開ページと印刷用PDF |",
+        "| `materials/` | 音楽教材の一覧、共通ビューア、教材ごとのページデータ・挿絵・原本PDF |", "",
         "## 現行コードで確認した機能", "", "| 画面・機能 | 動作 |", "|---|---|",
     ]
     lines.extend(f'| {i["title"]} | {i["detail"]} |' for i in model["features"])
@@ -473,6 +523,7 @@ def runtime_fingerprint(model):
         "sw.js": sync_worker((ROOT / "sw.js").read_text(encoding="utf-8"), model, normalize=True),
         "song-capture.js": (ROOT / "song-capture.js").read_text(encoding="utf-8"),
         "songs/catalog.json": (ROOT / "songs/catalog.json").read_text(encoding="utf-8"),
+        "materials/reader.js": (MATERIALS / "reader.js").read_text(encoding="utf-8"),
     }
     return checksum(json.dumps(sources, ensure_ascii=False, sort_keys=True).encode("utf-8"))
 
@@ -614,6 +665,11 @@ def main():
         validate_public_text(page, allowed | {SVG_NAMESPACE}, path.name)
         PublicHTMLLinks(page_url, model["appUrl"]).feed(page)
     validate_public_text(outputs[ROOT / "SPECIFICATION.md"].decode("utf-8"), allowed, "Specification")
+    material_files = sync_materials(model)
+    outputs.update(material_files)
+    obsolete_qr = set(MATERIALS.glob("*/qr/*.svg")) - material_files.keys()
+    if obsolete_qr and args.check:
+        raise ValueError("Regenerate to remove obsolete material QR codes")
     sync_documents(model, outputs)
     pdf = GUIDE / pdf_name(model)
     if args.write:
@@ -636,7 +692,10 @@ def main():
     outputs[MANIFEST] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
     if args.write:
         for path, content in outputs.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
+        for path in obsolete_qr:
+            path.unlink()
         print("Generated Web guide, A4 PDF, app release data, specification, and release history.")
         return
     changed = [str(path.relative_to(ROOT)) for path, content in outputs.items()
