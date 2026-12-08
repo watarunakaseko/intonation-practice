@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ULTRA TUNE｜音程練習アプリ</title>
-<meta name="app-version" content="165">
-<meta name="app-release" content="1.4.17">
-<!-- PROTOTYPE v165: legacy update detection marker (internal build) -->
+<meta name="app-version" content="166">
+<meta name="app-release" content="1.4.18">
+<!-- PROTOTYPE v166: legacy update detection marker (internal build) -->
 <meta name="application-name" content="ULTRA TUNE">
 <meta name="apple-mobile-web-app-title" content="ULTRA TUNE">
 <meta name="theme-color" content="#f3f5f8">
@@ -1024,7 +1024,7 @@ body.staff-view #audioStatus:empty,body.solfege-view #audioStatus:empty{display:
 @media(orientation:landscape) and (max-height:679px){.quiz-paper .staff-art{width:125px}.staff-note .staff-art{width:min(100%,82px)}.study-controls{padding:6px}.study-controls select,.study-btn{min-height:30px}.topbar{height:auto!important;flex-wrap:wrap}.topbar .mode-nav{margin-left:auto}}
 
 /* Ver.94: ear training */
-#solfegePanel [hidden]{display:none!important}
+#rhythmPanel[hidden],#rhythmPanel [hidden],.rhythm-welcome[hidden],.rhythm-welcome [hidden]{display:none!important}
 #studyModeMenu{width:100%;max-width:760px;margin:0 auto}
 #studyModeMenu .study-title{margin-bottom:clamp(12px,2.5dvh,24px)}
 .study-mode-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2.4vw,16px)}
@@ -1263,8 +1263,99 @@ body.rhythm-running #rhythmPanel .rhythm-status{min-height:2.6em;display:flex;al
 @media(orientation:landscape) and (max-height:520px){body.rhythm-running #rhythmPanel .rhythm-score{--rhythm-lane-height:63px}body.rhythm-running #rhythmPanel .rhythm-staff{height:calc(100% - 15px);max-height:none}body.rhythm-running #rhythmPanel .rhythm-status{min-height:1.5em}}
 body.rhythm-running #rhythmPanel .rhythm-body{margin-top:0}body.rhythm-running #rhythmPanel .rhythm-score{margin:6px 0}body.rhythm-running #rhythmPanel .rhythm-head button{display:none}
 @media(orientation:landscape) and (max-height:520px){body.rhythm-running #solfegePanel{padding:0 4px 5px}body.rhythm-running #solfegePanel>.study-title{display:none}body.rhythm-running #rhythmPanel .rhythm-body{padding:5px}body.rhythm-running #rhythmPanel .rhythm-head{display:none}body.rhythm-running .rhythm-staff{max-height:75px;width:100%;min-width:0}body.rhythm-running #rhythmPad{min-height:clamp(88px,24dvh,126px);padding:4px}body.rhythm-running #rhythmPad strong{font-size:17px}body.rhythm-running #rhythmPad small{font-size:10px}body.rhythm-running .rhythm-beat{margin:2px 0;min-height:23px}body.rhythm-running .rhythm-beat span{width:23px;height:23px}body.rhythm-running .rhythm-actions{margin:3px 0}body.rhythm-running .rhythm-status{margin:3px 0;min-height:17px;font-size:12px}body.rhythm-running #rhythmPanel .staff-hint{display:none}}
+/* Easy rhythm uses the same score, transport, and performance pad. */
+#solfegePanel [hidden]{display:none!important}
+.rhythm-welcome{max-width:680px;margin:0 auto;text-align:center;padding:clamp(14px,3vw,26px)}
+.rhythm-welcome h3{margin:0 0 10px;font-size:clamp(20px,4vw,26px)}
+.rhythm-welcome p{line-height:1.55;margin:10px 0}
+.rhythm-choice-buttons,.rhythm-preset-buttons,.rhythm-lesson-nav{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+.rhythm-choice-buttons button,.rhythm-preset-buttons button{display:grid;place-content:center;gap:4px;padding:10px 6px;min-height:58px;white-space:normal}
+.rhythm-choice-buttons strong{font-size:20px}
+.rhythm-choice-buttons span,.rhythm-preset-buttons span{font-size:13px;font-weight:normal}
+.rhythm-preset-buttons,.rhythm-lesson-nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rhythm-lesson-nav .study-btn{padding-inline:5px}
+#rhythmLessonArt svg{width:min(100%,440px);height:auto;display:block;margin:8px auto;background:white;border:1px solid #b5c4d2;border-radius:10px}
+.rhythm-lesson-step{color:#24558a;font-size:13px;font-weight:700}
+.rhythm-lesson-beats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px auto;max-width:440px}
+.rhythm-lesson-beats span{padding:7px 2px;border:1px solid #a8b9ca;border-radius:6px;background:#eff5fb;font-size:12px;font-weight:700}
+.rhythm-lesson-beats span.connect{border-style:dashed}
+.rhythm-lesson-beats span.current{background:#def0ff;outline:2px solid #24558a;outline-offset:-2px}
+.rhythm-lesson-beats span.current::before{content:"▶ "}
+#rhythmLessonPad{width:100%;min-height:72px;border:2px solid #24558a;background:#e3edfa;font-size:22px;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#rhythmLessonPad[aria-pressed="true"]{background:#0049d5;color:white;box-shadow:inset 0 0 0 3px #002b7e}
+#rhythmLessonKeyboard .key-on rect{stroke-width:2}
+#rhythmLessonKeyboard .key-on.key-pressed rect{fill:#0049d5;stroke:#002b7e;stroke-width:3}
+#rhythmLessonKeyboard .key-on.key-pressed text{fill:white;text-decoration:underline}
+.rhythm-lesson-message{min-height:1.55em;font-weight:700}
+.rhythm-easy-header,.rhythm-easy-settings-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rhythm-easy-header h2,.rhythm-easy-settings-head h3{font-size:clamp(17px,3vw,24px);margin:0}
+.rhythm-easy-nav{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.rhythm-easy-nav button{min-height:34px;padding:4px 6px;font-size:13px}
+.rhythm-easy-guide{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:13px}
+.rhythm-easy-guide button{min-height:28px;min-width:48px;padding:2px 8px;font-size:13px}
+.rhythm-easy-guide button[aria-pressed="true"]{background:#e3edfa;color:#173b68;border-color:#24558a;box-shadow:inset 0 0 0 1px #24558a}
+.rhythm-easy-guide button[aria-pressed="true"]::before{content:"✓ ";font-weight:700}
+#rhythmEasySettings{width:min(540px,calc(100% - 24px));max-height:85dvh;overflow:auto;border:1px solid #91a9c1;border-radius:14px;background:var(--card);color:var(--text);padding:14px}
+#rhythmEasySettings::backdrop{background:#172b4073}
+.rhythm-settings-message{font-size:13px;line-height:1.5}
+body.rhythm-easy #studyPracticeTitle,body.rhythm-easy .vol{display:none!important}
+body.rhythm-easy #solfegePanel{padding-block:5px}
+body.rhythm-easy #rhythmPanel .rhythm-body{width:100%;min-width:0;padding:6px;margin-top:5px}
+body.rhythm-easy #rhythmTransport{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0 0 5px}
+body.rhythm-easy #rhythmTransport button{min-height:42px;min-width:0;padding:5px;font-size:clamp(13px,2.5vw,17px);white-space:normal}
+body.rhythm-easy #rhythmStart,body.rhythm-easy #rhythmStop{grid-area:1/2}
+body.rhythm-easy.rhythm-running #rhythmStart,body.rhythm-easy:not(.rhythm-running) #rhythmStop{visibility:hidden}
+body.rhythm-easy #rhythmStop{background:#fff3e5;border-color:#a65c23;color:#6c3612}
+body.rhythm-easy #rhythmPanel .rhythm-head{display:flex;height:30px;margin:0;align-items:center}
+body.rhythm-easy #rhythmNext{display:inline-flex;align-items:center;min-height:27px;padding:3px 6px;font-size:12px}
+body.rhythm-easy.rhythm-running #rhythmNext{visibility:hidden}
+body.rhythm-easy #rhythmPanel .rhythm-score{
+ --rhythm-lane-height:clamp(54px,13vw,91px);
+ grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,var(--rhythm-lane-height));gap:4px;margin:4px 0
+}
+body.rhythm-easy #rhythmPanel .rhythm-score:has(.rhythm-measure:only-child){grid-template-rows:var(--rhythm-lane-height)}
+body.rhythm-easy:not(.rhythm-running) .rhythm-measure:nth-child(n+3){display:none}
+body.rhythm-easy #rhythmPanel .rhythm-measure{overflow:hidden;height:100%;min-height:0}
+body.rhythm-easy #rhythmPanel .rhythm-staff{width:100%;min-width:0;height:calc(100% - 15px);margin-top:14px;max-height:none}
+body.rhythm-easy #rhythmPanel .rhythm-measure-num{top:1px;left:6px;line-height:13px}
+body.rhythm-easy #rhythmPanel .rhythm-beat{height:25px;min-height:25px;gap:5px;margin:3px 0}
+body.rhythm-easy .rhythm-beat span{width:25px;height:25px}
+body.rhythm-easy #rhythmPanel .rhythm-status{display:flex;align-items:center;justify-content:center;height:25px;min-height:25px;margin:3px 0;font-size:13px}
+body.rhythm-easy #rhythmPad{min-height:clamp(86px,18dvh,145px);padding:6px}
+body.rhythm-easy #rhythmPad strong{font-size:clamp(22px,5vw,33px)}
+.rhythm-easy-keys{margin:5px 0;font-size:12px}
+body.rhythm-easy #rhythmResult .rhythm-actions button{min-height:40px;flex:1 1 130px}
+body.rhythm-easy #rhythmResult .rhythm-stat small{font-size:12px}
+#rhythmEasyAnalysis,.rhythm-simple-feedback{text-align:left}
+#rhythmEasyAnalysis{margin-top:12px;padding:9px;border:1px solid #bac9d8;border-radius:8px}
+#rhythmEasyAnalysis summary{cursor:pointer;font-weight:700}
+.rhythm-simple-feedback{margin:10px 0;padding-left:1.4em;line-height:1.55}
+@media(max-width:400px){
+ .rhythm-easy-header{flex-wrap:wrap}
+ .rhythm-preset-buttons button{font-size:12px}
+ .rhythm-preset-buttons span{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:480px){
+ body.rhythm-easy #rhythmPanel .rhythm-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 6px;padding:4px;margin-top:3px}
+ body.rhythm-easy #rhythmPanel .rhythm-body>:not(.rhythm-beat):not(.rhythm-status){grid-column:1/-1}
+ body.rhythm-easy #rhythmPanel .rhythm-score{--rhythm-lane-height:50px}
+ body.rhythm-easy #rhythmPanel .rhythm-head{height:24px}
+ body.rhythm-easy #rhythmNext{min-height:22px;padding-block:0}
+ body.rhythm-easy .rhythm-easy-nav button{min-height:30px}
+ body.rhythm-easy #rhythmPad{min-height:65px}
+}
+@media(orientation:landscape) and (max-height:410px){
+ body.rhythm-easy #rhythmPanel{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:start;gap:6px}
+ body.rhythm-easy .rhythm-easy-header{flex-direction:column;align-items:stretch}
+ body.rhythm-easy .rhythm-easy-nav{flex-direction:column}
+ body.rhythm-easy #rhythmPanel .rhythm-body{margin-top:0}
+ body.rhythm-easy #rhythmPanel .rhythm-head{display:none}
+}
+@media(orientation:portrait) and (max-height:590px){
+ body.rhythm-easy #rhythmPad{min-height:clamp(86px,17dvh,145px)}
+}
 </style></head>
-<body class="home-view"><div id="utSplash" role="button" tabindex="0" aria-label="起動画面をスキップ"><div class="utSplashBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#8edaff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#f4f8ff" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#f4f8ff" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#f4f8ff" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#f4f8ff" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#f4f8ff" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#8edaff" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#8edaff" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#8edaff" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#8edaff" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><div class="utSplashTag">Beyond Tuning.</div><p class="utSplashJp">音を聴く。音を知る。音を磨く。</p></div><div class="utSplashVersion">Ver.1.4.17</div></div><script>(()=>{const splash=document.getElementById('utSplash');let timer;let done=false;function close(){if(done)return;done=true;clearTimeout(timer);splash.classList.add('off');splash.inert=true;setTimeout(()=>splash.remove(),400)}splash.addEventListener('click',close);splash.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();close()}});timer=setTimeout(close,3500)})();</script><main class="app"><div class="topbar"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#24558a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#172b40" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#172b40" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#172b40" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#172b40" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#172b40" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#24558a" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#24558a" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#24558a" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#24558a" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><span class="brand-version">1.4.17</span></div><nav class="mode-nav" aria-label="練習画面"><button type="button" id="homeToggle" class="nav-btn" aria-pressed="false" aria-label="ホーム" title="ホーム"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 22 24 6l19 16M10 20v22h28V20M20 42V29h8v13"/></svg><span class="nav-label">ホーム</span></button><button type="button" id="toneToggle" class="nav-btn" aria-pressed="false" aria-label="単音・和音" title="単音・和音"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg><span class="nav-label">単音・和音</span></button><button type="button" id="keyboardToggle" class="nav-btn" aria-pressed="false" aria-label="鍵盤" title="鍵盤"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg><span class="nav-label">鍵盤</span></button><button type="button" id="songToggle" class="nav-btn" aria-pressed="false" aria-label="授業" title="授業"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4h23l7 7v33H10zM33 4v8h7M15 18h20M15 24h20M15 30h20M15 36h20"/><path d="M27 33V16l8 2"/><ellipse cx="23" cy="33" rx="4.5" ry="3" transform="rotate(-20 23 33)" fill="currentColor" stroke="none"/></svg><span class="nav-label">授業</span></button><button type="button" id="staffToggle" class="nav-btn" aria-pressed="false" aria-label="五線譜" title="五線譜"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 12h40M4 18h40M4 24h40M4 30h40M4 36h40"/><ellipse cx="28" cy="27" rx="7" ry="4.5" fill="white" stroke="currentColor" stroke-width="3"/></svg><span class="nav-label">五線譜</span></button><button type="button" id="solfegeToggle" class="nav-btn" aria-pressed="false" aria-label="ソルフェージュ" title="ソルフェージュ"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="36" height="34" rx="4"/><path d="M13 16h22M13 22h22M13 28h22M27 28V13"/><ellipse cx="23" cy="29" rx="4.5" ry="3" fill="currentColor"/><path d="m28 35 4 4 8-8"/></svg><span class="nav-label">ソルフェージュ</span></button><button type="button" id="basicsToggle" class="nav-btn" aria-pressed="false">ULTRA BASICS</button></nav><div class="top-actions" role="group" aria-label="補助機能"><button type="button" id="metroOpen" class="tool-btn" aria-label="メトロノーム" title="メトロノーム" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 5h16l10 37H6zM8 35h32M24 34 35 10M20 24l8 4"/></svg><span class="nav-label">メトロノーム</span></button><button type="button" id="refreshBtn" class="tool-btn" aria-label="アプリを更新" title="アプリを更新"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M40 19A17 17 0 1 0 41 30M40 8v12H28"/></svg><span class="nav-label">更新</span></button><button type="button" id="helpOpen" class="tool-btn" aria-label="使い方を開く" title="使い方" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M24 12C17 6 10 6 4 9v30c7-3 14-2 20 3 6-5 13-6 20-3V9c-6-3-13-3-20 3ZM24 12v30M10 16l8 2M10 23l8 2M30 18l8-2M30 25l8-2"/></svg><span class="nav-label">使い方</span></button><button type="button" id="copyShareLink" class="tool-btn" aria-label="共有リンクをコピー" title="共有リンクをコピー"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.2 2.2m1.9 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.2-2.2"/></svg><span class="nav-label">リンク</span></button><span id="shareLinkStatus" role="status"></span></div></div><section id="homePanel" aria-labelledby="homeTitle"><div class="home-wrap"><div class="home-heading"><span class="home-kicker">ULTRA TUNE</span><h1 id="homeTitle" tabindex="-1">練習メニュー</h1><p>目的に合わせて練習を選んでください。</p></div><div class="home-grid">
+<body class="home-view"><div id="utSplash" role="button" tabindex="0" aria-label="起動画面をスキップ"><div class="utSplashBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#8edaff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#f4f8ff" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#f4f8ff" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#f4f8ff" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#f4f8ff" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#f4f8ff" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#8edaff" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#8edaff" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#8edaff" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#8edaff" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><div class="utSplashTag">Beyond Tuning.</div><p class="utSplashJp">音を聴く。音を知る。音を磨く。</p></div><div class="utSplashVersion">Ver.1.4.18</div></div><script>(()=>{const splash=document.getElementById('utSplash');let timer;let done=false;function close(){if(done)return;done=true;clearTimeout(timer);splash.classList.add('off');splash.inert=true;setTimeout(()=>splash.remove(),400)}splash.addEventListener('click',close);splash.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();close()}});timer=setTimeout(close,3500)})();</script><main class="app"><div class="topbar"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#24558a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#172b40" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#172b40" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#172b40" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#172b40" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#172b40" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#24558a" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#24558a" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#24558a" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#24558a" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><span class="brand-version">1.4.18</span></div><nav class="mode-nav" aria-label="練習画面"><button type="button" id="homeToggle" class="nav-btn" aria-pressed="false" aria-label="ホーム" title="ホーム"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 22 24 6l19 16M10 20v22h28V20M20 42V29h8v13"/></svg><span class="nav-label">ホーム</span></button><button type="button" id="toneToggle" class="nav-btn" aria-pressed="false" aria-label="単音・和音" title="単音・和音"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg><span class="nav-label">単音・和音</span></button><button type="button" id="keyboardToggle" class="nav-btn" aria-pressed="false" aria-label="鍵盤" title="鍵盤"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg><span class="nav-label">鍵盤</span></button><button type="button" id="songToggle" class="nav-btn" aria-pressed="false" aria-label="授業" title="授業"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4h23l7 7v33H10zM33 4v8h7M15 18h20M15 24h20M15 30h20M15 36h20"/><path d="M27 33V16l8 2"/><ellipse cx="23" cy="33" rx="4.5" ry="3" transform="rotate(-20 23 33)" fill="currentColor" stroke="none"/></svg><span class="nav-label">授業</span></button><button type="button" id="staffToggle" class="nav-btn" aria-pressed="false" aria-label="五線譜" title="五線譜"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 12h40M4 18h40M4 24h40M4 30h40M4 36h40"/><ellipse cx="28" cy="27" rx="7" ry="4.5" fill="white" stroke="currentColor" stroke-width="3"/></svg><span class="nav-label">五線譜</span></button><button type="button" id="solfegeToggle" class="nav-btn" aria-pressed="false" aria-label="ソルフェージュ" title="ソルフェージュ"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="36" height="34" rx="4"/><path d="M13 16h22M13 22h22M13 28h22M27 28V13"/><ellipse cx="23" cy="29" rx="4.5" ry="3" fill="currentColor"/><path d="m28 35 4 4 8-8"/></svg><span class="nav-label">ソルフェージュ</span></button><button type="button" id="basicsToggle" class="nav-btn" aria-pressed="false">ULTRA BASICS</button></nav><div class="top-actions" role="group" aria-label="補助機能"><button type="button" id="metroOpen" class="tool-btn" aria-label="メトロノーム" title="メトロノーム" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 5h16l10 37H6zM8 35h32M24 34 35 10M20 24l8 4"/></svg><span class="nav-label">メトロノーム</span></button><button type="button" id="refreshBtn" class="tool-btn" aria-label="アプリを更新" title="アプリを更新"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M40 19A17 17 0 1 0 41 30M40 8v12H28"/></svg><span class="nav-label">更新</span></button><button type="button" id="helpOpen" class="tool-btn" aria-label="使い方を開く" title="使い方" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M24 12C17 6 10 6 4 9v30c7-3 14-2 20 3 6-5 13-6 20-3V9c-6-3-13-3-20 3ZM24 12v30M10 16l8 2M10 23l8 2M30 18l8-2M30 25l8-2"/></svg><span class="nav-label">使い方</span></button><button type="button" id="copyShareLink" class="tool-btn" aria-label="共有リンクをコピー" title="共有リンクをコピー"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.2 2.2m1.9 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.2-2.2"/></svg><span class="nav-label">リンク</span></button><span id="shareLinkStatus" role="status"></span></div></div><section id="homePanel" aria-labelledby="homeTitle"><div class="home-wrap"><div class="home-heading"><span class="home-kicker">ULTRA TUNE</span><h1 id="homeTitle" tabindex="-1">練習メニュー</h1><p>目的に合わせて練習を選んでください。</p></div><div class="home-grid">
  <h2 class="ut-home-heading">音程・ハーモニー</h2>
  <button type="button" class="home-card" data-screen="tone"><span class="home-icon"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg></span><span class="home-copy"><strong>単音・和音</strong><span>音程と和音の響きを整える</span><small>基準音・平均律／純正律・音程判定</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
  <button type="button" class="home-card" data-screen="keyboard"><span class="home-icon"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg></span><span class="home-copy"><strong>鍵盤</strong><span>自由に音を重ねて確かめる</span><small>88鍵・音律・音程判定</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
@@ -1381,8 +1472,69 @@ body.rhythm-running #rhythmPanel .rhythm-body{margin-top:0}body.rhythm-running #
  </div>
  <p class="quiz-future">今後：視唱／視奏。実音問題では記譜と移調の度数に沿った音名を正解とします。異名同音でも表記を区別します。</p>
 </div>
+<section id="rhythmDisplayChoice" class="rhythm-welcome quiz-body" hidden aria-labelledby="rhythmDisplayTitle">
+ <h3 id="rhythmDisplayTitle" tabindex="-1">どちらの表示で練習しますか？</h3>
+ <div class="rhythm-choice-buttons">
+  <button type="button" id="rhythmChooseEasy" class="study-btn primary"><strong>かんたん表示</strong><span>大きなボタンと、やさしい言葉で練習</span></button>
+  <button type="button" id="rhythmChooseNormal" class="study-btn"><strong>通常表示</strong><span>詳しい設定や結果を見ながら練習</span></button>
+ </div>
+ <p>どちらの表示でも、問題のむずかしさは自分で選べます。</p>
+</section>
+<section id="rhythmEasyWelcome" class="rhythm-welcome quiz-body" hidden aria-labelledby="rhythmWelcomeTitle">
+ <h3 id="rhythmWelcomeTitle" tabindex="-1">リズムれんしゅうを始めよう</h3>
+ <div class="rhythm-choice-buttons">
+  <button type="button" id="rhythmOpenLesson" class="study-btn">使い方を知る</button>
+  <button type="button" id="rhythmOpenPractice" class="study-btn primary">れんしゅうする</button>
+ </div>
+ <button type="button" id="rhythmWelcomeBack" class="study-btn">‹ 表示の選択へ</button>
+</section>
+<section id="rhythmLesson" class="rhythm-welcome quiz-body" hidden aria-labelledby="rhythmLessonTitle">
+ <p id="rhythmLessonStep" class="rhythm-lesson-step"></p>
+ <h3 id="rhythmLessonTitle" tabindex="-1"></h3>
+ <p id="rhythmLessonText"></p>
+ <div id="rhythmLessonArt"></div>
+ <div id="rhythmLessonBeats" class="rhythm-lesson-beats"></div>
+ <button type="button" id="rhythmLessonListen" class="study-btn primary"></button>
+ <div id="rhythmLessonTry" hidden>
+  <button type="button" id="rhythmLessonPad" class="study-btn" aria-pressed="false">ここをおす！</button>
+  <div id="rhythmLessonKeyboard" class="rhythm-key-guide"></div>
+  <p>太い枠のキー（A〜Z・スペース）なら、どれでもOK！</p>
+ </div>
+ <p id="rhythmLessonMessage" role="status" class="rhythm-lesson-message"></p>
+ <div class="rhythm-lesson-nav">
+  <button type="button" id="rhythmLessonPrev" class="study-btn">もどる</button>
+  <button type="button" id="rhythmLessonSkip" class="study-btn">スキップ</button>
+  <button type="button" id="rhythmLessonNext" class="study-btn primary">つぎへ</button>
+ </div>
+</section>
 <div id="rhythmPanel" hidden aria-label="リズムトレーニング">
- <details class="ut-details rhythm-settings" open><summary>出題・テンポ設定</summary>
+ <div id="rhythmEasyHeader" hidden>
+  <div class="rhythm-easy-header">
+   <h2 id="rhythmEasyTitle" tabindex="-1">リズムれんしゅう</h2>
+   <div class="rhythm-easy-nav">
+    <button type="button" id="rhythmEasyBack" class="study-btn">‹ 入口へ</button>
+    <button type="button" id="rhythmEasySetup" class="study-btn" aria-haspopup="dialog">練習設定</button>
+    <button type="button" id="rhythmEasyHelp" class="study-btn">使い方</button>
+   </div>
+  </div>
+  <div class="rhythm-easy-guide" role="group" aria-labelledby="rhythmEasyGuideLabel">
+   <strong id="rhythmEasyGuideLabel">ガイド線</strong>
+   <button type="button" id="rhythmGuideOn" class="study-btn" aria-pressed="true">あり</button>
+   <button type="button" id="rhythmGuideOff" class="study-btn" aria-pressed="false">なし</button>
+  </div>
+ </div>
+ <button type="button" id="rhythmNormalBack" class="study-btn" hidden>‹ 表示の選択へ</button>
+ <dialog id="rhythmEasySettings" aria-labelledby="rhythmEasySettingsTitle">
+  <div class="rhythm-easy-settings-head"><h3 id="rhythmEasySettingsTitle">練習設定</h3><form method="dialog"><button type="submit" class="study-btn">とじる</button></form></div>
+  <div class="rhythm-preset-buttons">
+   <button type="button" class="study-btn" data-rhythm-preset="entry"><b>はじめて</b><span>入門・2/4・1小節・60</span></button>
+   <button type="button" class="study-btn" data-rhythm-preset="basic"><b>きほん</b><span>初級・4/4・2小節・80</span></button>
+   <button type="button" class="study-btn" data-rhythm-preset="advanced"><b>チャレンジ</b><span>上級・4/4・4小節・96</span></button>
+  </div>
+  <p id="rhythmPresetMessage" class="rhythm-settings-message" role="status">はやさの数字は、1分間の拍（はく）の数です。</p>
+  <div id="rhythmEasyAdvanced"></div>
+ </dialog>
+ <details id="rhythmSettings" class="ut-details rhythm-settings" open><summary id="rhythmSettingsLabel">出題・テンポ設定</summary>
   <div class="study-controls">
    <label>出題形式<select id="rhythmSource"><option value="auto">自動生成</option><option value="material">出題候補34小節から選択</option></select></label>
    <label>拍子<select id="rhythmMeter"><option value="4/4">4/4</option><option value="2/4">2/4</option><option value="3/4">3/4</option><option value="6/8">6/8</option></select></label>
@@ -1401,13 +1553,16 @@ body.rhythm-running #rhythmPanel .rhythm-body{margin-top:0}body.rhythm-running #
   <div class="rhythm-head"><strong id="rhythmQuestion">リズム問題</strong><button class="study-btn" id="rhythmNext" type="button">次の問題 →</button></div>
   <div id="rhythmScore" class="rhythm-score" aria-label="出題楽譜"></div>
   <div id="rhythmBeat" class="rhythm-beat" aria-label="拍の表示"></div>
-  <div class="rhythm-actions"><button id="rhythmDemo" class="study-btn" type="button">▶ お手本再生</button><button id="rhythmStart" class="study-btn primary" type="button">▶ 練習開始</button><button id="rhythmStop" class="study-btn" type="button" disabled>■ 停止</button></div>
+  <div id="rhythmTransport" class="rhythm-actions"><button id="rhythmDemo" class="study-btn" type="button">▶ お手本再生</button><button id="rhythmStart" class="study-btn primary" type="button">▶ 練習開始</button><button id="rhythmStop" class="study-btn" type="button" disabled>■ 停止</button></div>
   <p id="rhythmStatus" class="rhythm-status" role="status" aria-live="polite">音符の長さに合わせて押しましょう。</p>
-  <button id="rhythmPad" type="button" aria-pressed="false" aria-keyshortcuts="Space A B C D E F G H I J K L M N O P Q R S T U V W X Y Z" disabled><strong>ここを押して演奏</strong><small>音符の長さだけ長押し・休符は押さない<br>A〜Z・スペースキーで演奏できます（設定不要）</small></button>
-  <p class="staff-hint">タイは押し続け、タイでない連続音符では一度離して押し直します。連打は押しやすいキー（S・D、J・Kなど）を自由に組み合わせられます。重なった場合は後から押したキーを優先します。複数小節は上下2段で交互に表示し、次の小節を先読みできます。</p>
-  <details id="rhythmKeyGuide" class="rhythm-key-guide"><summary>キーボードの使用可能範囲</summary><figure><svg viewBox="0 0 440 150" role="img" aria-label="AからZまでのアルファベット26キーとスペースキーは使用可能。数字、記号、特殊キーは対象外。"><g class="rhythm-key key-off" data-key="1"><rect x="4.0" y="4" width="25.0" height="25" rx="3"/><text x="16.5" y="16.5" font-size="12">1</text></g><g class="rhythm-key key-off" data-key="2"><rect x="32.0" y="4" width="25.0" height="25" rx="3"/><text x="44.5" y="16.5" font-size="12">2</text></g><g class="rhythm-key key-off" data-key="3"><rect x="60.0" y="4" width="25.0" height="25" rx="3"/><text x="72.5" y="16.5" font-size="12">3</text></g><g class="rhythm-key key-off" data-key="4"><rect x="88.0" y="4" width="25.0" height="25" rx="3"/><text x="100.5" y="16.5" font-size="12">4</text></g><g class="rhythm-key key-off" data-key="5"><rect x="116.0" y="4" width="25.0" height="25" rx="3"/><text x="128.5" y="16.5" font-size="12">5</text></g><g class="rhythm-key key-off" data-key="6"><rect x="144.0" y="4" width="25.0" height="25" rx="3"/><text x="156.5" y="16.5" font-size="12">6</text></g><g class="rhythm-key key-off" data-key="7"><rect x="172.0" y="4" width="25.0" height="25" rx="3"/><text x="184.5" y="16.5" font-size="12">7</text></g><g class="rhythm-key key-off" data-key="8"><rect x="200.0" y="4" width="25.0" height="25" rx="3"/><text x="212.5" y="16.5" font-size="12">8</text></g><g class="rhythm-key key-off" data-key="9"><rect x="228.0" y="4" width="25.0" height="25" rx="3"/><text x="240.5" y="16.5" font-size="12">9</text></g><g class="rhythm-key key-off" data-key="0"><rect x="256.0" y="4" width="25.0" height="25" rx="3"/><text x="268.5" y="16.5" font-size="12">0</text></g><g class="rhythm-key key-off" data-key="-"><rect x="284.0" y="4" width="25.0" height="25" rx="3"/><text x="296.5" y="16.5" font-size="12">-</text></g><g class="rhythm-key key-off" data-key="^"><rect x="312.0" y="4" width="25.0" height="25" rx="3"/><text x="324.5" y="16.5" font-size="12">^</text></g><g class="rhythm-key key-off" data-key="¥"><rect x="340.0" y="4" width="25.0" height="25" rx="3"/><text x="352.5" y="16.5" font-size="12">¥</text></g><g class="rhythm-key key-off" data-key="BS"><rect x="368.0" y="4" width="39.0" height="25" rx="3"/><text x="387.5" y="16.5" font-size="9">BS</text></g><g class="rhythm-key key-off" data-key="Tab"><rect x="4.0" y="33" width="39.0" height="25" rx="3"/><text x="23.5" y="45.5" font-size="9">Tab</text></g><g class="rhythm-key key-on" data-key="Q"><rect x="46.0" y="33" width="25.0" height="25" rx="3"/><text x="58.5" y="45.5" font-size="12">Q</text></g><g class="rhythm-key key-on" data-key="W"><rect x="74.0" y="33" width="25.0" height="25" rx="3"/><text x="86.5" y="45.5" font-size="12">W</text></g><g class="rhythm-key key-on" data-key="E"><rect x="102.0" y="33" width="25.0" height="25" rx="3"/><text x="114.5" y="45.5" font-size="12">E</text></g><g class="rhythm-key key-on" data-key="R"><rect x="130.0" y="33" width="25.0" height="25" rx="3"/><text x="142.5" y="45.5" font-size="12">R</text></g><g class="rhythm-key key-on" data-key="T"><rect x="158.0" y="33" width="25.0" height="25" rx="3"/><text x="170.5" y="45.5" font-size="12">T</text></g><g class="rhythm-key key-on" data-key="Y"><rect x="186.0" y="33" width="25.0" height="25" rx="3"/><text x="198.5" y="45.5" font-size="12">Y</text></g><g class="rhythm-key key-on" data-key="U"><rect x="214.0" y="33" width="25.0" height="25" rx="3"/><text x="226.5" y="45.5" font-size="12">U</text></g><g class="rhythm-key key-on" data-key="I"><rect x="242.0" y="33" width="25.0" height="25" rx="3"/><text x="254.5" y="45.5" font-size="12">I</text></g><g class="rhythm-key key-on" data-key="O"><rect x="270.0" y="33" width="25.0" height="25" rx="3"/><text x="282.5" y="45.5" font-size="12">O</text></g><g class="rhythm-key key-on" data-key="P"><rect x="298.0" y="33" width="25.0" height="25" rx="3"/><text x="310.5" y="45.5" font-size="12">P</text></g><g class="rhythm-key key-off" data-key="@"><rect x="326.0" y="33" width="25.0" height="25" rx="3"/><text x="338.5" y="45.5" font-size="12">@</text></g><g class="rhythm-key key-off" data-key="["><rect x="354.0" y="33" width="25.0" height="25" rx="3"/><text x="366.5" y="45.5" font-size="12">[</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="382.0" y="33" width="25.0" height="25" rx="3"/><text x="394.5" y="45.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="62" width="46.0" height="25" rx="3"/><text x="27.0" y="74.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-on" data-key="A"><rect x="53.0" y="62" width="25.0" height="25" rx="3"/><text x="65.5" y="74.5" font-size="12">A</text></g><g class="rhythm-key key-on" data-key="S"><rect x="81.0" y="62" width="25.0" height="25" rx="3"/><text x="93.5" y="74.5" font-size="12">S</text></g><g class="rhythm-key key-on" data-key="D"><rect x="109.0" y="62" width="25.0" height="25" rx="3"/><text x="121.5" y="74.5" font-size="12">D</text></g><g class="rhythm-key key-on" data-key="F"><rect x="137.0" y="62" width="25.0" height="25" rx="3"/><text x="149.5" y="74.5" font-size="12">F</text></g><g class="rhythm-key key-on" data-key="G"><rect x="165.0" y="62" width="25.0" height="25" rx="3"/><text x="177.5" y="74.5" font-size="12">G</text></g><g class="rhythm-key key-on" data-key="H"><rect x="193.0" y="62" width="25.0" height="25" rx="3"/><text x="205.5" y="74.5" font-size="12">H</text></g><g class="rhythm-key key-on" data-key="J"><rect x="221.0" y="62" width="25.0" height="25" rx="3"/><text x="233.5" y="74.5" font-size="12">J</text></g><g class="rhythm-key key-on" data-key="K"><rect x="249.0" y="62" width="25.0" height="25" rx="3"/><text x="261.5" y="74.5" font-size="12">K</text></g><g class="rhythm-key key-on" data-key="L"><rect x="277.0" y="62" width="25.0" height="25" rx="3"/><text x="289.5" y="74.5" font-size="12">L</text></g><g class="rhythm-key key-off" data-key=";"><rect x="305.0" y="62" width="25.0" height="25" rx="3"/><text x="317.5" y="74.5" font-size="12">;</text></g><g class="rhythm-key key-off" data-key=":"><rect x="333.0" y="62" width="25.0" height="25" rx="3"/><text x="345.5" y="74.5" font-size="12">:</text></g><g class="rhythm-key key-off" data-key="]"><rect x="361.0" y="62" width="25.0" height="25" rx="3"/><text x="373.5" y="74.5" font-size="12">]</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="389.0" y="62" width="32.0" height="25" rx="3"/><text x="405.0" y="74.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="4.0" y="91" width="60.0" height="25" rx="3"/><text x="34.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-on" data-key="Z"><rect x="67.0" y="91" width="25.0" height="25" rx="3"/><text x="79.5" y="103.5" font-size="12">Z</text></g><g class="rhythm-key key-on" data-key="X"><rect x="95.0" y="91" width="25.0" height="25" rx="3"/><text x="107.5" y="103.5" font-size="12">X</text></g><g class="rhythm-key key-on" data-key="C"><rect x="123.0" y="91" width="25.0" height="25" rx="3"/><text x="135.5" y="103.5" font-size="12">C</text></g><g class="rhythm-key key-on" data-key="V"><rect x="151.0" y="91" width="25.0" height="25" rx="3"/><text x="163.5" y="103.5" font-size="12">V</text></g><g class="rhythm-key key-on" data-key="B"><rect x="179.0" y="91" width="25.0" height="25" rx="3"/><text x="191.5" y="103.5" font-size="12">B</text></g><g class="rhythm-key key-on" data-key="N"><rect x="207.0" y="91" width="25.0" height="25" rx="3"/><text x="219.5" y="103.5" font-size="12">N</text></g><g class="rhythm-key key-on" data-key="M"><rect x="235.0" y="91" width="25.0" height="25" rx="3"/><text x="247.5" y="103.5" font-size="12">M</text></g><g class="rhythm-key key-off" data-key=","><rect x="263.0" y="91" width="25.0" height="25" rx="3"/><text x="275.5" y="103.5" font-size="12">,</text></g><g class="rhythm-key key-off" data-key="."><rect x="291.0" y="91" width="25.0" height="25" rx="3"/><text x="303.5" y="103.5" font-size="12">.</text></g><g class="rhythm-key key-off" data-key="/"><rect x="319.0" y="91" width="25.0" height="25" rx="3"/><text x="331.5" y="103.5" font-size="12">/</text></g><g class="rhythm-key key-off" data-key="\"><rect x="347.0" y="91" width="25.0" height="25" rx="3"/><text x="359.5" y="103.5" font-size="12">\</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="375.0" y="91" width="60.0" height="25" rx="3"/><text x="405.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="120" width="36.2" height="25" rx="3"/><text x="22.1" y="132.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-off" data-key="Win"><rect x="43.2" y="120" width="30.6" height="25" rx="3"/><text x="58.5" y="132.5" font-size="9">Win</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="76.8" y="120" width="30.6" height="25" rx="3"/><text x="92.1" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="無変換"><rect x="110.4" y="120" width="33.4" height="25" rx="3"/><text x="127.1" y="132.5" font-size="9">無変換</text></g><g class="rhythm-key key-on" data-key="Space"><rect x="146.8" y="120" width="137.0" height="25" rx="3"/><text x="215.3" y="132.5" font-size="9">Space</text></g><g class="rhythm-key key-off" data-key="変換"><rect x="286.8" y="120" width="33.4" height="25" rx="3"/><text x="303.5" y="132.5" font-size="9">変換</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="323.2" y="120" width="30.6" height="25" rx="3"/><text x="338.5" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="356.8" y="120" width="36.2" height="25" rx="3"/><text x="374.9" y="132.5" font-size="9">Ctrl</text></g></svg><p><span class="rhythm-key-legend"></span><strong>A〜Z・Space：</strong>青いキーはすべて使用可能。事前設定は不要です。</p><p>好きなキーを組み合わせて演奏できます。数字・記号・特殊キーは対象外です。</p></figure></details>
+  <button id="rhythmPad" type="button" aria-pressed="false" aria-keyshortcuts="Space A B C D E F G H I J K L M N O P Q R S T U V W X Y Z" disabled><strong id="rhythmPadLabel">ここを押して演奏</strong><small id="rhythmPadHint">音符の長さだけ長押し・休符は押さない<br>A〜Z・スペースキーで演奏できます（設定不要）</small></button>
+  <p id="rhythmEasyKeys" class="rhythm-easy-keys" hidden>キーボードは A〜Z・スペース、どのキーでもOK！</p>
+  <p class="staff-hint" id="rhythmPracticeHint">タイは押し続け、タイでない連続音符では一度離して押し直します。連打は押しやすいキー（S・D、J・Kなど）を自由に組み合わせられます。重なった場合は後から押したキーを優先します。複数小節は上下2段で交互に表示し、次の小節を先読みできます。</p>
+  <details id="rhythmKeyGuide" class="rhythm-key-guide"><summary id="rhythmKeyGuideLabel">キーボードの使用可能範囲</summary><figure><svg viewBox="0 0 440 150" role="img" aria-label="AからZまでのアルファベット26キーとスペースキーは使用可能。数字、記号、特殊キーは対象外。"><g class="rhythm-key key-off" data-key="1"><rect x="4.0" y="4" width="25.0" height="25" rx="3"/><text x="16.5" y="16.5" font-size="12">1</text></g><g class="rhythm-key key-off" data-key="2"><rect x="32.0" y="4" width="25.0" height="25" rx="3"/><text x="44.5" y="16.5" font-size="12">2</text></g><g class="rhythm-key key-off" data-key="3"><rect x="60.0" y="4" width="25.0" height="25" rx="3"/><text x="72.5" y="16.5" font-size="12">3</text></g><g class="rhythm-key key-off" data-key="4"><rect x="88.0" y="4" width="25.0" height="25" rx="3"/><text x="100.5" y="16.5" font-size="12">4</text></g><g class="rhythm-key key-off" data-key="5"><rect x="116.0" y="4" width="25.0" height="25" rx="3"/><text x="128.5" y="16.5" font-size="12">5</text></g><g class="rhythm-key key-off" data-key="6"><rect x="144.0" y="4" width="25.0" height="25" rx="3"/><text x="156.5" y="16.5" font-size="12">6</text></g><g class="rhythm-key key-off" data-key="7"><rect x="172.0" y="4" width="25.0" height="25" rx="3"/><text x="184.5" y="16.5" font-size="12">7</text></g><g class="rhythm-key key-off" data-key="8"><rect x="200.0" y="4" width="25.0" height="25" rx="3"/><text x="212.5" y="16.5" font-size="12">8</text></g><g class="rhythm-key key-off" data-key="9"><rect x="228.0" y="4" width="25.0" height="25" rx="3"/><text x="240.5" y="16.5" font-size="12">9</text></g><g class="rhythm-key key-off" data-key="0"><rect x="256.0" y="4" width="25.0" height="25" rx="3"/><text x="268.5" y="16.5" font-size="12">0</text></g><g class="rhythm-key key-off" data-key="-"><rect x="284.0" y="4" width="25.0" height="25" rx="3"/><text x="296.5" y="16.5" font-size="12">-</text></g><g class="rhythm-key key-off" data-key="^"><rect x="312.0" y="4" width="25.0" height="25" rx="3"/><text x="324.5" y="16.5" font-size="12">^</text></g><g class="rhythm-key key-off" data-key="¥"><rect x="340.0" y="4" width="25.0" height="25" rx="3"/><text x="352.5" y="16.5" font-size="12">¥</text></g><g class="rhythm-key key-off" data-key="BS"><rect x="368.0" y="4" width="39.0" height="25" rx="3"/><text x="387.5" y="16.5" font-size="9">BS</text></g><g class="rhythm-key key-off" data-key="Tab"><rect x="4.0" y="33" width="39.0" height="25" rx="3"/><text x="23.5" y="45.5" font-size="9">Tab</text></g><g class="rhythm-key key-on" data-key="Q"><rect x="46.0" y="33" width="25.0" height="25" rx="3"/><text x="58.5" y="45.5" font-size="12">Q</text></g><g class="rhythm-key key-on" data-key="W"><rect x="74.0" y="33" width="25.0" height="25" rx="3"/><text x="86.5" y="45.5" font-size="12">W</text></g><g class="rhythm-key key-on" data-key="E"><rect x="102.0" y="33" width="25.0" height="25" rx="3"/><text x="114.5" y="45.5" font-size="12">E</text></g><g class="rhythm-key key-on" data-key="R"><rect x="130.0" y="33" width="25.0" height="25" rx="3"/><text x="142.5" y="45.5" font-size="12">R</text></g><g class="rhythm-key key-on" data-key="T"><rect x="158.0" y="33" width="25.0" height="25" rx="3"/><text x="170.5" y="45.5" font-size="12">T</text></g><g class="rhythm-key key-on" data-key="Y"><rect x="186.0" y="33" width="25.0" height="25" rx="3"/><text x="198.5" y="45.5" font-size="12">Y</text></g><g class="rhythm-key key-on" data-key="U"><rect x="214.0" y="33" width="25.0" height="25" rx="3"/><text x="226.5" y="45.5" font-size="12">U</text></g><g class="rhythm-key key-on" data-key="I"><rect x="242.0" y="33" width="25.0" height="25" rx="3"/><text x="254.5" y="45.5" font-size="12">I</text></g><g class="rhythm-key key-on" data-key="O"><rect x="270.0" y="33" width="25.0" height="25" rx="3"/><text x="282.5" y="45.5" font-size="12">O</text></g><g class="rhythm-key key-on" data-key="P"><rect x="298.0" y="33" width="25.0" height="25" rx="3"/><text x="310.5" y="45.5" font-size="12">P</text></g><g class="rhythm-key key-off" data-key="@"><rect x="326.0" y="33" width="25.0" height="25" rx="3"/><text x="338.5" y="45.5" font-size="12">@</text></g><g class="rhythm-key key-off" data-key="["><rect x="354.0" y="33" width="25.0" height="25" rx="3"/><text x="366.5" y="45.5" font-size="12">[</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="382.0" y="33" width="25.0" height="25" rx="3"/><text x="394.5" y="45.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="62" width="46.0" height="25" rx="3"/><text x="27.0" y="74.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-on" data-key="A"><rect x="53.0" y="62" width="25.0" height="25" rx="3"/><text x="65.5" y="74.5" font-size="12">A</text></g><g class="rhythm-key key-on" data-key="S"><rect x="81.0" y="62" width="25.0" height="25" rx="3"/><text x="93.5" y="74.5" font-size="12">S</text></g><g class="rhythm-key key-on" data-key="D"><rect x="109.0" y="62" width="25.0" height="25" rx="3"/><text x="121.5" y="74.5" font-size="12">D</text></g><g class="rhythm-key key-on" data-key="F"><rect x="137.0" y="62" width="25.0" height="25" rx="3"/><text x="149.5" y="74.5" font-size="12">F</text></g><g class="rhythm-key key-on" data-key="G"><rect x="165.0" y="62" width="25.0" height="25" rx="3"/><text x="177.5" y="74.5" font-size="12">G</text></g><g class="rhythm-key key-on" data-key="H"><rect x="193.0" y="62" width="25.0" height="25" rx="3"/><text x="205.5" y="74.5" font-size="12">H</text></g><g class="rhythm-key key-on" data-key="J"><rect x="221.0" y="62" width="25.0" height="25" rx="3"/><text x="233.5" y="74.5" font-size="12">J</text></g><g class="rhythm-key key-on" data-key="K"><rect x="249.0" y="62" width="25.0" height="25" rx="3"/><text x="261.5" y="74.5" font-size="12">K</text></g><g class="rhythm-key key-on" data-key="L"><rect x="277.0" y="62" width="25.0" height="25" rx="3"/><text x="289.5" y="74.5" font-size="12">L</text></g><g class="rhythm-key key-off" data-key=";"><rect x="305.0" y="62" width="25.0" height="25" rx="3"/><text x="317.5" y="74.5" font-size="12">;</text></g><g class="rhythm-key key-off" data-key=":"><rect x="333.0" y="62" width="25.0" height="25" rx="3"/><text x="345.5" y="74.5" font-size="12">:</text></g><g class="rhythm-key key-off" data-key="]"><rect x="361.0" y="62" width="25.0" height="25" rx="3"/><text x="373.5" y="74.5" font-size="12">]</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="389.0" y="62" width="32.0" height="25" rx="3"/><text x="405.0" y="74.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="4.0" y="91" width="60.0" height="25" rx="3"/><text x="34.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-on" data-key="Z"><rect x="67.0" y="91" width="25.0" height="25" rx="3"/><text x="79.5" y="103.5" font-size="12">Z</text></g><g class="rhythm-key key-on" data-key="X"><rect x="95.0" y="91" width="25.0" height="25" rx="3"/><text x="107.5" y="103.5" font-size="12">X</text></g><g class="rhythm-key key-on" data-key="C"><rect x="123.0" y="91" width="25.0" height="25" rx="3"/><text x="135.5" y="103.5" font-size="12">C</text></g><g class="rhythm-key key-on" data-key="V"><rect x="151.0" y="91" width="25.0" height="25" rx="3"/><text x="163.5" y="103.5" font-size="12">V</text></g><g class="rhythm-key key-on" data-key="B"><rect x="179.0" y="91" width="25.0" height="25" rx="3"/><text x="191.5" y="103.5" font-size="12">B</text></g><g class="rhythm-key key-on" data-key="N"><rect x="207.0" y="91" width="25.0" height="25" rx="3"/><text x="219.5" y="103.5" font-size="12">N</text></g><g class="rhythm-key key-on" data-key="M"><rect x="235.0" y="91" width="25.0" height="25" rx="3"/><text x="247.5" y="103.5" font-size="12">M</text></g><g class="rhythm-key key-off" data-key=","><rect x="263.0" y="91" width="25.0" height="25" rx="3"/><text x="275.5" y="103.5" font-size="12">,</text></g><g class="rhythm-key key-off" data-key="."><rect x="291.0" y="91" width="25.0" height="25" rx="3"/><text x="303.5" y="103.5" font-size="12">.</text></g><g class="rhythm-key key-off" data-key="/"><rect x="319.0" y="91" width="25.0" height="25" rx="3"/><text x="331.5" y="103.5" font-size="12">/</text></g><g class="rhythm-key key-off" data-key="\"><rect x="347.0" y="91" width="25.0" height="25" rx="3"/><text x="359.5" y="103.5" font-size="12">\</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="375.0" y="91" width="60.0" height="25" rx="3"/><text x="405.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="120" width="36.2" height="25" rx="3"/><text x="22.1" y="132.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-off" data-key="Win"><rect x="43.2" y="120" width="30.6" height="25" rx="3"/><text x="58.5" y="132.5" font-size="9">Win</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="76.8" y="120" width="30.6" height="25" rx="3"/><text x="92.1" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="無変換"><rect x="110.4" y="120" width="33.4" height="25" rx="3"/><text x="127.1" y="132.5" font-size="9">無変換</text></g><g class="rhythm-key key-on" data-key="Space"><rect x="146.8" y="120" width="137.0" height="25" rx="3"/><text x="215.3" y="132.5" font-size="9">Space</text></g><g class="rhythm-key key-off" data-key="変換"><rect x="286.8" y="120" width="33.4" height="25" rx="3"/><text x="303.5" y="132.5" font-size="9">変換</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="323.2" y="120" width="30.6" height="25" rx="3"/><text x="338.5" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="356.8" y="120" width="36.2" height="25" rx="3"/><text x="374.9" y="132.5" font-size="9">Ctrl</text></g></svg><p><span class="rhythm-key-legend"></span><strong>A〜Z・Space：</strong>青いキーはすべて使用可能。事前設定は不要です。</p><p>好きなキーを組み合わせて演奏できます。数字・記号・特殊キーは対象外です。</p></figure></details>
   <section id="rhythmResult" hidden tabindex="-1" aria-labelledby="rhythmResultTitle">
    <h3 id="rhythmResultTitle">練習結果</h3><div id="rhythmStats" class="rhythm-stats"></div><p id="rhythmSummary" class="rhythm-summary"></p>
+   <ul id="rhythmSimpleFeedback" class="rhythm-simple-feedback" hidden></ul>
+   <div id="rhythmAnalysisContent">
    <details id="rhythmNoteDetails">
     <summary>音符ごとの振り返り</summary>
     <ul id="rhythmNoteReviews" class="rhythm-note-reviews" role="list"></ul>
@@ -1417,8 +1572,10 @@ body.rhythm-running #rhythmPanel .rhythm-body{margin-top:0}body.rhythm-running #
    <p class="rhythm-legend"><span class="rhythm-key guide"></span>お手本　<span class="rhythm-key good"></span>○ 良好　<span class="rhythm-key bad"></span>△ 要確認</p>
    <p class="staff-hint">お手本のゲージと音符ごとの振り返りは、同じ番号で対応します。楽譜上の ✓ は良好、× は要確認です。</p>
    <p id="rhythmFeedback"></p>
-   <div class="rhythm-actions"><button id="rhythmReplayGuide" class="study-btn" type="button">▶ お手本を再生</button><button id="rhythmOwn" class="study-btn" type="button">▶ 自分のリズムを再生</button><button id="rhythmCompare" class="study-btn" type="button">▶ お手本と自分を同時再生</button><button id="rhythmRetry" class="study-btn primary" type="button">もう一度</button><button id="rhythmRetryGuided" class="study-btn" type="button">もう一度（ガイド線あり）</button></div>
-   <p class="staff-hint">自分のリズムは押下時間から合成音で再現します（マイク録音ではありません）。同時再生ではお手本（高音）と自分の演奏（低音）を聴き比べられます。判定は端末の音声・入力遅延の影響を受ける場合があります。</p>
+   </div>
+   <div class="rhythm-actions"><button id="rhythmReplayGuide" class="study-btn" type="button">▶ お手本を再生</button><button id="rhythmOwn" class="study-btn" type="button">▶ 自分のリズムを再生</button><button id="rhythmCompare" class="study-btn" type="button">▶ お手本と自分を同時再生</button><button id="rhythmRetry" class="study-btn primary" type="button">もう一度</button><button id="rhythmRetryGuided" class="study-btn" type="button">もう一度（ガイド線あり）</button><button id="rhythmEasyNext" class="study-btn" type="button" hidden>つぎの問題へ</button></div>
+   <details id="rhythmEasyAnalysis" hidden><summary>くわしい結果を見る</summary></details>
+   <p class="staff-hint" id="rhythmAnalysisHint">自分のリズムは押下時間から合成音で再現します（マイク録音ではありません）。同時再生ではお手本（高音）と自分の演奏（低音）を聴き比べられます。判定は端末の音声・入力遅延の影響を受ける場合があります。</p>
   </section>
  </div>
 </div>
@@ -1485,7 +1642,7 @@ body.rhythm-running #rhythmPanel .rhythm-body{margin-top:0}body.rhythm-running #
    <div class="help-note"><strong>共通の設定</strong><p>画面上部で基準ピッチ（A＝438～446 Hz、初期値442 Hz）と音量を調整できます。楽器や授業で使う基準音に合わせてください。</p><p>起動時の練習メニューで「単音・和音」「鍵盤」「授業」を選びます。補助機能からメトロノーム、音程判定（チューナー）、使い方、更新履歴も直接開けます。練習中は画面上部のメニューから直接移動でき、「ホーム」で練習メニューへ戻れます。</p></div>
   </section>
   <section data-help-panel="staff" hidden><h3>五線譜</h3><ol class="help-steps"><li><strong>楽器と音部記号を選ぶ</strong><p>楽器を選択すると移調幅（オクターブを含む）と標準の記譜を設定します。任意の移調も選択できます。ト音記号C3〜C7、ヘ音記号C1〜C5。</p></li><li><strong>臨時記号と音域を選ぶ</strong><p>6種類の表記を選択し、全音符をタップします。再タップで停止します。</p></li><li><strong>音程判定</strong><p>マイクをONにすると音符を無音で切り替えられます。記譜音を移調した実音の音高を判定します。再生音の誤検出を防ぐにはイヤホンを使用します。</p></li></ol></section>
-<section data-help-panel="solfege" hidden><h3>ソルフェージュ：読譜</h3><ol class="help-steps"><li><strong>出題設定</strong><p>音部記号、楽器、音名、音域、難易度を選びます。</p></li><li><strong>音名を選ぶ</strong><p>記譜（イタリア音名）、または実音（ドイツ音名）を答えます。読譜では移調の度数に沿った音名を正解とします。</p></li><li><strong>正解と読み方を確認する</strong><p>正解後に音を聴けます。次の問題へ進むと正答数を継続して表示します。設定変更で集計をリセットします。</p></li></ol><h3>単音聴音・音程聴音・和音聴音</h3><ol class="help-steps"><li><strong>聴音の種類と設定を選ぶ</strong><p>単音では記譜・実音・五線譜・鍵盤から解答方法を選べます。和音では長・短三和音、発展設定で減・増三和音を出題します。音程聴音では2音の間隔を答えます。基本は完全1度・短3度・長3度・完全4度・完全5度・完全8度、発展は半音単位の全13種類です。順次／同時再生、順次の場合は上行／下行／ランダムを選べます。増4度と減5度は平均律では同じ響きなので同じ解答とします。</p></li><li><strong>音を聴いて答える</strong><p>基準音を使うか選び、問題音を聴いた後で解答します。単音聴音の基準音は記譜のドと、選択した楽器・音域に応じた実音名を併記します。再生回数制限も選べます。単音の異名同音は同じ音高として扱います。</p></li><li><strong>振り返る</strong><p>正解の音を聴き直し、次の問題へ進みます。</p></li></ol><h3>リズムトレーニング</h3><ol class="help-steps"><li><strong>問題を選ぶ</strong><p>拍子・難易度・テンポ・小節数を選択します。Doricoで作成した元素材は36小節です。そのうち記譜条件を満たす34小節が出題候補で、1小節ずつ選べます。</p></li><li><strong>お手本を聴き、練習を開始</strong><p>カウントインの後、音符の長さだけボタンを長押しします。演奏位置のガイド線はお手本に表示され、練習結果から「もう一度（ガイド線あり）」を選ぶと練習中にも表示できます。休符では押さず、タイでは離さないでください。A〜Z・スペースキーで演奏できます（設定不要）。</p><figure class="rhythm-key-guide"><figcaption><strong>キーボードの使用可能範囲</strong><span>キー配置イメージ</span></figcaption><svg viewBox="0 0 440 150" role="img" aria-label="AからZまでのアルファベット26キーとスペースキーは使用可能。数字、記号、特殊キーは対象外。"><g class="rhythm-key key-off" data-key="1"><rect x="4.0" y="4" width="25.0" height="25" rx="3"/><text x="16.5" y="16.5" font-size="12">1</text></g><g class="rhythm-key key-off" data-key="2"><rect x="32.0" y="4" width="25.0" height="25" rx="3"/><text x="44.5" y="16.5" font-size="12">2</text></g><g class="rhythm-key key-off" data-key="3"><rect x="60.0" y="4" width="25.0" height="25" rx="3"/><text x="72.5" y="16.5" font-size="12">3</text></g><g class="rhythm-key key-off" data-key="4"><rect x="88.0" y="4" width="25.0" height="25" rx="3"/><text x="100.5" y="16.5" font-size="12">4</text></g><g class="rhythm-key key-off" data-key="5"><rect x="116.0" y="4" width="25.0" height="25" rx="3"/><text x="128.5" y="16.5" font-size="12">5</text></g><g class="rhythm-key key-off" data-key="6"><rect x="144.0" y="4" width="25.0" height="25" rx="3"/><text x="156.5" y="16.5" font-size="12">6</text></g><g class="rhythm-key key-off" data-key="7"><rect x="172.0" y="4" width="25.0" height="25" rx="3"/><text x="184.5" y="16.5" font-size="12">7</text></g><g class="rhythm-key key-off" data-key="8"><rect x="200.0" y="4" width="25.0" height="25" rx="3"/><text x="212.5" y="16.5" font-size="12">8</text></g><g class="rhythm-key key-off" data-key="9"><rect x="228.0" y="4" width="25.0" height="25" rx="3"/><text x="240.5" y="16.5" font-size="12">9</text></g><g class="rhythm-key key-off" data-key="0"><rect x="256.0" y="4" width="25.0" height="25" rx="3"/><text x="268.5" y="16.5" font-size="12">0</text></g><g class="rhythm-key key-off" data-key="-"><rect x="284.0" y="4" width="25.0" height="25" rx="3"/><text x="296.5" y="16.5" font-size="12">-</text></g><g class="rhythm-key key-off" data-key="^"><rect x="312.0" y="4" width="25.0" height="25" rx="3"/><text x="324.5" y="16.5" font-size="12">^</text></g><g class="rhythm-key key-off" data-key="¥"><rect x="340.0" y="4" width="25.0" height="25" rx="3"/><text x="352.5" y="16.5" font-size="12">¥</text></g><g class="rhythm-key key-off" data-key="BS"><rect x="368.0" y="4" width="39.0" height="25" rx="3"/><text x="387.5" y="16.5" font-size="9">BS</text></g><g class="rhythm-key key-off" data-key="Tab"><rect x="4.0" y="33" width="39.0" height="25" rx="3"/><text x="23.5" y="45.5" font-size="9">Tab</text></g><g class="rhythm-key key-on" data-key="Q"><rect x="46.0" y="33" width="25.0" height="25" rx="3"/><text x="58.5" y="45.5" font-size="12">Q</text></g><g class="rhythm-key key-on" data-key="W"><rect x="74.0" y="33" width="25.0" height="25" rx="3"/><text x="86.5" y="45.5" font-size="12">W</text></g><g class="rhythm-key key-on" data-key="E"><rect x="102.0" y="33" width="25.0" height="25" rx="3"/><text x="114.5" y="45.5" font-size="12">E</text></g><g class="rhythm-key key-on" data-key="R"><rect x="130.0" y="33" width="25.0" height="25" rx="3"/><text x="142.5" y="45.5" font-size="12">R</text></g><g class="rhythm-key key-on" data-key="T"><rect x="158.0" y="33" width="25.0" height="25" rx="3"/><text x="170.5" y="45.5" font-size="12">T</text></g><g class="rhythm-key key-on" data-key="Y"><rect x="186.0" y="33" width="25.0" height="25" rx="3"/><text x="198.5" y="45.5" font-size="12">Y</text></g><g class="rhythm-key key-on" data-key="U"><rect x="214.0" y="33" width="25.0" height="25" rx="3"/><text x="226.5" y="45.5" font-size="12">U</text></g><g class="rhythm-key key-on" data-key="I"><rect x="242.0" y="33" width="25.0" height="25" rx="3"/><text x="254.5" y="45.5" font-size="12">I</text></g><g class="rhythm-key key-on" data-key="O"><rect x="270.0" y="33" width="25.0" height="25" rx="3"/><text x="282.5" y="45.5" font-size="12">O</text></g><g class="rhythm-key key-on" data-key="P"><rect x="298.0" y="33" width="25.0" height="25" rx="3"/><text x="310.5" y="45.5" font-size="12">P</text></g><g class="rhythm-key key-off" data-key="@"><rect x="326.0" y="33" width="25.0" height="25" rx="3"/><text x="338.5" y="45.5" font-size="12">@</text></g><g class="rhythm-key key-off" data-key="["><rect x="354.0" y="33" width="25.0" height="25" rx="3"/><text x="366.5" y="45.5" font-size="12">[</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="382.0" y="33" width="25.0" height="25" rx="3"/><text x="394.5" y="45.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="62" width="46.0" height="25" rx="3"/><text x="27.0" y="74.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-on" data-key="A"><rect x="53.0" y="62" width="25.0" height="25" rx="3"/><text x="65.5" y="74.5" font-size="12">A</text></g><g class="rhythm-key key-on" data-key="S"><rect x="81.0" y="62" width="25.0" height="25" rx="3"/><text x="93.5" y="74.5" font-size="12">S</text></g><g class="rhythm-key key-on" data-key="D"><rect x="109.0" y="62" width="25.0" height="25" rx="3"/><text x="121.5" y="74.5" font-size="12">D</text></g><g class="rhythm-key key-on" data-key="F"><rect x="137.0" y="62" width="25.0" height="25" rx="3"/><text x="149.5" y="74.5" font-size="12">F</text></g><g class="rhythm-key key-on" data-key="G"><rect x="165.0" y="62" width="25.0" height="25" rx="3"/><text x="177.5" y="74.5" font-size="12">G</text></g><g class="rhythm-key key-on" data-key="H"><rect x="193.0" y="62" width="25.0" height="25" rx="3"/><text x="205.5" y="74.5" font-size="12">H</text></g><g class="rhythm-key key-on" data-key="J"><rect x="221.0" y="62" width="25.0" height="25" rx="3"/><text x="233.5" y="74.5" font-size="12">J</text></g><g class="rhythm-key key-on" data-key="K"><rect x="249.0" y="62" width="25.0" height="25" rx="3"/><text x="261.5" y="74.5" font-size="12">K</text></g><g class="rhythm-key key-on" data-key="L"><rect x="277.0" y="62" width="25.0" height="25" rx="3"/><text x="289.5" y="74.5" font-size="12">L</text></g><g class="rhythm-key key-off" data-key=";"><rect x="305.0" y="62" width="25.0" height="25" rx="3"/><text x="317.5" y="74.5" font-size="12">;</text></g><g class="rhythm-key key-off" data-key=":"><rect x="333.0" y="62" width="25.0" height="25" rx="3"/><text x="345.5" y="74.5" font-size="12">:</text></g><g class="rhythm-key key-off" data-key="]"><rect x="361.0" y="62" width="25.0" height="25" rx="3"/><text x="373.5" y="74.5" font-size="12">]</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="389.0" y="62" width="32.0" height="25" rx="3"/><text x="405.0" y="74.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="4.0" y="91" width="60.0" height="25" rx="3"/><text x="34.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-on" data-key="Z"><rect x="67.0" y="91" width="25.0" height="25" rx="3"/><text x="79.5" y="103.5" font-size="12">Z</text></g><g class="rhythm-key key-on" data-key="X"><rect x="95.0" y="91" width="25.0" height="25" rx="3"/><text x="107.5" y="103.5" font-size="12">X</text></g><g class="rhythm-key key-on" data-key="C"><rect x="123.0" y="91" width="25.0" height="25" rx="3"/><text x="135.5" y="103.5" font-size="12">C</text></g><g class="rhythm-key key-on" data-key="V"><rect x="151.0" y="91" width="25.0" height="25" rx="3"/><text x="163.5" y="103.5" font-size="12">V</text></g><g class="rhythm-key key-on" data-key="B"><rect x="179.0" y="91" width="25.0" height="25" rx="3"/><text x="191.5" y="103.5" font-size="12">B</text></g><g class="rhythm-key key-on" data-key="N"><rect x="207.0" y="91" width="25.0" height="25" rx="3"/><text x="219.5" y="103.5" font-size="12">N</text></g><g class="rhythm-key key-on" data-key="M"><rect x="235.0" y="91" width="25.0" height="25" rx="3"/><text x="247.5" y="103.5" font-size="12">M</text></g><g class="rhythm-key key-off" data-key=","><rect x="263.0" y="91" width="25.0" height="25" rx="3"/><text x="275.5" y="103.5" font-size="12">,</text></g><g class="rhythm-key key-off" data-key="."><rect x="291.0" y="91" width="25.0" height="25" rx="3"/><text x="303.5" y="103.5" font-size="12">.</text></g><g class="rhythm-key key-off" data-key="/"><rect x="319.0" y="91" width="25.0" height="25" rx="3"/><text x="331.5" y="103.5" font-size="12">/</text></g><g class="rhythm-key key-off" data-key="\"><rect x="347.0" y="91" width="25.0" height="25" rx="3"/><text x="359.5" y="103.5" font-size="12">\</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="375.0" y="91" width="60.0" height="25" rx="3"/><text x="405.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="120" width="36.2" height="25" rx="3"/><text x="22.1" y="132.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-off" data-key="Win"><rect x="43.2" y="120" width="30.6" height="25" rx="3"/><text x="58.5" y="132.5" font-size="9">Win</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="76.8" y="120" width="30.6" height="25" rx="3"/><text x="92.1" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="無変換"><rect x="110.4" y="120" width="33.4" height="25" rx="3"/><text x="127.1" y="132.5" font-size="9">無変換</text></g><g class="rhythm-key key-on" data-key="Space"><rect x="146.8" y="120" width="137.0" height="25" rx="3"/><text x="215.3" y="132.5" font-size="9">Space</text></g><g class="rhythm-key key-off" data-key="変換"><rect x="286.8" y="120" width="33.4" height="25" rx="3"/><text x="303.5" y="132.5" font-size="9">変換</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="323.2" y="120" width="30.6" height="25" rx="3"/><text x="338.5" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="356.8" y="120" width="36.2" height="25" rx="3"/><text x="374.9" y="132.5" font-size="9">Ctrl</text></g></svg><p><span class="rhythm-key-legend"></span><strong>A〜Z・Space：</strong>青いキーはすべて使用可能。事前設定は不要です。</p><p>好きなキーを組み合わせて演奏できます。数字・記号・特殊キーは対象外です。</p></figure></li><li><strong>結果を振り返る</strong><p>開始位置、長さ、終了位置、休符の判定を確認します。お手本と自分のリズムを再生して比較できます。</p></li></ol></section>
+<section data-help-panel="solfege" hidden><h3>ソルフェージュ：読譜</h3><ol class="help-steps"><li><strong>出題設定</strong><p>音部記号、楽器、音名、音域、難易度を選びます。</p></li><li><strong>音名を選ぶ</strong><p>記譜（イタリア音名）、または実音（ドイツ音名）を答えます。読譜では移調の度数に沿った音名を正解とします。</p></li><li><strong>正解と読み方を確認する</strong><p>正解後に音を聴けます。次の問題へ進むと正答数を継続して表示します。設定変更で集計をリセットします。</p></li></ol><h3>単音聴音・音程聴音・和音聴音</h3><ol class="help-steps"><li><strong>聴音の種類と設定を選ぶ</strong><p>単音では記譜・実音・五線譜・鍵盤から解答方法を選べます。和音では長・短三和音、発展設定で減・増三和音を出題します。音程聴音では2音の間隔を答えます。基本は完全1度・短3度・長3度・完全4度・完全5度・完全8度、発展は半音単位の全13種類です。順次／同時再生、順次の場合は上行／下行／ランダムを選べます。増4度と減5度は平均律では同じ響きなので同じ解答とします。</p></li><li><strong>音を聴いて答える</strong><p>基準音を使うか選び、問題音を聴いた後で解答します。単音聴音の基準音は記譜のドと、選択した楽器・音域に応じた実音名を併記します。再生回数制限も選べます。単音の異名同音は同じ音高として扱います。</p></li><li><strong>振り返る</strong><p>正解の音を聴き直し、次の問題へ進みます。</p></li></ol><h3>リズムトレーニング</h3><p>ソルフェージュで「リズム」を選ぶと、かんたん表示と通常表示を選べます。どちらも同じ採点です。かんたん表示では、毎回「使い方を知る」か「れんしゅうする」を選べます。使い方を終えると入口に戻ります。練習画面のガイド線は初期設定で表示され、始める前に切り替えられます。お手本では常に表示され、結果からガイド線の有無を変えて同じ問題に取り組めます。</p><ol class="help-steps"><li><strong>問題を選ぶ</strong><p>拍子・難易度・テンポ・小節数を選択します。Doricoで作成した元素材は36小節です。そのうち記譜条件を満たす34小節が出題候補で、1小節ずつ選べます。</p></li><li><strong>お手本を聴き、練習を開始</strong><p>カウントインの後、音符の長さだけボタンを長押しします。演奏位置のガイド線はお手本に表示され、練習結果から「もう一度（ガイド線あり）」を選ぶと練習中にも表示できます。休符では押さず、タイでは離さないでください。A〜Z・スペースキーで演奏できます（設定不要）。</p><figure class="rhythm-key-guide"><figcaption><strong>キーボードの使用可能範囲</strong><span>キー配置イメージ</span></figcaption><svg viewBox="0 0 440 150" role="img" aria-label="AからZまでのアルファベット26キーとスペースキーは使用可能。数字、記号、特殊キーは対象外。"><g class="rhythm-key key-off" data-key="1"><rect x="4.0" y="4" width="25.0" height="25" rx="3"/><text x="16.5" y="16.5" font-size="12">1</text></g><g class="rhythm-key key-off" data-key="2"><rect x="32.0" y="4" width="25.0" height="25" rx="3"/><text x="44.5" y="16.5" font-size="12">2</text></g><g class="rhythm-key key-off" data-key="3"><rect x="60.0" y="4" width="25.0" height="25" rx="3"/><text x="72.5" y="16.5" font-size="12">3</text></g><g class="rhythm-key key-off" data-key="4"><rect x="88.0" y="4" width="25.0" height="25" rx="3"/><text x="100.5" y="16.5" font-size="12">4</text></g><g class="rhythm-key key-off" data-key="5"><rect x="116.0" y="4" width="25.0" height="25" rx="3"/><text x="128.5" y="16.5" font-size="12">5</text></g><g class="rhythm-key key-off" data-key="6"><rect x="144.0" y="4" width="25.0" height="25" rx="3"/><text x="156.5" y="16.5" font-size="12">6</text></g><g class="rhythm-key key-off" data-key="7"><rect x="172.0" y="4" width="25.0" height="25" rx="3"/><text x="184.5" y="16.5" font-size="12">7</text></g><g class="rhythm-key key-off" data-key="8"><rect x="200.0" y="4" width="25.0" height="25" rx="3"/><text x="212.5" y="16.5" font-size="12">8</text></g><g class="rhythm-key key-off" data-key="9"><rect x="228.0" y="4" width="25.0" height="25" rx="3"/><text x="240.5" y="16.5" font-size="12">9</text></g><g class="rhythm-key key-off" data-key="0"><rect x="256.0" y="4" width="25.0" height="25" rx="3"/><text x="268.5" y="16.5" font-size="12">0</text></g><g class="rhythm-key key-off" data-key="-"><rect x="284.0" y="4" width="25.0" height="25" rx="3"/><text x="296.5" y="16.5" font-size="12">-</text></g><g class="rhythm-key key-off" data-key="^"><rect x="312.0" y="4" width="25.0" height="25" rx="3"/><text x="324.5" y="16.5" font-size="12">^</text></g><g class="rhythm-key key-off" data-key="¥"><rect x="340.0" y="4" width="25.0" height="25" rx="3"/><text x="352.5" y="16.5" font-size="12">¥</text></g><g class="rhythm-key key-off" data-key="BS"><rect x="368.0" y="4" width="39.0" height="25" rx="3"/><text x="387.5" y="16.5" font-size="9">BS</text></g><g class="rhythm-key key-off" data-key="Tab"><rect x="4.0" y="33" width="39.0" height="25" rx="3"/><text x="23.5" y="45.5" font-size="9">Tab</text></g><g class="rhythm-key key-on" data-key="Q"><rect x="46.0" y="33" width="25.0" height="25" rx="3"/><text x="58.5" y="45.5" font-size="12">Q</text></g><g class="rhythm-key key-on" data-key="W"><rect x="74.0" y="33" width="25.0" height="25" rx="3"/><text x="86.5" y="45.5" font-size="12">W</text></g><g class="rhythm-key key-on" data-key="E"><rect x="102.0" y="33" width="25.0" height="25" rx="3"/><text x="114.5" y="45.5" font-size="12">E</text></g><g class="rhythm-key key-on" data-key="R"><rect x="130.0" y="33" width="25.0" height="25" rx="3"/><text x="142.5" y="45.5" font-size="12">R</text></g><g class="rhythm-key key-on" data-key="T"><rect x="158.0" y="33" width="25.0" height="25" rx="3"/><text x="170.5" y="45.5" font-size="12">T</text></g><g class="rhythm-key key-on" data-key="Y"><rect x="186.0" y="33" width="25.0" height="25" rx="3"/><text x="198.5" y="45.5" font-size="12">Y</text></g><g class="rhythm-key key-on" data-key="U"><rect x="214.0" y="33" width="25.0" height="25" rx="3"/><text x="226.5" y="45.5" font-size="12">U</text></g><g class="rhythm-key key-on" data-key="I"><rect x="242.0" y="33" width="25.0" height="25" rx="3"/><text x="254.5" y="45.5" font-size="12">I</text></g><g class="rhythm-key key-on" data-key="O"><rect x="270.0" y="33" width="25.0" height="25" rx="3"/><text x="282.5" y="45.5" font-size="12">O</text></g><g class="rhythm-key key-on" data-key="P"><rect x="298.0" y="33" width="25.0" height="25" rx="3"/><text x="310.5" y="45.5" font-size="12">P</text></g><g class="rhythm-key key-off" data-key="@"><rect x="326.0" y="33" width="25.0" height="25" rx="3"/><text x="338.5" y="45.5" font-size="12">@</text></g><g class="rhythm-key key-off" data-key="["><rect x="354.0" y="33" width="25.0" height="25" rx="3"/><text x="366.5" y="45.5" font-size="12">[</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="382.0" y="33" width="25.0" height="25" rx="3"/><text x="394.5" y="45.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="62" width="46.0" height="25" rx="3"/><text x="27.0" y="74.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-on" data-key="A"><rect x="53.0" y="62" width="25.0" height="25" rx="3"/><text x="65.5" y="74.5" font-size="12">A</text></g><g class="rhythm-key key-on" data-key="S"><rect x="81.0" y="62" width="25.0" height="25" rx="3"/><text x="93.5" y="74.5" font-size="12">S</text></g><g class="rhythm-key key-on" data-key="D"><rect x="109.0" y="62" width="25.0" height="25" rx="3"/><text x="121.5" y="74.5" font-size="12">D</text></g><g class="rhythm-key key-on" data-key="F"><rect x="137.0" y="62" width="25.0" height="25" rx="3"/><text x="149.5" y="74.5" font-size="12">F</text></g><g class="rhythm-key key-on" data-key="G"><rect x="165.0" y="62" width="25.0" height="25" rx="3"/><text x="177.5" y="74.5" font-size="12">G</text></g><g class="rhythm-key key-on" data-key="H"><rect x="193.0" y="62" width="25.0" height="25" rx="3"/><text x="205.5" y="74.5" font-size="12">H</text></g><g class="rhythm-key key-on" data-key="J"><rect x="221.0" y="62" width="25.0" height="25" rx="3"/><text x="233.5" y="74.5" font-size="12">J</text></g><g class="rhythm-key key-on" data-key="K"><rect x="249.0" y="62" width="25.0" height="25" rx="3"/><text x="261.5" y="74.5" font-size="12">K</text></g><g class="rhythm-key key-on" data-key="L"><rect x="277.0" y="62" width="25.0" height="25" rx="3"/><text x="289.5" y="74.5" font-size="12">L</text></g><g class="rhythm-key key-off" data-key=";"><rect x="305.0" y="62" width="25.0" height="25" rx="3"/><text x="317.5" y="74.5" font-size="12">;</text></g><g class="rhythm-key key-off" data-key=":"><rect x="333.0" y="62" width="25.0" height="25" rx="3"/><text x="345.5" y="74.5" font-size="12">:</text></g><g class="rhythm-key key-off" data-key="]"><rect x="361.0" y="62" width="25.0" height="25" rx="3"/><text x="373.5" y="74.5" font-size="12">]</text></g><g class="rhythm-key key-off" data-key="Enter"><rect x="389.0" y="62" width="32.0" height="25" rx="3"/><text x="405.0" y="74.5" font-size="9">Enter</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="4.0" y="91" width="60.0" height="25" rx="3"/><text x="34.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-on" data-key="Z"><rect x="67.0" y="91" width="25.0" height="25" rx="3"/><text x="79.5" y="103.5" font-size="12">Z</text></g><g class="rhythm-key key-on" data-key="X"><rect x="95.0" y="91" width="25.0" height="25" rx="3"/><text x="107.5" y="103.5" font-size="12">X</text></g><g class="rhythm-key key-on" data-key="C"><rect x="123.0" y="91" width="25.0" height="25" rx="3"/><text x="135.5" y="103.5" font-size="12">C</text></g><g class="rhythm-key key-on" data-key="V"><rect x="151.0" y="91" width="25.0" height="25" rx="3"/><text x="163.5" y="103.5" font-size="12">V</text></g><g class="rhythm-key key-on" data-key="B"><rect x="179.0" y="91" width="25.0" height="25" rx="3"/><text x="191.5" y="103.5" font-size="12">B</text></g><g class="rhythm-key key-on" data-key="N"><rect x="207.0" y="91" width="25.0" height="25" rx="3"/><text x="219.5" y="103.5" font-size="12">N</text></g><g class="rhythm-key key-on" data-key="M"><rect x="235.0" y="91" width="25.0" height="25" rx="3"/><text x="247.5" y="103.5" font-size="12">M</text></g><g class="rhythm-key key-off" data-key=","><rect x="263.0" y="91" width="25.0" height="25" rx="3"/><text x="275.5" y="103.5" font-size="12">,</text></g><g class="rhythm-key key-off" data-key="."><rect x="291.0" y="91" width="25.0" height="25" rx="3"/><text x="303.5" y="103.5" font-size="12">.</text></g><g class="rhythm-key key-off" data-key="/"><rect x="319.0" y="91" width="25.0" height="25" rx="3"/><text x="331.5" y="103.5" font-size="12">/</text></g><g class="rhythm-key key-off" data-key="\"><rect x="347.0" y="91" width="25.0" height="25" rx="3"/><text x="359.5" y="103.5" font-size="12">\</text></g><g class="rhythm-key key-off" data-key="Shift"><rect x="375.0" y="91" width="60.0" height="25" rx="3"/><text x="405.0" y="103.5" font-size="9">Shift</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="4.0" y="120" width="36.2" height="25" rx="3"/><text x="22.1" y="132.5" font-size="9">Ctrl</text></g><g class="rhythm-key key-off" data-key="Win"><rect x="43.2" y="120" width="30.6" height="25" rx="3"/><text x="58.5" y="132.5" font-size="9">Win</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="76.8" y="120" width="30.6" height="25" rx="3"/><text x="92.1" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="無変換"><rect x="110.4" y="120" width="33.4" height="25" rx="3"/><text x="127.1" y="132.5" font-size="9">無変換</text></g><g class="rhythm-key key-on" data-key="Space"><rect x="146.8" y="120" width="137.0" height="25" rx="3"/><text x="215.3" y="132.5" font-size="9">Space</text></g><g class="rhythm-key key-off" data-key="変換"><rect x="286.8" y="120" width="33.4" height="25" rx="3"/><text x="303.5" y="132.5" font-size="9">変換</text></g><g class="rhythm-key key-off" data-key="Alt"><rect x="323.2" y="120" width="30.6" height="25" rx="3"/><text x="338.5" y="132.5" font-size="9">Alt</text></g><g class="rhythm-key key-off" data-key="Ctrl"><rect x="356.8" y="120" width="36.2" height="25" rx="3"/><text x="374.9" y="132.5" font-size="9">Ctrl</text></g></svg><p><span class="rhythm-key-legend"></span><strong>A〜Z・Space：</strong>青いキーはすべて使用可能。事前設定は不要です。</p><p>好きなキーを組み合わせて演奏できます。数字・記号・特殊キーは対象外です。</p></figure></li><li><strong>結果を振り返る</strong><p>開始位置、長さ、終了位置、休符の判定を確認します。お手本と自分のリズムを再生して比較できます。</p></li></ol></section>
 <section data-help-panel="tone" hidden>
    <h3>単音・和音練習</h3><p class="help-lead">濃い背景と太い枠は選択中、①②③は音域を示します（音域別に淡い背景色を併用）。 基準となる音を聴きながら、楽器の音程や和音の響きを整えます。</p>
    <ol class="help-steps"><li><strong>単音／長3／短3を選ぶ</strong><p>長3は長三和音、短3は短三和音です。</p></li><li><strong>音律と音色を選ぶ</strong><p>平均律・純正律、Brass・Clarinet・Flute・Vocal Guideから選択します。</p></li><li><strong>音名をタップする</strong><p>音が持続して鳴ります。上部の大きな音名表示を押すと停止・再開できます。</p></li><li><strong>構成音を操作する</strong><p>和音モードの「構成音を操作」で根音・第3音・第5音を選び、響きを確認します。</p></li></ol>
@@ -1526,7 +1683,7 @@ body.rhythm-running #rhythmPanel .rhythm-body{margin-top:0}body.rhythm-running #
    <p class="help-caution">音程分析は学習の参考です。発音・リズム・表現を含めた歌唱全体の評価や成績判定を自動で行うものではありません。再生音の混入や端末の遅延により分析結果が変わる場合があります。</p>
   </section>
   <!-- BEGIN GENERATED DEVELOPMENT GUIDE -->
-<section data-help-panel="development" hidden><h3>ULTRA TUNE 開発説明書</h3><p>確認基準 Ver.1.4.17（Build 165）</p><p><a href="./development-guide/">開発説明書を開く</a>（PDF・QRコード）</p><details><summary>機能と仕様</summary><dl><dt>単音・和音</dt><dd>25音の持続発音、長・短三和音、構成音の個別操作。平均律・純正律、移調、異名同音、音色切り替え。</dd><dt>88鍵盤</dt><dd>A0〜C8、複数音の持続発音、個別・全音停止。38種類の合成音色と移調表示。初期音色はB♭クラリネットで、保存済みの選択を引き継ぐ。純正律では根音を自動推定または手動指定。</dd><dt>五線譜・音階</dt><dd>ト音記号・ヘ音記号、楽器別移調、臨時記号、記譜音・実音表示。長音階、自然的・和声的・旋律的短音階、上行・下行・往復、1〜2オクターブ。持続音・音階・クリックの個別設定、カウントイン、反復再生。</dd><dt>チューナー・音程判定</dt><dd>マイクで最寄りの平均律音、指定音、和音構成音、鍵盤の選択音、五線譜で選んだ音とのセント差を表示。基準の扱いはモードによって異なる。</dd><dt>吹奏楽チューニング</dt><dd>楽器、実音、基本のBを選択。半音・オクターブの変更、基準音、録音、対象音抽出と原音の切り替えに対応。</dd><dt>ソルフェージュ</dt><dd>選択画面から読譜、単音聴音、音程聴音、和音聴音、リズムを開き、各画面から選択に戻れる。読譜は記譜と移調に沿った音名を区別し、単音聴音では異名同音を同じ音高として扱う。出題範囲・難易度・解答方法・基準音・再生回数はモードごとに設定できる。</dd><dt>ULTRA BASICS</dt><dd>ホームとモード切替から開ける。画面には「練習メニューは準備中です」と表示する。</dd><dt>授業・楽曲</dt><dd>「Santa Lucia」「荒城の月（山田耕筰 補作編曲）」。授業を開くたびに男声用（記譜の1オクターブ下）または女声用（記譜音）を選んで開始。開始後は設定で自動音域も選べる。初期音色は歌唱用ガイド（中性）。別モードでは授業前の音色設定を引き継ぐ。譜面、音符タップ、旋律再生、小節範囲、テンポ、ループ、クリック、アカペラ・旋律付き練習に対応。歌唱と録音の振り返りは、選択音域で授業用（±25 cent 以内）または精密（±5 cent 以内）を判定する。</dd><dt>録音・振り返り</dt><dd>授業・自由練習の録音、音程グラフ、基準音と録音の比較再生、WAV 保存・削除。授業では音符別分析、自由練習では単音分析または合奏・複数音の聴き比べが可能。自由練習は最大5分。「同じ設定でもう一度録音」は前回の録音開始時の基準音ON・OFFを引き継ぐ。録音はブラウザ内で処理し、保存操作を除きページ内に保持する。</dd><dt>メトロノーム</dt><dd>BPM 40〜240、2/4・3/4・4/4・6/8拍子、強拍表示、四分・八分・三連符・十六分の個別音量。パネルを閉じても再生を継続。</dd><dt>音楽教材</dt><dd>目次、挿絵の拡大、授業提示、原本PDF、ページURL・QRを用意。閲覧位置は端末に保存し、関連する練習から元のページに戻れる。</dd><dt>共通</dt><dd>A＝438〜446 Hz（初期値442 Hz）、音量、設定の端末内保存、使い方・マイク許可案内、手動再読み込み、更新チェック。画面上部の「リンク」で公開URLをコピーできる。自動でコピーできない場合は、コピーするURLを選択した状態で表示する。録音判定は色に加え記号・線種・数値で表示。 「使い方」とホームから開発説明書を開ける。</dd></dl></details><details><summary>開発と公開</summary><ul><li><strong>音楽科教員（開発者）</strong>　スマートフォンで相談・開発指示。動作確認と公開の最終判断を行います。</li><li><strong>発案</strong>　やりたいことを自然な言葉で伝える。</li><li><strong>相談・設計</strong>　対話を重ねながら、具体的な機能や操作方法を検討する。</li><li><strong>教員が開発指示文をつなぐ</strong>　ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</li><li><strong>試作・テスト</strong>　開発指示文を基に、Codexがプログラムを作成し、テストする。</li><li><strong>動作確認・改善</strong>　実際に操作し、気になる点や新たな要望を伝えて改善する。</li><li><strong>試作と改善の繰り返し</strong>　必要に応じて、試作・動作確認・改善を繰り返します。</li><li><strong>保存・公開</strong>　動作確認後、「実装」と伝えて正式公開を指示する。</li><li><strong>公開の承認</strong>　改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。</li></ul></details><details><summary>利用サービス</summary><ul><li><strong>ChatGPT</strong>　開発時の相談・企画・設計</li><li><strong>Codex</strong>　プログラムの実装・修正・テスト</li><li><strong>GitHub</strong>　プログラム、仕様、変更履歴の管理</li><li><strong>GitHub Pages</strong>　アプリと開発説明書の静的Web公開</li><li><strong>開発時と利用時</strong>　ULTRA TUNEの利用に生成AIサービスの操作は必要ありません。</li></ul></details><details><summary>データの取扱い</summary><ul><li><strong>登録・ログイン</strong>　アプリと開発説明書の閲覧にアカウント登録・ログインは不要です。アプリにはアカウント管理や認証機能を設けていません。</li><li><strong>マイク入力</strong>　音程判定や録音を開始するときに許可を取得。</li><li><strong>音程分析・録音</strong>　音程分析と録音処理は利用端末のブラウザ内で実行。</li><li><strong>結果・保存</strong>　結果表示、比較再生と端末へのWAV保存。</li><li><strong>録音・設定・個人情報</strong>　録音はブラウザのページ内に保持し、保存操作で端末にWAVを書き出します。音量などの設定や教材の前回閲覧ページは端末のローカルストレージに保持します。アプリには氏名やメールアドレスの入力欄や、録音・分析結果のサーバー送信処理は見当たりません。共有端末では保存した録音の取扱いに注意してください。</li><li><strong>通信・アクセス記録</strong>　画面・楽譜などの取得、更新確認、開発説明書・PDFの閲覧には配信元との通信を使用します。アプリからOpenAIのAPIを呼ぶ処理は見当たりません。GitHub Pagesは公式資料によれば訪問者のIPアドレスを記録・保存します。</li><li><strong>学校導入前の確認事項</strong>　マイク許可、共有端末の録音管理、端末・ブラウザでの動作、アクセス制限、学校の情報セキュリティ方針を確認してください。この説明書は安全性の認証や学校・教育委員会による承認を示すものではありません。</li></ul></details><details><summary>確認したこと・未確認のこと</summary><ul><li><strong>確認済み</strong>　現行コードでマイク・録音・公開URL・通信処理を確認。 Chromiumで説明書の表示とURLコピーを確認し、A4 PDF全ページのリンク注釈とQRコードを検証。</li><li><strong>未確認</strong>　学校の実機・共有端末・通信環境での網羅的な動作、実マイクでの音質、全利用経路のネットワーク通信は未確認。</li></ul></details><details><summary>リズムトレーニングの開発例</summary><ol><li><strong>発案</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>音符の長さを練習できる機能を作りたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>音符に合わせてボタンを長押しする練習にしてはどうでしょうか。</dd></div></dl></li><li><strong>相談・設計</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>四分音符は１拍、二分音符は２拍、長押しする仕組みにしたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>押し始めるタイミングと、押している長さを判定する設計にしましょう。Codexへの開発指示文を作成します。</dd></div></dl><p>ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</p></li><li><strong>試作・テスト</strong><dl class="cycle-dialogue"><div class="cycle-turn code"><dt>Codex</dt><dd>試作版を作成しました。プレビューで動作を確認できます。</dd></div></dl></li><li><strong>動作確認・改善</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>お手本と自分の演奏を聴き比べられるようにしたいです。</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>個別再生と同時再生の機能を追加しました。</dd></div></dl></li><li><strong>保存・公開</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>実装</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>最終テスト、バージョン更新、資料更新、GitHubへの反映、公開処理を行いました。</dd></div></dl></li></ol><p>※ 掲載しているやり取りは、開発の流れを分かりやすく示した例です。実際の開発では、内容に応じてより詳細なやり取りを行う場合があります。</p></details><details><summary>ULTRA TUNEへのアクセス</summary><ul><li><a href="https://watarunakaseko.github.io/intonation-practice/">ULTRA TUNE｜Webアプリ</a></li><li><a href="https://watarunakaseko.github.io/intonation-practice/development-guide/">ULTRA TUNE｜開発説明書</a></li></ul></details></section>
+<section data-help-panel="development" hidden><h3>ULTRA TUNE 開発説明書</h3><p>確認基準 Ver.1.4.18（Build 166）</p><p><a href="./development-guide/">開発説明書を開く</a>（PDF・QRコード）</p><details><summary>機能と仕様</summary><dl><dt>単音・和音</dt><dd>25音の持続発音、長・短三和音、構成音の個別操作。平均律・純正律、移調、異名同音、音色切り替え。</dd><dt>88鍵盤</dt><dd>A0〜C8、複数音の持続発音、個別・全音停止。38種類の合成音色と移調表示。初期音色はB♭クラリネットで、保存済みの選択を引き継ぐ。純正律では根音を自動推定または手動指定。</dd><dt>五線譜・音階</dt><dd>ト音記号・ヘ音記号、楽器別移調、臨時記号、記譜音・実音表示。長音階、自然的・和声的・旋律的短音階、上行・下行・往復、1〜2オクターブ。持続音・音階・クリックの個別設定、カウントイン、反復再生。</dd><dt>チューナー・音程判定</dt><dd>マイクで最寄りの平均律音、指定音、和音構成音、鍵盤の選択音、五線譜で選んだ音とのセント差を表示。基準の扱いはモードによって異なる。</dd><dt>吹奏楽チューニング</dt><dd>楽器、実音、基本のBを選択。半音・オクターブの変更、基準音、録音、対象音抽出と原音の切り替えに対応。</dd><dt>ソルフェージュ</dt><dd>選択画面から読譜、単音聴音、音程聴音、和音聴音、リズムを開き、各画面から選択に戻れる。読譜は記譜と移調に沿った音名を区別し、単音聴音では異名同音を同じ音高として扱う。リズムには操作を試せるかんたん表示と通常表示があり、採点を共通化。設定と難易度は練習ごとに選べる。</dd><dt>ULTRA BASICS</dt><dd>ホームとモード切替から開ける。画面には「練習メニューは準備中です」と表示する。</dd><dt>授業・楽曲</dt><dd>「Santa Lucia」「荒城の月（山田耕筰 補作編曲）」。授業を開くたびに男声用（記譜の1オクターブ下）または女声用（記譜音）を選んで開始。開始後は設定で自動音域も選べる。初期音色は歌唱用ガイド（中性）。別モードでは授業前の音色設定を引き継ぐ。譜面、音符タップ、旋律再生、小節範囲、テンポ、ループ、クリック、アカペラ・旋律付き練習に対応。歌唱と録音の振り返りは、選択音域で授業用（±25 cent 以内）または精密（±5 cent 以内）を判定する。</dd><dt>録音・振り返り</dt><dd>授業・自由練習の録音、音程グラフ、基準音と録音の比較再生、WAV 保存・削除。授業では音符別分析、自由練習では単音分析または合奏・複数音の聴き比べが可能。自由練習は最大5分。「同じ設定でもう一度録音」は前回の録音開始時の基準音ON・OFFを引き継ぐ。録音はブラウザ内で処理し、保存操作を除きページ内に保持する。</dd><dt>メトロノーム</dt><dd>BPM 40〜240、2/4・3/4・4/4・6/8拍子、強拍表示、四分・八分・三連符・十六分の個別音量。パネルを閉じても再生を継続。</dd><dt>音楽教材</dt><dd>目次、挿絵の拡大、授業提示、原本PDF、ページURL・QRを用意。閲覧位置は端末に保存し、関連する練習から元のページに戻れる。</dd><dt>共通</dt><dd>A＝438〜446 Hz（初期値442 Hz）、音量、設定の端末内保存、使い方・マイク許可案内、手動再読み込み、更新チェック。画面上部の「リンク」で公開URLをコピーできる。自動でコピーできない場合は、コピーするURLを選択した状態で表示する。録音判定は色に加え記号・線種・数値で表示。 「使い方」とホームから開発説明書を開ける。</dd></dl></details><details><summary>開発と公開</summary><ul><li><strong>音楽科教員（開発者）</strong>　スマートフォンで相談・開発指示。動作確認と公開の最終判断を行います。</li><li><strong>発案</strong>　やりたいことを自然な言葉で伝える。</li><li><strong>相談・設計</strong>　対話を重ねながら、具体的な機能や操作方法を検討する。</li><li><strong>教員が開発指示文をつなぐ</strong>　ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</li><li><strong>試作・テスト</strong>　開発指示文を基に、Codexがプログラムを作成し、テストする。</li><li><strong>動作確認・改善</strong>　実際に操作し、気になる点や新たな要望を伝えて改善する。</li><li><strong>試作と改善の繰り返し</strong>　必要に応じて、試作・動作確認・改善を繰り返します。</li><li><strong>保存・公開</strong>　動作確認後、「実装」と伝えて正式公開を指示する。</li><li><strong>公開の承認</strong>　改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。</li></ul></details><details><summary>利用サービス</summary><ul><li><strong>ChatGPT</strong>　開発時の相談・企画・設計</li><li><strong>Codex</strong>　プログラムの実装・修正・テスト</li><li><strong>GitHub</strong>　プログラム、仕様、変更履歴の管理</li><li><strong>GitHub Pages</strong>　アプリと開発説明書の静的Web公開</li><li><strong>開発時と利用時</strong>　ULTRA TUNEの利用に生成AIサービスの操作は必要ありません。</li></ul></details><details><summary>データの取扱い</summary><ul><li><strong>登録・ログイン</strong>　アプリと開発説明書の閲覧にアカウント登録・ログインは不要です。アプリにはアカウント管理や認証機能を設けていません。</li><li><strong>マイク入力</strong>　音程判定や録音を開始するときに許可を取得。</li><li><strong>音程分析・録音</strong>　音程分析と録音処理は利用端末のブラウザ内で実行。</li><li><strong>結果・保存</strong>　結果表示、比較再生と端末へのWAV保存。</li><li><strong>録音・設定・個人情報</strong>　録音はブラウザのページ内に保持し、保存操作で端末にWAVを書き出します。音量などの設定や教材の前回閲覧ページは端末のローカルストレージに保持します。アプリには氏名やメールアドレスの入力欄や、録音・分析結果のサーバー送信処理は見当たりません。共有端末では保存した録音の取扱いに注意してください。</li><li><strong>通信・アクセス記録</strong>　画面・楽譜などの取得、更新確認、開発説明書・PDFの閲覧には配信元との通信を使用します。アプリからOpenAIのAPIを呼ぶ処理は見当たりません。GitHub Pagesは公式資料によれば訪問者のIPアドレスを記録・保存します。</li><li><strong>学校導入前の確認事項</strong>　マイク許可、共有端末の録音管理、端末・ブラウザでの動作、アクセス制限、学校の情報セキュリティ方針を確認してください。この説明書は安全性の認証や学校・教育委員会による承認を示すものではありません。</li></ul></details><details><summary>確認したこと・未確認のこと</summary><ul><li><strong>確認済み</strong>　現行コードでマイク・録音・公開URL・通信処理を確認。 Chromiumで説明書の表示とURLコピーを確認し、A4 PDF全ページのリンク注釈とQRコードを検証。</li><li><strong>未確認</strong>　学校の実機・共有端末・通信環境での網羅的な動作、実マイクでの音質、全利用経路のネットワーク通信は未確認。</li></ul></details><details><summary>リズムトレーニングの開発例</summary><ol><li><strong>発案</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>音符の長さを練習できる機能を作りたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>音符に合わせてボタンを長押しする練習にしてはどうでしょうか。</dd></div></dl></li><li><strong>相談・設計</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>四分音符は１拍、二分音符は２拍、長押しする仕組みにしたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>押し始めるタイミングと、押している長さを判定する設計にしましょう。Codexへの開発指示文を作成します。</dd></div></dl><p>ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</p></li><li><strong>試作・テスト</strong><dl class="cycle-dialogue"><div class="cycle-turn code"><dt>Codex</dt><dd>試作版を作成しました。プレビューで動作を確認できます。</dd></div></dl></li><li><strong>動作確認・改善</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>お手本と自分の演奏を聴き比べられるようにしたいです。</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>個別再生と同時再生の機能を追加しました。</dd></div></dl></li><li><strong>保存・公開</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>実装</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>最終テスト、バージョン更新、資料更新、GitHubへの反映、公開処理を行いました。</dd></div></dl></li></ol><p>※ 掲載しているやり取りは、開発の流れを分かりやすく示した例です。実際の開発では、内容に応じてより詳細なやり取りを行う場合があります。</p></details><details><summary>ULTRA TUNEへのアクセス</summary><ul><li><a href="https://watarunakaseko.github.io/intonation-practice/">ULTRA TUNE｜Webアプリ</a></li><li><a href="https://watarunakaseko.github.io/intonation-practice/development-guide/">ULTRA TUNE｜開発説明書</a></li></ul></details></section>
 <!-- END GENERATED DEVELOPMENT GUIDE -->
   <section data-help-panel="trouble" hidden>
    <h3>困ったとき</h3>
@@ -1536,7 +1693,7 @@ body.rhythm-running #rhythmPanel .rhythm-body{margin-top:0}body.rhythm-running #
    <details class="help-faq"><summary>古いバージョンが表示される／読み込めない</summary><p>通信状況を確認して、上部の「↻」で再読み込みしてください。録音・分析結果は再読み込みすると消えるため、必要な歌声は先にWAV保存してください。</p></details>
   </section>
  </div>
- <footer class="help-footer"><span>ULTRA TUNE · Ver.1.4.17</span><button id="infoBtn" type="button" aria-haspopup="dialog">ⓘ 更新履歴</button></footer>
+ <footer class="help-footer"><span>ULTRA TUNE · Ver.1.4.18</span><button id="infoBtn" type="button" aria-haspopup="dialog">ⓘ 更新履歴</button></footer>
 </dialog>
 <dialog id="shareLinkDialog" aria-labelledby="shareLinkTitle">
  <div class="dialog-head"><strong id="shareLinkTitle">ULTRA TUNE の共有リンク</strong><button id="shareLinkClose" type="button" aria-label="閉じる">×</button></div>
@@ -1764,8 +1921,8 @@ const persist=(key,val)=>{try{localStorage.setItem(key,val)}catch{}};
 const AudioContextClass=window.AudioContext||window.webkitAudioContext;
 let requestId=0;
 // Keep the public release separate from the monotonically increasing update build.
-const APP_RELEASE='1.4.17';
-const APP_BUILD=165;
+const APP_RELEASE='1.4.18';
+const APP_BUILD=166;
 function restorePlaybackLevel(){
  if(!ctx||!master)return;
  const level=Number($('volume').value)/100*.35;
@@ -4121,7 +4278,7 @@ function earRespond(value){
 }
 function earReset(){earTotal=0;earCorrect=0;earLast='';earNew()}
 function setStudyMode(mode){
- if(studyMode==='rhythm')rhythm.stop('');
+ if(studyMode==='rhythm')rhythm.leave();
  earCancel();stopAudio();studyMode=mode;
  const menu=mode===null,reading=mode==='reading',rhythmic=mode==='rhythm';
  $('studyModeMenu').hidden=!menu;$('studyPracticeTitle').hidden=menu;
@@ -4132,7 +4289,7 @@ function setStudyMode(mode){
   $('studyTitleMode').textContent={reading:'読譜',single:'単音聴音',interval:'音程聴音',chord:'和音聴音',rhythm:'リズム'}[mode];
   if(reading)quizReset();else if(rhythmic)rhythm.enter();else earReset();
  }
- $(menu?'studyMenuTitle':'studyTitleMode').focus({preventScroll:true});
+ if(!rhythmic)$(menu?'studyMenuTitle':'studyTitleMode').focus({preventScroll:true});
  document.querySelector('.app').scrollTop=0;
 }
 function studyStop(){if(studyMode==='rhythm')rhythm.stop('');if(earPlaying){earCancel();$('earStatus').textContent='再生を停止しました。';earControls()}}
@@ -4183,6 +4340,7 @@ function goToScreen(next){
  const linked=next==='home'||next==='basics'||next==='song'?null:songReturnContext??leaving;
  if(linked){applyLinkedContext(next,linked);songReturnContext=null}
  if(staffView||solfegeView){
+  if(studyMode==='rhythm')rhythm.leave();
   studyStop();staffStop();if(judgeOn||judgeStarting||micStream)stopJudge();staffView=false;solfegeView=false;
   document.body.classList.remove('staff-view','solfege-view','solfege-menu','rhythm-view');$('staffPanel').hidden=true;$('solfegePanel').hidden=true;
  }
@@ -4947,16 +5105,22 @@ const rhythm=(()=>{
  const text=(el,s)=>{el.textContent=s};
  const setting=()=>({source:$('rhythmSource').value,meter:$('rhythmMeter').value,level:$('rhythmLevel').value,bars:Number($('rhythmBars').value),bpm:Math.max(40,Math.min(240,Math.round(Number($('rhythmBpm').value)||80))),count:Number($('rhythmCountIn').value),click:$('rhythmClick').checked,sound:$('rhythmInputSound').checked,loose:$('rhythmTolerance').value==='loose',tags:[...$('rhythmCustom').querySelectorAll('input:checked')].map(n=>n.value)});
  const busy=()=>!!transport;
- function refreshControls(){const running=busy();document.body.classList.toggle('rhythm-running',running&&solfegeView&&studyMode==='rhythm');if(running&&layouts.length&&!layouts.some(l=>l.wrapper.classList.contains('active')))showReadingLanes(0);const s=setting(),material=s.source==='material';$('rhythmMaterialWrap').hidden=!material;$('rhythmLevelWrap').hidden=material;$('rhythmBarsWrap').hidden=material;$('rhythmCustom').hidden=material||s.level!=='custom';$('rhythmMeter').disabled=material||busy();for(const id of controls)if(id!=='rhythmMeter')$(id).disabled=busy();for(const el of $('rhythmCustom').querySelectorAll('input'))el.disabled=busy();$('rhythmBpmUnit').textContent=(s.meter==='6/8'?'付点四分音符':'四分音符')+' =';$('rhythmDemo').disabled=busy()||!q;$('rhythmStart').disabled=busy()||!q;$('rhythmStop').disabled=!busy();$('rhythmNext').disabled=busy();$('rhythmRetry').disabled=$('rhythmRetryGuided').disabled=running||!lastResult;$('rhythmOwn').disabled=busy()||!lastResult;$('rhythmReplayGuide').disabled=busy()||!lastResult;$('rhythmCompare').disabled=busy()||!lastResult;pad.disabled=!transport||transport.kind!=='practice';}
+ function refreshControls(){const running=busy();document.body.classList.toggle('rhythm-running',running&&solfegeView&&studyMode==='rhythm');if(running&&layouts.length&&!layouts.some(l=>l.wrapper.classList.contains('active')))showReadingLanes(0);const s=setting(),material=s.source==='material';$('rhythmMaterialWrap').hidden=!material;$('rhythmLevelWrap').hidden=material;$('rhythmBarsWrap').hidden=material;$('rhythmCustom').hidden=material||s.level!=='custom';$('rhythmMeter').disabled=material||busy();for(const id of controls)if(id!=='rhythmMeter')$(id).disabled=busy();for(const el of $('rhythmCustom').querySelectorAll('input'))el.disabled=busy();$('rhythmBpmUnit').textContent=(s.meter==='6/8'?'付点四分音符':'四分音符')+' =';$('rhythmDemo').disabled=busy()||!q;$('rhythmStart').disabled=busy()||!q;$('rhythmStop').disabled=!busy();$('rhythmNext').disabled=busy();$('rhythmRetry').disabled=$('rhythmRetryGuided').disabled=running||!lastResult;$('rhythmOwn').disabled=busy()||!lastResult;$('rhythmReplayGuide').disabled=busy()||!lastResult;$('rhythmCompare').disabled=busy()||!lastResult;pad.disabled=!transport||transport.kind!=='practice';
+  $('rhythmEasySetup').disabled=$('rhythmEasyHelp').disabled=$('rhythmEasyBack').disabled=running;
+  $('rhythmGuideOn').disabled=$('rhythmGuideOff').disabled=running;
+  $('rhythmGuideOn').setAttribute('aria-pressed',String(easyGuide));
+  $('rhythmGuideOff').setAttribute('aria-pressed',String(!easyGuide));
+  if(easy&&lastResult)text($('rhythmRetryGuided'),lastGuide?'ガイドなしでもう一度':'ガイドありでもう一度');
+ }
  function stopNodes(){for(const n of nodes){try{n.osc.stop()}catch{}try{n.g.disconnect()}catch{}}nodes.clear()}
  function syncPad(){pad.classList.toggle('held',holds.size>0);pad.setAttribute('aria-pressed',String(holds.size>0));}
  function clearHold(){for(const old of holds.values()){if(old.voice){try{old.voice.osc.stop()}catch{}try{old.voice.g.disconnect()}catch{}nodes.delete(old.voice)}}holds.clear();syncPad();}
  function clearCursor(){for(const l of layouts){l.cursor.setAttribute('visibility','hidden');l.wrapper.classList.remove('active','rhythm-visible','rhythm-next')}$('rhythmBeat').replaceChildren();}
- function stop(message='停止しました。',preserve=true){++token;cancelAnimationFrame(frame);frame=0;transport=null;clearHold();stopNodes();clearCursor();if(!preserve){lastResult=null;resultEl.hidden=true;clearMarkers()}refreshControls();if(message)text(state,message);}
+ function stop(message='停止しました。',preserve=true){++token;cancelAnimationFrame(frame);frame=0;transport=null;clearHold();clearLesson();stopNodes();clearCursor();if(!preserve){lastResult=null;resultEl.hidden=true;clearMarkers()}refreshControls();if(message)text(state,message);}
  function clearMarkers(){for(const l of layouts)l.marks.replaceChildren()}
  function makeQuestion(reset=false){stop('',false);if(reset)questionNo=0;const s=setting();q=s.source==='material'?E.material(Number($('rhythmMaterial').value)):E.question(s.meter,s.level,s.bars,s.tags);score.replaceChildren();layouts=[];flat=null;
-  if(!q){text(state,'選択した音価だけでは問題を作成できません。音符・休符の種類を増やしてください。');text($('rhythmQuestion'),'出題できません');refreshControls();return}
-  $('rhythmMeter').value=q.meter;flat=E.flatten(q);questionNo++;renderScore();text($('rhythmQuestion'),q.material?'素材 第'+q.material+'小節｜'+q.meter:'第'+questionNo+'問｜'+q.meter+'｜'+q.bars.length+'小節');text(state,'お手本を聴くか、練習を開始しましょう。');refreshControls();
+  if(!q){text(state,easy?'問題が作れません。使う音符や休符の種類を増やしてね。':'選択した音価だけでは問題を作成できません。音符・休符の種類を増やしてください。');text($('rhythmQuestion'),'出題できません');refreshControls();return}
+  $('rhythmMeter').value=q.meter;flat=E.flatten(q);questionNo++;renderScore();text($('rhythmQuestion'),q.material?'素材 第'+q.material+'小節｜'+q.meter:'第'+questionNo+'問｜'+q.meter+'｜'+q.bars.length+'小節');text(state,idleText());refreshControls();
  }
  function renderScore(){
   score.replaceChildren();layouts=[];const hdr=D.headers[q.meter];
@@ -4996,14 +5160,19 @@ const rhythm=(()=>{
    // No horizontal scrolling or score movement at note onset.
   }
  }
- function beatDots(beat,counting,bar){const holder=$('rhythmBeat');const n=E.beatCount(q.meter);if(holder.children.length!==n){holder.replaceChildren();for(let i=0;i<n;i++){const el=document.createElement('span');el.textContent=String(i+1);holder.append(el)}}for(let i=0;i<n;i++)holder.children[i].classList.toggle('active',i===beat);holder.setAttribute('aria-label',(counting?'カウントイン':'第'+(bar+1)+'小節')+' 第'+(beat+1)+'拍');}
+ function beatDots(beat,counting,bar){const holder=$('rhythmBeat');const n=E.beatCount(q.meter);if(holder.children.length!==n){holder.replaceChildren();for(let i=0;i<n;i++){const el=document.createElement('span');el.textContent=String(i+1);holder.append(el)}}for(let i=0;i<n;i++)holder.children[i].classList.toggle('active',i===beat);holder.setAttribute('aria-label',(counting?(easy?'はじめの合図':'カウントイン'):'第'+(bar+1)+'小節')+' 第'+(beat+1)+'拍');}
  function audioVoice(freq,when,length,amp,shape='sine',held=false){const osc=ctx.createOscillator(),g=ctx.createGain();osc.type=shape;osc.frequency.setValueAtTime(freq,when);const edge=Math.min(.006,length*.15);g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(amp,when+edge);if(!held){const end=when+length;g.gain.setValueAtTime(amp,Math.max(when+edge,end-edge));g.gain.linearRampToValueAtTime(0,end);}
   osc.connect(g);g.connect(master);const node={osc,g};nodes.add(node);osc.onended=()=>{nodes.delete(node);try{osc.disconnect();g.disconnect()}catch{}};osc.start(when);if(!held)osc.stop(when+length+.005);return node;}
  function click(when,accent){audioVoice(accent?1320:900,when,.045,accent?.65:.43)}
  function soundInterval(start,end,origin,freq=520,amp=.48){const len=end-start;if(len<=.004)return;audioVoice(freq,origin+start,Math.max(.009,len-Math.min(.008,len*.08)),amp,'triangle')}
  function audioPerfTime(audioTime){try{const t=ctx.getOutputTimestamp?.();if(t&&t.contextTime>0&&t.performanceTime>0&&Math.abs(t.performanceTime-performance.now())<2000)return t.performanceTime+(audioTime-t.contextTime)*1000;}catch{}return performance.now()+(audioTime-ctx.currentTime+(ctx.outputLatency||ctx.baseLatency||0))*1000;}
  function eventTime(e){let t=Number(e.timeStamp);if(t>1e12)t-=performance.timeOrigin;return Number.isFinite(t)&&Math.abs(t-performance.now())<5000?t:performance.now()}
- async function start(kind,showGuide=kind!=='practice'){if(busy()||!q||!flat)return;const s=setting();$('rhythmBpm').value=s.bpm;if(['own','review','compare'].includes(kind)&&!lastResult)return;keyGuide.open=false;const serial=++token;transport={kind,pending:true};refreshControls();text(state,'音声を準備しています…');
+ async function start(kind,showGuide=kind!=='practice'||(easy&&easyGuide)){
+  if(busy()||!q||!flat)return;
+  const s=setting();$('rhythmBpm').value=s.bpm;
+  if(['own','review','compare'].includes(kind)&&!lastResult)return;
+  if(easy&&kind==='practice')easyGuide=showGuide;
+  keyGuide.open=false;const serial=++token;transport={kind,pending:true};refreshControls();text(state,'音声を準備しています…');
   try{if(metro.running)metroStop();earCancel();stopAudio();if(!initAudioFromTap())throw Error('音声を開始できません');if(ctx.state!=='running')await ctx.resume();if(serial!==token||!transport)return;if(ctx.state!=='running')throw Error('音声を開始できません');
    if(kind==='practice'){actual=[];lastResult=null;resultEl.hidden=true;clearMarkers()}
    const beat=60/s.bpm,unit=(['own','review','compare'].includes(kind))&&lastResult?lastUnit:beat/E.beatLen(q.meter),beatSeconds=unit*E.beatLen(q.meter);const count=kind==='practice'?s.count*E.beatCount(q.meter):0;
@@ -5019,11 +5188,22 @@ const rhythm=(()=>{
   }catch(err){if(serial===token)stop('音声を開始できませんでした。端末の音声設定を確認してください。')}
  }
  function tick(){const t=transport;if(!t||t.pending)return;const rel=(performance.now()-t.perf)/1000;const bLen=E.beatLen(q.meter),beats=E.beatCount(q.meter);
-  if(rel<0){const remaining=Math.min(t.count,Math.ceil(-rel/t.beatSeconds));const countBeat=(beats-remaining%beats)%beats;beatDots(countBeat,true,0);text(state,t.kind==='practice'?'カウントイン：'+Math.max(1,remaining)+'拍':t.kind==='compare'?'比較再生｜開始前':'再生準備中');drawCursor(-1);}
-  else if(rel<=t.total){const bt=Math.min(Math.ceil(flat.total/bLen)-1,Math.floor(rel/t.beatSeconds)),bar=Math.floor(bt/beats);beatDots(bt%beats,false,bar);drawCursor(rel/t.unit);text(state,(t.kind==='practice'?'演奏中':t.kind==='own'?'自分のリズムを再生中':t.kind==='compare'?'比較再生中（高音：お手本／低音：自分）':'お手本を再生中')+'｜第'+(bar+1)+'小節・第'+(bt%beats+1)+'拍');}
-  else{drawCursor(flat.total);text(state,t.kind==='practice'?'最後の音を離してください。':t.kind==='compare'&&rel<t.total+t.tail-.06?'比較再生中｜終端':'再生終了');}
-  if(rel>=t.total+t.tail){if(t.kind==='practice'){for(const id of [...holds.keys()])endPress(id,null,t.total+t.tail);finish(t)}else stop('再生が終了しました。');return}
+  if(easy)showEasyStatus(t,rel,beats);
+  if(rel<0){const remaining=Math.min(t.count,Math.ceil(-rel/t.beatSeconds));const countBeat=(beats-remaining%beats)%beats;beatDots(countBeat,true,0);if(!easy)text(state,t.kind==='practice'?'カウントイン：'+Math.max(1,remaining)+'拍':t.kind==='compare'?'比較再生｜開始前':'再生準備中');drawCursor(-1);}
+  else if(rel<=t.total){const bt=Math.min(Math.ceil(flat.total/bLen)-1,Math.floor(rel/t.beatSeconds)),bar=Math.floor(bt/beats);beatDots(bt%beats,false,bar);drawCursor(rel/t.unit);if(!easy)text(state,(t.kind==='practice'?'演奏中':t.kind==='own'?'自分のリズムを再生中':t.kind==='compare'?'比較再生中（高音：お手本／低音：自分）':'お手本を再生中')+'｜第'+(bar+1)+'小節・第'+(bt%beats+1)+'拍');}
+  else{drawCursor(flat.total);if(!easy)text(state,t.kind==='practice'?'最後の音を離してください。':t.kind==='compare'&&rel<t.total+t.tail-.06?'比較再生中｜終端':'再生終了');}
+  if(rel>=t.total+t.tail){if(t.kind==='practice'){for(const id of [...holds.keys()])endPress(id,null,t.total+t.tail);finish(t)}else stop(easy?'再生がおわったよ。':'再生が終了しました。');return}
   frame=requestAnimationFrame(tick);
+ }
+ function showEasyStatus(t,rel,beats){
+  if(rel<0){
+   const remaining=Math.max(1,Math.min(t.count,Math.ceil(-rel/t.beatSeconds)));
+   text(state,t.kind==='practice'?'はじめの合図　あと '+remaining+' 拍':'音が鳴るまで待ってね。');
+  }else if(rel<=t.total){
+   const bar=Math.floor(rel/t.beatSeconds/beats)+1;
+   const label={practice:'れんしゅう中',own:'自分のリズム',compare:'いっしょにきく',demo:'お手本',review:'お手本'}[t.kind];
+   text(state,`${label}　${Math.min(bar,q.bars.length)}小節目`);
+  }else text(state,t.kind==='practice'?'最後の音で、指をはなそう。':'もうすぐおわるよ。');
  }
  function beginPress(id,e){const t=transport;if(!t||t.pending||t.kind!=='practice'||holds.has(id)||document.hidden)return false;
   const rel=(eventTime(e)-t.perf)/1000,early=Math.min(.20,t.beatSeconds*.28);if(rel< -early||rel>=t.total)return false;
@@ -5038,7 +5218,7 @@ const rhythm=(()=>{
   if(a.voice){const now=ctx.currentTime;try{a.voice.g.gain.cancelScheduledValues(now);a.voice.g.gain.setTargetAtTime(0,now,handoff?.0003:.004);a.voice.osc.stop(now+(handoff?.001:.025))}catch{}}
   syncPad();
  }
- function finish(t){lastUnit=t.unit;lastResult=E.evaluate(flat.notes,flat.rests,actual,t.unit,t.loose);stop('',true);renderResult(lastResult);text(state,'練習終了。結果を確認しましょう。');refreshControls();
+ function finish(t){lastUnit=t.unit;lastGuide=t.showGuide;lastResult=E.evaluate(flat.notes,flat.rests,actual,t.unit,t.loose);stop('',true);renderResult(lastResult);text(state,easy?'れんしゅうおわり。できたかな？':'練習終了。結果を確認しましょう。');refreshControls();
   resultEl.focus({preventScroll:true});
   resultEl.scrollIntoView({block:'start'});
  }
@@ -5070,8 +5250,9 @@ const rhythm=(()=>{
    body.append(row);
   });
  }
- function renderResult(r){resultEl.hidden=false;clearMarkers();const stats=$('rhythmStats');stats.replaceChildren();const labels=['開始位置','音の長さ','終了位置','休符'];r.stats.forEach((s,i)=>{const a=document.createElement('div');a.className='rhythm-stat';const label=document.createElement('small');label.textContent=labels[i];const value=document.createElement('strong');value.textContent=s.pct===null?'—':s.pct+'%';const count=document.createElement('span');count.textContent=s.total?s.count+' / '+s.total:'対象なし';a.append(label,value,count);stats.append(a)});
-  text($('rhythmSummary'),`音符 ${flat.notes.length}個（タイは1音として集計）｜未演奏 ${r.missing}｜余分な押下 ${r.extra.length}`);
+ function renderResult(r){resultEl.hidden=false;clearMarkers();const stats=$('rhythmStats');stats.replaceChildren();const labels=easy?['おし始め','音符の長さ','指をはなす','休符（きゅうふ）']:['開始位置','音の長さ','終了位置','休符'];r.stats.forEach((s,i)=>{const a=document.createElement('div');a.className='rhythm-stat';const label=document.createElement('small');label.textContent=labels[i];const value=document.createElement('strong');value.textContent=s.pct===null?'—':s.pct+'%';const count=document.createElement('span');count.textContent=s.total?s.count+' / '+s.total:'対象なし';a.append(label,value,count);stats.append(a)});
+  text($('rhythmSummary'),easy?`音符 ${flat.notes.length}こ（タイはひとつ）｜おし忘れ ${r.missing}こ｜余分な音 ${r.extra.length}こ`:`音符 ${flat.notes.length}個（タイは1音として集計）｜未演奏 ${r.missing}｜余分な押下 ${r.extra.length}`);
+  if(easy)renderSimpleFeedback(r);
   for(const l of layouts)for(const p of l.positions){const d=p.r?r.rests[p.index]:r.notes[p.index];if(d)marker(l,p,d.ok)}
   const graph=$('rhythmTimeline');graph.replaceChildren();const len=E.meterLen(q.meter),beatLen=E.beatLen(q.meter),secs=len*lastUnit;
   for(let bi=0;bi<q.bars.length;bi++){
@@ -5106,23 +5287,284 @@ const rhythm=(()=>{
   renderNoteReviews(r.notes,flat.notes);
   const badRests=r.rests.filter(x=>!x.ok).length;const extra=r.extra.length;let feedback=[];if(r.missing)feedback.push('押し始める音符が抜けている箇所があります。');if(extra)feedback.push('余分な押下があります。タイでは指を離さず、休符では押さないようにしましょう。');if(badRests)feedback.push('休符中に押している箇所があります。');if(r.notes.some(d=>!d.missing&&(!d.lenOk||!d.endOk)))feedback.push('音符の長さと指を離す位置を確認しましょう。');if(r.notes.some(d=>!d.missing&&!d.onOk))feedback.push('押し始めるタイミングを確認しましょう。');if(!feedback.length)feedback.push('指定された許容範囲内で演奏できています。');text($('rhythmFeedback'),feedback.join(' '));
  }
- function enter(){
-  keyGuide.open=!keyGuideSeen;
-  if(!keyGuideSeen){keyGuideSeen=true;persist('rhythm-key-guide-seen','1')}
-  if(!q)makeQuestion(true);
-  else{refreshControls();text(state,lastResult?'結果を確認するか、もう一度練習しましょう。':'お手本を聴くか、練習を開始しましょう。')}
+ function renderSimpleFeedback(r){
+  const messages=[];
+  const aspects=[
+   ['おし始め','onOk','start','おすのが少し早いよ。拍をよくきこう。','おすのが少し遅いよ。拍に合わせてみよう。'],
+   ['音符の長さ','lenOk','length','もう少し長くおしてみよう。','もう少し早く指をはなしてみよう。'],
+   ['指をはなす','endOk','end','指をはなすのが少し早いよ。','指をはなすのが少し遅いよ。']
+  ];
+  for(const [label,ok,measure,negative,positive] of aspects){
+   const index=r.notes.findIndex(note=>!note.missing&&!note[ok]);
+   if(index>=0)messages.push(`△ ${label}（音符 ${index+1}） ${r.notes[index][measure]<0?negative:positive}`);
+  }
+  const rest=r.rests.find(note=>!note.ok);
+  if(rest)messages.push(`△ 休符（${r.expectedRests[rest.index].bar+1}小節目） お休みするところでは、指をはなして待とう。`);
+  if(r.missing)messages.push(`△ 音が ${r.missing} こ抜けているよ。お手本をきいて、どこでおすかたしかめよう。`);
+  if(r.extra.length)messages.push(`△ 余分な音が ${r.extra.length} こあるよ。休符では待ち、タイではおし続けよう。`);
+  if(!messages.length)messages.push(r.notes.length?'○ リズムに合わせておせたよ。':'○ 休符の間、おさずに待てたよ。');
+  $('rhythmSimpleFeedback').replaceChildren(...messages.map(message=>{
+   const li=document.createElement('li');li.textContent=message;return li;
+  }));
  }
+ const lessonPad=$('rhythmLessonPad'),settings=$('rhythmSettings'),body=score.closest('.rhythm-body');
+ const analysis=$('rhythmAnalysisContent'),analysisMenu=$('rhythmEasyAnalysis'),transportButtons=$('rhythmTransport');
+ const easyLabels={
+  rhythmDemo:'▶ お手本をきく',rhythmStart:'▶ れんしゅうスタート',rhythmStop:'■ ストップ',rhythmNext:'つぎの問題 →',
+  rhythmPadLabel:'ここをおす！',rhythmResultTitle:'できたかな？',rhythmReplayGuide:'お手本をきく',
+  rhythmOwn:'自分のリズムをきく',rhythmCompare:'お手本といっしょにきく',rhythmRetryGuided:'ガイドありでもう一度',
+  rhythmSettingsLabel:'くわしい設定',rhythmKeyGuideLabel:'使えるキーの図'
+ };
+ const normalLabels=Object.fromEntries(Object.keys(easyLabels).map(id=>[id,$(id).textContent]));
+ const lessonPages=[
+  {title:'お手本をきこう',text:'「お手本をきく」をおすと、音符のとおりに音が鳴ります。音の長さをよくきいてみよう。',tiles:[D.singles.quarter,D.singles.quarter,'m2-0-1'],grid:['おす','おす','おす','そのまま'],sound:'example'},
+  {title:'合図をきいてスタート',text:'「れんしゅうスタート」のあと、はじめの合図が鳴ります。1・2・3・4ときいて、つぎの「1」から演奏しよう。',grid:['1','2','3','4'],sound:'count'},
+  {title:'ためしにおしてみよう',text:'ボタンかキーをおすと音が鳴り、はなすと止まります。何度でもためせます。',tryPad:true},
+  {title:'音符の長さだけおそう',text:'四分音符（しぶおんぷ）は1拍、二分音符（にぶおんぷ）は2拍。おすときも、指をはなすときも大切です。短く、長く、おし分けてみよう。',tiles:[D.singles.quarter,'m2-0-1',D.singles.quarterRest],grid:['1拍','2拍','そのまま','はなす'],tryPad:true},
+  {title:'お休みするところも大切',text:'休符（きゅうふ）では指をはなして待ちます。つぎの音符がきたら、またおそう。お手本をきいて、音が鳴るところと、お休みするところをたしかめてね。',tiles:[D.singles.quarter,D.singles.quarterRest,D.singles.quarter,D.singles.quarterRest],grid:['おす','休む','おす','休む'],sound:'example'}
+ ];
+ const presets={entry:['2/4',1,60],basic:['4/4',2,80],advanced:['4/4',4,96]};
+ const lessonHeld=new Set();
+ let display='picker',easy=false,lessonIndex=0,lessonVoice=null,lessonActive=null,lessonFrame=0,lessonSerial=0;
+ let easyGuide=true,lastGuide=false;
+ let normalSettingsOpen=settings.open;
+ const displaySections={picker:'rhythmDisplayChoice',welcome:'rhythmEasyWelcome',lesson:'rhythmLesson'};
+ const settingLabels={rhythmMeter:'拍子（ひょうし）',rhythmLevel:'問題のむずかしさ',rhythmBpm:'はやさ（テンポ） ',rhythmCountIn:'はじめの合図',rhythmInputSound:' おしている間の音'};
+ const settingTextNodes=Object.fromEntries(Object.keys(settingLabels).map(id=>{
+  const label=$(id).closest('label');
+  return [id,[...label.childNodes].find(node=>node.nodeType===Node.TEXT_NODE)];
+ }));
+ const settingOriginals=Object.fromEntries(Object.keys(settingTextNodes).map(id=>[id,settingTextNodes[id].textContent]));
+
+ function selectDisplay(next){
+  stop('');
+  if($('rhythmEasySettings').open)$('rhythmEasySettings').close();
+  if(easy)settings.open=normalSettingsOpen;
+  else normalSettingsOpen=settings.open;
+  display=next;
+  easy=next==='easy';
+  const practice=easy||next==='normal';
+  document.body.classList.toggle('rhythm-easy',easy);
+  panel.hidden=!practice;
+  for(const [name,id] of Object.entries(displaySections))$(id).hidden=next!==name;
+  $('rhythmEasyHeader').hidden=$('rhythmEasyKeys').hidden=$('rhythmSimpleFeedback').hidden=$('rhythmEasyAnalysis').hidden=$('rhythmEasyNext').hidden=!easy;
+  $('rhythmNormalBack').hidden=next!=='normal';
+  $('rhythmPracticeHint').hidden=$('rhythmPadHint').hidden=easy;
+  panel.setAttribute('aria-label',easy?'リズムれんしゅう':'リズムトレーニング');
+  for(const [id,label] of Object.entries(easy?easyLabels:normalLabels))text($(id),label);
+  for(const [id,node] of Object.entries(settingTextNodes))node.textContent=easy?settingLabels[id]:settingOriginals[id];
+  if(easy){
+   $('rhythmEasyAdvanced').append(settings);settings.open=false;
+   body.prepend(transportButtons);
+   analysisMenu.append(analysis,$('rhythmAnalysisHint'));
+   analysisMenu.open=false;
+   keyGuide.open=false;
+  }else{
+   panel.insertBefore(settings,body);
+   $('rhythmBeat').after(transportButtons);
+   $('rhythmSimpleFeedback').after(analysis);
+   analysisMenu.after($('rhythmAnalysisHint'));
+  }
+  if(practice){
+   if(!easy){
+    keyGuide.open=!keyGuideSeen;
+    if(!keyGuideSeen){keyGuideSeen=true;persist('rhythm-key-guide-seen','1')}
+   }
+   if(!q)makeQuestion(true);
+   else{
+    if(lastResult)renderResult(lastResult);
+    text(state,lastResult?(easy?'できたかな？ 結果を見てみよう。':'結果を確認するか、もう一度練習しましょう。'):idleText());
+   }
+  }
+  if(next==='lesson')renderLesson();
+  else ({picker:$('rhythmDisplayTitle'),welcome:$('rhythmWelcomeTitle'),easy:$('rhythmEasyTitle'),normal:$('studyTitleMode')})[next]?.focus({preventScroll:true});
+  document.querySelector('.app').scrollTop=0;
+  refreshControls();
+ }
+ function idleText(){return easy?'お手本をきくか、れんしゅうを始めよう。':'お手本を聴くか、練習を開始しましょう。'}
+ function leave(){
+  selectDisplay('none');
+ }
+ function openLesson(){
+  lessonIndex=0;
+  selectDisplay('lesson');
+ }
+ function renderLesson(){
+  const item=lessonPages[lessonIndex];
+  text($('rhythmLessonStep'),`STEP ${String(lessonIndex+1).padStart(2,'0')} / ${lessonPages.length}`);
+  text($('rhythmLessonTitle'),item.title);
+  text($('rhythmLessonText'),item.text);
+  $('rhythmLessonTitle').focus({preventScroll:true});
+  $('rhythmLessonTry').hidden=!item.tryPad;
+  text($('rhythmLessonMessage'),'');
+  $('rhythmLessonPrev').disabled=lessonIndex===0;
+  text($('rhythmLessonNext'),lessonIndex===lessonPages.length-1?'入口へもどる':'つぎへ');
+  $('rhythmLessonListen').hidden=!item.sound;
+  text($('rhythmLessonListen'),item.sound==='count'?'▶ はじめの合図をきく':'▶ お手本をきく');
+  const art=$('rhythmLessonArt');art.replaceChildren();
+  if(item.tiles){
+   const svg=addSvg(art,'svg',{viewBox:'0 0 400 72',role:'img','aria-label':item.title+'の楽譜'});
+   addSvg(svg,'line',{x1:8,x2:390,y1:42,y2:42,stroke:'#172b40'});
+   const hdr=D.headers['4/4'];
+   addSvg(svg,'image',{href:hdr.src,x:8,y:27,width:hdr.w,height:30});
+   let beat=0;
+   for(const id of item.tiles){
+    const tile=D.tiles[id];
+    const slot=tile.dur*86;
+    addSvg(svg,'image',{href:tile.src,x:44+beat*86+(slot-tile.w)/2,y:2,width:tile.w,height:tile.h});
+    beat+=tile.dur;
+   }
+   addSvg(svg,'line',{x1:390,x2:390,y1:36,y2:48,stroke:'#172b40'});
+  }
+  $('rhythmLessonBeats').replaceChildren(...(item.grid||[]).map((label,i)=>{
+   const cell=document.createElement('span');
+   cell.textContent=label;
+   cell.classList.toggle('connect',label==='そのまま');
+   cell.setAttribute('aria-label',`第${i+1}拍 ${label}`);
+   return cell;
+  }));
+ }
+ function releaseLessonVoice(){
+  if(!lessonVoice)return;
+  try{lessonVoice.osc.stop();lessonVoice.g.disconnect()}catch{}
+  nodes.delete(lessonVoice);lessonVoice=null;
+ }
+ function clearLesson(){
+  ++lessonSerial;
+  cancelAnimationFrame(lessonFrame);
+  releaseLessonVoice();
+  lessonHeld.clear();lessonActive=null;
+  lessonPad.setAttribute('aria-pressed','false');
+  for(const el of $('rhythmLessonKeyboard').querySelectorAll('.key-pressed'))el.classList.remove('key-pressed');
+  for(const el of $('rhythmLessonBeats').querySelectorAll('.current'))el.classList.remove('current');
+ }
+ function listenLesson(){
+  clearLesson();stopNodes();
+  const item=lessonPages[lessonIndex];
+  if(!initAudioFromTap()){
+   text($('rhythmLessonMessage'),'音が出ないときは、端末の音量を確認してね。');return;
+  }
+  const serial=lessonSerial,beat=.6;
+  const origin=ctx.currentTime+.06;
+  if(item.sound==='count'){
+   for(let i=0;i<4;i++)click(origin+i*beat,i===0);
+   click(origin+4*beat,true);
+  }else{
+   const example=E.flatten({meter:'4/4',bars:[item.tiles]});
+   for(const note of example.notes)soundInterval(note.start*beat,note.end*beat,origin);
+  }
+  const perf=audioPerfTime(origin);
+  text($('rhythmLessonMessage'),item.sound==='count'?'4つの合図をきこう。':'音の長さをきいてみよう。');
+  const draw=()=>{
+   if(serial!==lessonSerial)return;
+   const position=Math.floor((performance.now()-perf)/(beat*1000));
+   [...$('rhythmLessonBeats').children].forEach((cell,i)=>cell.classList.toggle('current',i===position));
+   if(position<(item.sound==='count'?5:4)){
+    if(position===4&&item.sound==='count')text($('rhythmLessonMessage'),'ここから演奏！');
+    lessonFrame=requestAnimationFrame(draw);
+   }
+  };
+  draw();
+ }
+ const lessonKey=id=>typeof id==='string'?id.replace(/^Key/,''):'';
+ function markLessonKey(id,pressed){
+  const key=lessonKey(id);
+  if(key)$('rhythmLessonKeyboard').querySelector(`[data-key="${key}"]`)?.classList.toggle('key-pressed',pressed);
+ }
+ function pressLesson(id){
+  if(lessonHeld.has(id)||document.hidden)return false;
+  lessonHeld.add(id);lessonActive=id;
+  releaseLessonVoice();
+  if(initAudioFromTap())lessonVoice=audioVoice(520,ctx.currentTime+.001,1,.42,'triangle',true);
+  markLessonKey(id,true);
+  lessonPad.setAttribute('aria-pressed','true');
+  text($('rhythmLessonMessage'),'おせたね！ おしている間、音が鳴るよ。');
+  return true;
+ }
+ function releaseLesson(id){
+  if(!lessonHeld.delete(id))return;
+  markLessonKey(id,false);
+  if(lessonActive!==id)return;
+  lessonActive=null;releaseLessonVoice();lessonPad.setAttribute('aria-pressed','false');
+  text($('rhythmLessonMessage'),'指をはなせたね！ 何度でもためせるよ。');
+ }
+ function lessonInteractive(){return display==='lesson'&&lessonPages[lessonIndex].tryPad;}
+ function applyPreset(level){
+  const [meter,bars,bpm]=presets[level];
+  $('rhythmSource').value='auto';
+  $('rhythmMeter').value=meter;
+  $('rhythmLevel').value=level;
+  $('rhythmBars').value=bars;
+  $('rhythmBpm').value=bpm;
+  makeQuestion(true);
+  $('rhythmEasySettings').close();
+  text(state,'設定をえらんだよ。お手本をきいてみよう。');
+ }
+ const keyboardArt=keyGuide.querySelector('svg').cloneNode(true);
+ $('rhythmLessonKeyboard').append(keyboardArt);
+ $('rhythmChooseEasy').onclick=$('rhythmEasyBack').onclick=$('rhythmLessonSkip').onclick=()=>selectDisplay('welcome');
+ $('rhythmChooseNormal').onclick=()=>selectDisplay('normal');
+ $('rhythmWelcomeBack').onclick=$('rhythmNormalBack').onclick=()=>selectDisplay('picker');
+ $('rhythmOpenLesson').onclick=$('rhythmEasyHelp').onclick=openLesson;
+ $('rhythmOpenPractice').onclick=()=>selectDisplay('easy');
+ for(const [id,show] of [['rhythmGuideOn',true],['rhythmGuideOff',false]])$(id).onclick=()=>{
+  if(busy())return;
+  easyGuide=show;
+  refreshControls();
+ };
+ $('rhythmLessonPrev').onclick=()=>{if(lessonIndex>0){clearLesson();stopNodes();lessonIndex--;renderLesson()}};
+ $('rhythmLessonNext').onclick=()=>{
+  if(lessonIndex===lessonPages.length-1){selectDisplay('welcome');return}
+  clearLesson();stopNodes();lessonIndex++;renderLesson();
+ };
+ $('rhythmLessonListen').onclick=listenLesson;
+ lessonPad.addEventListener('pointerdown',event=>{
+  if(event.button!==0||!lessonInteractive())return;
+  event.preventDefault();
+  if(pressLesson(event.pointerId))try{lessonPad.setPointerCapture(event.pointerId)}catch{}
+ });
+ for(const name of ['pointerup','pointercancel','lostpointercapture']){
+  lessonPad.addEventListener(name,event=>releaseLesson(event.pointerId));
+ }
+ lessonPad.addEventListener('contextmenu',event=>event.preventDefault());
+ $('rhythmEasySetup').onclick=()=>{$('rhythmEasySettings').showModal()};
+ for(const preset of $('rhythmEasySettings').querySelectorAll('[data-rhythm-preset]')){
+  preset.onclick=()=>applyPreset(preset.dataset.rhythmPreset);
+ }
+ $('rhythmEasyNext').onclick=()=>{
+  $('rhythmNext').click();$('rhythmEasyTitle').focus({preventScroll:true});document.querySelector('.app').scrollTop=0;
+ };
+ function enter(){selectDisplay('picker')}
  for(const m of E.playableMaterials){const opt=document.createElement('option');opt.value=m.id;opt.textContent=m.id+'｜'+m.name+'（'+m.meter+'）';$('rhythmMaterial').append(opt)}
  for(const id of ['rhythmSource','rhythmMeter','rhythmLevel','rhythmBars','rhythmMaterial'])$(id).addEventListener('change',()=>makeQuestion(true));
  $('rhythmCustom').addEventListener('change',()=>makeQuestion(true));$('rhythmBpm').addEventListener('change',()=>{$('rhythmBpm').value=setting().bpm;if(lastResult){lastResult=null;resultEl.hidden=true;clearMarkers()}refreshControls()});
  $('rhythmNext').onclick=()=>{if(setting().source==='material'){const select=$('rhythmMaterial');select.selectedIndex=(select.selectedIndex+1)%select.options.length}makeQuestion(false)};
- $('rhythmDemo').onclick=()=>start('demo');$('rhythmStart').onclick=()=>start('practice');$('rhythmStop').onclick=()=>stop();$('rhythmRetry').onclick=()=>start('practice');$('rhythmRetryGuided').onclick=()=>start('practice',true);$('rhythmOwn').onclick=()=>start('own');$('rhythmReplayGuide').onclick=()=>start('review');$('rhythmCompare').onclick=()=>start('compare');
+ $('rhythmDemo').onclick=()=>start('demo');$('rhythmStart').onclick=()=>start('practice');$('rhythmStop').onclick=()=>stop(easy?'ストップしました。':undefined);
+ $('rhythmRetry').onclick=()=>start('practice',easy&&lastGuide);
+ $('rhythmRetryGuided').onclick=()=>start('practice',!easy||!lastGuide);
+ $('rhythmOwn').onclick=()=>start('own');$('rhythmReplayGuide').onclick=()=>start('review');$('rhythmCompare').onclick=()=>start('compare');
  pad.addEventListener('pointerdown',e=>{if(e.button!==0||!e.isPrimary)return;e.preventDefault();if(beginPress(e.pointerId,e)){try{pad.setPointerCapture(e.pointerId)}catch{}}});
  pad.addEventListener('pointerup',e=>{if(holds.has(e.pointerId)){e.preventDefault();endPress(e.pointerId,e)}});pad.addEventListener('pointercancel',e=>{if(holds.has(e.pointerId))stop('入力が中断されたため練習を停止しました。')});pad.addEventListener('lostpointercapture',e=>{if(holds.has(e.pointerId))stop('入力が中断されたため練習を停止しました。')});pad.addEventListener('contextmenu',e=>e.preventDefault());
- window.addEventListener('keydown',e=>{if(!solfegeView||studyMode!=='rhythm'||transport?.kind!=='practice'||!playKeys.has(e.code)||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]'))return;if(e.target!==pad&&(/^(INPUT|SELECT|TEXTAREA|BUTTON|SUMMARY)$/.test(e.target.tagName)||e.target.isContentEditable))return;e.preventDefault();if(!e.repeat)beginPress(e.code,e)});
- window.addEventListener('keyup',e=>{if(playKeys.has(e.code)&&holds.has(e.code)){e.preventDefault();endPress(e.code,e)}});
- window.addEventListener('blur',()=>{if(busy())stop('画面が切り替わったため停止しました。')});
- return {enter,stop,busy};
+ window.addEventListener('keydown',e=>{
+  if(!solfegeView||studyMode!=='rhythm'||!playKeys.has(e.code)||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||document.querySelector('dialog[open]'))return;
+  const target=e.target;
+  if(target.isContentEditable||/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName))return;
+  if(lessonInteractive()){
+   if(e.code==='Space'&&target!==lessonPad&&/^(BUTTON|SUMMARY)$/.test(target.tagName))return;
+   e.preventDefault();if(!e.repeat)pressLesson(e.code);return;
+  }
+  if(transport?.kind!=='practice'||(target!==pad&&/^(BUTTON|SUMMARY)$/.test(target.tagName)))return;
+  e.preventDefault();if(!e.repeat)beginPress(e.code,e);
+ });
+ window.addEventListener('keyup',e=>{
+  if(lessonHeld.has(e.code)){e.preventDefault();releaseLesson(e.code)}
+  if(playKeys.has(e.code)&&holds.has(e.code)){e.preventDefault();endPress(e.code,e)}
+ });
+ window.addEventListener('blur',()=>{
+  if(busy())stop(easy?'画面が切り替わったので、止めたよ。':'画面が切り替わったため停止しました。');
+  else if(display==='lesson'){clearLesson();stopNodes();}
+ });
+ return {enter,leave,stop,busy};
 })();
 
 const history140=document.createElement('p');history140.textContent='Ver.1.4.0 — ソルフェージュにリズムトレーニングを追加。Doricoの36小節・自動問題生成、カウントイン、長押しと休符・タイの判定、お手本・演奏結果の可視化と比較再生に対応。';$('historyTitle').parentElement.after(history140);
@@ -5148,6 +5590,7 @@ addReleaseHistory("Ver.1.4.14（Build 162） — 授業の初期音色を歌唱�
 addReleaseHistory("Ver.1.4.15（Build 163） — 「音楽教材」を追加。「音楽を、カレーにたとえると。」をWebと原本PDFで読み、目次、ページ共有、関連する練習を利用できる。");
 addReleaseHistory("Ver.1.4.16（Build 164） — ホームの「音楽教材」と「ULTRA BASICS」を左寄せに揃え、「ULTRA BASICS」にアイコンと「基礎合奏・練習支援」の案内を追加。");
 addReleaseHistory("Ver.1.4.17（Build 165） — ホームの練習・教材カードを共通の横並びに揃え、表示領域に応じた1列・2列の配置に改善。");
+addReleaseHistory("Ver.1.4.18（Build 166） — リズムにかんたん表示を追加。操作体験と練習の入口、ガイド線の切替、プリセットと振り返りを用意し、通常表示と採点を共通化。");
 // END GENERATED RELEASE HISTORY
 
 function enterMaterialPractice(){
