@@ -23,3 +23,5 @@ jobs:
           sudo apt-get install -y poppler-utils
       - name: 仕様・版表記・印刷用PDFを照合
         run: python tools/manual.py --check
+      - name: ステップ学習の拍子・音価・連桁を照合
+        run: node tools/check-learning-steps.cjs
