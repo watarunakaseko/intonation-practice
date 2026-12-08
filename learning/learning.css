@@ -1,0 +1,88 @@
+.learning-tools { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.learning-entry { margin:.55rem 0; }
+.learning-session,.learning-present-tools {
+ background:#eaf3ff; color:#172b40; border:1px solid #a8bcd5; border-radius:10px;
+ margin:.65rem 0; padding:.7rem; text-align:left;
+}
+.learning-session p,.learning-present-tools p { margin:.45rem 0; }
+.learning-dialog {
+ box-sizing:border-box; width:min(38rem,calc(100% - 1.5rem)); max-height:90dvh;
+ padding:clamp(.8rem,3vw,1.4rem); overflow:auto; border:1px solid #8da6c2; border-radius:14px;
+ background:#f8fbff; color:#172b40; color-scheme:light;
+}
+.learning-dialog::backdrop { background:#14263b83; }
+.learning-dialog-head { display:flex; justify-content:space-between; gap:1rem; align-items:center; }
+.learning-dialog-head h2 { font-size:clamp(1.16rem,4vw,1.45rem); margin:0; }
+.learning-dialog label { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.45rem; margin:.6rem 0; }
+.learning-dialog :is(button,select) { min-height:2.65rem; }
+.learning-dialog [role=status]:empty { display:none; }
+.learning-share-links input {
+ width:100%; margin-bottom:.55rem; padding:.55rem; box-sizing:border-box; font-size:1rem;
+ border:1px solid #879db8; border-radius:6px; background:white; color:#172b40;
+}
+.learning-share-links canvas { display:block; width:min(100%,21rem); height:auto; margin:.6rem 0; image-rendering:pixelated; }
+.learning-steps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:.6rem; margin-top:1rem; }
+.learning-steps section { background:white; border:1px solid #b4c6d8; border-radius:9px; padding:.8rem; }
+.learning-steps :is(h3,p) { margin:0 0 .55rem; }
+.learning-present-tools { position:sticky; top:3.1rem; z-index:25; }
+.learning-present-tools .learning-tools { margin-top:.4rem; }
+.learning-projection { font-size:clamp(1.1rem,2.1vw,2rem); }
+.learning-projection > :is(details,.instrument-info,.quiz-future,.learning-entry),
+.learning-projection :is(.quiz-head,#quizAnswers,#earAnswers,.quiz-feedback,.quiz-actions,#earRef,#earListen,#earStop,.utterance),
+.learning-projection :is(#rhythmPad,.rhythm-easy-keys,.rhythm-key-guide,.staff-hint,#rhythmResult,#rhythmNormalBack,#rhythmEasyHeader,#rhythmControls,#rhythmNext,.rhythm-judgment-marks),
+.learning-present #rhythmPanel :is(.rhythm-settings,.rhythm-head, .rhythm-actions),
+.learning-projection :is(.song-record-row,#scalePracticeSettings) { display:none!important; }
+.learning-projection .quiz-body { max-width:none; padding:clamp(1rem,3vw,2rem); }
+.learning-projection .quiz-paper .staff-art { width:clamp(185px,26vw,420px); }
+.learning-projection .learning-answer { font-size:clamp(1.65rem,5vw,4rem); font-weight:750; }
+.learning-present :is(#readingPanel,#earPanel,#rhythmPanel,#staffPanel,#songPanel) { max-width:1400px; width:100%; margin-inline:auto; }
+body.learning-present.rhythm-view #rhythmPanel { display:block; }
+body.learning-present.rhythm-view #rhythmPanel .rhythm-body { display:block; max-width:1350px; }
+body.learning-present.rhythm-view #rhythmPanel .rhythm-score { --rhythm-lane-height:clamp(74px,min(13vw,20dvh),180px); }
+body.learning-present.rhythm-view #rhythmPanel .rhythm-beat { --rhythm-beat-height:clamp(56px,9vw,100px); }
+body.learning-present.rhythm-view #rhythmPanel #rhythmCountNumber { font-size:clamp(48px,8.25vw,94px); }
+body.learning-present.rhythm-view #rhythmPanel .rhythm-status { font-size:clamp(16px,2.4vw,30px); height:auto; }
+body.learning-present.rhythm-view #rhythmPanel .rhythm-measure-num { font-size:clamp(11px,1.45vw,19px); }
+.rhythm-projection-info { flex:1 0 100%; font-size:clamp(.95rem,1.7vw,1.4rem); }
+.rhythm-projection-play { min-inline-size:11.2em; }
+.learning-present-tools button[aria-pressed="true"] { background:#e3edfa; color:#173b68; border-color:#24558a; box-shadow:inset 0 0 0 1px #24558a; }
+.learning-present #staffGrid button { min-height:34px; }
+.learning-present #scaleScore svg { min-height:clamp(135px,16vw,245px); }
+.learning-present #now { font-size:clamp(30px,6vw,72px); }
+.learning-present :is(.judge-controls,#judgePanel,#freeBox,#judgeModeRow,.timbre-row,#audioStatus) { display:none!important; }
+.learning-present .learning-side { position:fixed; top:auto; bottom:.55rem; margin:0 auto; max-height:45dvh; }
+@media(min-width:960px) {
+ body.learning-present:has(.learning-side[open]) .app { width:calc(100% - 22.5rem); margin-left:0; margin-right:auto; }
+ .learning-present .learning-side { inset:.55rem .55rem auto auto; margin:0; width:21.5rem; max-height:95dvh; }
+}
+@media print { .learning-tools,.learning-present-tools { display:none!important; } }
+.learning-tools[hidden] { display:none; }
+body.rhythm-easy .learning-rhythm-normal { display:none; }
+.learning-rhythm-easy { margin:0; }
+body.rhythm-running .learning-rhythm-easy { visibility:hidden; }
+.learning-present .learning-rhythm-easy { display:none; }
+.rhythm-teacher-entry { background:#e9f3ff; color:#123d68; border-color:#49739d; }
+#rhythmDisplayChoice #rhythmChooseProjection {
+ display:inline-grid; grid-column:1/-1; justify-self:center; justify-items:center; gap:.2em;
+ width:min(100%,20rem); min-height:54px;
+}
+#rhythmChooseProjection strong { font-size:1.1em; }
+#rhythmChooseProjection span { font-size:.88em; }
+#rhythmEasyProjection { margin-inline-start:auto; white-space:nowrap; }
+#rhythmEasyWelcome > .rhythm-teacher-entry { margin-inline-end:.35rem; }
+@media(orientation:landscape) and (max-height:480px) {
+ #rhythmDisplayChoice .rhythm-choice-buttons { grid-template-columns:repeat(3,minmax(0,1fr)); }
+ #rhythmDisplayChoice #rhythmChooseProjection { grid-column:auto; width:100%; }
+}
+@media(orientation:landscape) and (max-height:410px) {
+ body.rhythm-easy .rhythm-easy-guide { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ #rhythmEasyProjection { grid-area:1/2; margin-inline-start:0; padding-inline:2px; font-size:11px; }
+}
+.learning-staff-art {
+ display:flex; align-items:center; justify-content:center; gap:clamp(.6rem,3vw,2rem);
+ background:#fff; border:1px solid #9db4cb; border-radius:10px;
+}
+.learning-staff-art[hidden] { display:none; }
+.learning-staff-art .staff-art { width:clamp(120px,21vw,265px); }
+.learning-staff-art strong,.learning-harmony { font-size:clamp(1.5rem,4.4vw,3rem); font-weight:700; }
+.learning-projection #nowPitch { font-size:clamp(1.8rem,7vw,4rem); }

@@ -525,6 +525,8 @@ def runtime_fingerprint(model):
         "songs/catalog.json": (ROOT / "songs/catalog.json").read_text(encoding="utf-8"),
         "materials/reader.js": (MATERIALS / "reader.js").read_text(encoding="utf-8"),
     }
+    sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
+                    for pattern in ("*.js", "*.css", "vendor/*.js") for path in (ROOT / "learning").glob(pattern)})
     return checksum(json.dumps(sources, ensure_ascii=False, sort_keys=True).encode("utf-8"))
 
 
