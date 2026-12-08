@@ -12,6 +12,7 @@ const fixture=html.replace(anchor,`
  window.scoreReviewTest={
   prepare(){
    makeQuestion(true,{meter:'4/4',bars:[['orig26'],['orig15'],['orig19'],['orig6']]});
+   $('rhythmBars').value='4';
    $('rhythmBpm').value='120';
   },
   finish(){
@@ -19,7 +20,10 @@ const fixture=html.replace(anchor,`
    finish(transport);
    return lastResult;
   },
-  reportLines(){return report().items.at(-1).lines},
+  reportData(){
+   const {items,summary}=report();
+   return {summary,lines:items.at(-1).lines,marks:[...items[1].art[0].querySelectorAll('.rhythm-judgment-marks text')].map(el=>el.textContent)};
+  },
   checkMaterials(){
    for(const {id} of E.playableMaterials){
     makeQuestion(false,E.material(id));
@@ -86,7 +90,8 @@ async function selectGlyph(page,measure,index,marker,touch){
    assert.equal(await targets.count(),21);
    assert.equal(await page.getByRole('button',{name:/つ目の記号/}).count(),21);
    assert(await page.locator('#rhythmReviewHint').isVisible());
-   assert.equal(await page.locator('#rhythmFeedback,#rhythmSimpleFeedback,#rhythmReviewLegend').count(),0);
+   assert.deepEqual(await page.locator('#rhythmReviewLegend span').allTextContents(),['✓ 良好','※ 要確認','× ずれあり']);
+   assert.equal(await page.locator('#rhythmFeedback,#rhythmSimpleFeedback').count(),0);
    assert.deepEqual(await page.locator('#rhythmStats strong').allTextContents(),result.stats.map(stat=>stat.pct===null?'—':stat.pct+'%'));
    const analysis=page.locator('#rhythmAnalysis');
    assert.equal(await analysis.evaluate(node=>node.open),false);
@@ -98,7 +103,7 @@ async function selectGlyph(page,measure,index,marker,touch){
 
    const firstBar=await selectGlyph(page,0,0,false,touch);
    assert(await card.isVisible());assert.equal(await selected.count(),2);
-   assert.match(await title.textContent(),/第1小節の音符.*要確認/);
+   assert.match(await title.textContent(),/第1小節の音符.*ずれあり/);
    assert(await page.locator('#rhythmNotePopoverTie').isVisible());
    const bad=await details.locator('dd').allTextContents();
    assert.equal(bad.length,3);
@@ -112,13 +117,20 @@ async function selectGlyph(page,measure,index,marker,touch){
    assert(await card.isHidden());assert.equal(await selected.count(),0);
    await selectGlyph(page,0,1,true,touch);
    assert.deepEqual(await details.locator('dd').allTextContents(),bad);
-   // Switch between adjacent beamed notes by tapping the score and result marker.
-   await selectGlyph(page,1,0,false,touch);
-   assert.match(await title.textContent(),/第2小節の音符.*✓/);
+   // Open a phrase warning by tapping its marker, then select the adjacent failed note.
+   await selectGlyph(page,1,0,true,touch);
+   assert.match(await title.textContent(),/第2小節の音符.*※ 要確認/);
    assert.equal(await selected.count(),1);
+   const group=page.locator('#rhythmNotePopoverGroup'),related=page.locator('.is-phrase-related');
+   assert.equal(await related.count(),1);
+   assert.equal(await page.locator('.is-selected.is-phrase-related').count(),0);
+   assert(await group.isVisible());
+   assert.match(await group.textContent(),easy?/この音符はできているよ.*ずれ/:/音符単体の判定は良好.*ずれ/);
    for(const text of await details.locator('dd').allTextContents())assert.match(text,/^✓/);
-   await selectGlyph(page,1,1,true,touch);
+   if(process.env.UT_TEST_OUTPUT)await page.screenshot({path:path.join(process.env.UT_TEST_OUTPUT,`rhythm-group-ui-${width}.png`)});
+   await selectGlyph(page,1,1,false,touch);
    assert.match(await title.textContent(),/おし忘れ|未演奏/);
+   assert(await group.isHidden());assert.equal(await related.count(),0);
    assert((await details.locator('dd').allTextContents()).every(text=>text.startsWith('—')));
    await selectGlyph(page,2,0,true,touch);
    assert.match(await title.textContent(),/第3小節の休符.*×/);
@@ -136,9 +148,25 @@ async function selectGlyph(page,measure,index,marker,touch){
    await page.locator('#rhythmNoteDetails details summary').click();
    assert.match(await page.locator('#rhythmDetail tr').first().innerText(),/160 ms/);
    await page.locator('#rhythmAnalysisLabel').click();
-   const reportLines=await page.evaluate(()=>scoreReviewTest.reportLines());
-   assert.match(reportLines[0],/160 ms.*長くおして/);
-   assert(reportLines.some(line=>line.startsWith('休符 1')&&line.includes('120 ms')&&line.includes('待ちましょう')));
+   const report=await page.evaluate(()=>scoreReviewTest.reportData());
+   assert.match(report.lines[0],/160 ms.*長くおして/);
+   assert(report.lines.some(line=>line.startsWith('休符 1')&&line.includes('120 ms')&&line.includes('待ちましょう')));
+   assert(report.lines.some(line=>line.includes('※ この音符単体の判定は良好')));
+   assert.match(report.summary.at(-1),/✓ 良好.*※ 要確認.*× ずれあり/);
+   assert.deepEqual(report.marks.slice(0,2),['※','×']);
+   if(width===320||width===1366){
+    await page.getByRole('button',{name:'結果を保存',exact:true}).click();
+    const dialog=page.locator('.learning-dialog[open]');
+    for(const [name,ext,signature] of [['画像で保存','png','89504e470d0a1a0a'],['PDFで保存','pdf','25504446']]){
+     const pending=page.waitForEvent('download');
+     await dialog.getByRole('button',{name}).click();
+     const download=await pending;
+     assert(download.suggestedFilename().endsWith('.'+ext));
+     assert(fs.readFileSync(await download.path()).toString('hex',0,signature.length/2)===signature);
+     if(process.env.UT_TEST_OUTPUT)await download.saveAs(path.join(process.env.UT_TEST_OUTPUT,`rhythm-group-${width}.${ext}`));
+    }
+    await dialog.getByRole('button',{name:'閉じる'}).click();
+   }
 
    const first=targets.first();
    await page.locator('#rhythmQuestionHead').focus();await page.keyboard.press('Tab');
