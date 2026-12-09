@@ -1,0 +1,579 @@
+import {atMeasure, keyId, planScore, Playback, tuningFrequency} from './engine.mjs';
+import {setPdfLinks} from '../materials/pdf-links.mjs';
+
+const clockText = seconds => {
+  const whole = Math.max(0, Math.floor(seconds + 1e-6));
+  return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0');
+};
+const tuningLabel = {equal:'平均律',major:'長三和音の純正律',minor:'短三和音の純正律'};
+const stateLabel = {ready:'スタートを押すと始まります',playing:'演奏中',paused:'一時停止',boundary:'区切りで待機中',done:'練習終了'};
+const recordLimit = 600;
+const option = (value, label) => new Option(label, value);
+
+export function mount(host, score, api) {
+  const defaultTempo = score.bpm;
+  const defaults = () => ({
+    mode:'all', categories:[], keys:[], first:1,last:score.measures.length,bpm:defaultTempo,
+    count:4,repeats:0,law:'auto',wait:'none',loop:false,keyboard:true,volume:65,click:true,
+    mix:[80,0,0,0],tone:'organ',reference:api.reference()
+  });
+  let settings = defaults(), showing = false, taskSettings, playback, plan, keyboardBus;
+  let animation, settingBusy = false, startSerial = 0, playError = '';
+  let record, recording, take, recordSerial = 0, recordSections = [];
+  let ranges = [], lastSeen = -Infinity, lastLocation, playState = '', metroStamp = '';
+  let webPdf, localPdf, pdfOpen = 0, wakeLock, wakePending = false;
+  const catalog = score.categories;
+  const printPage = measure => score.pages.findLast(page => page.first <= measure) ?? score.pages[0];
+
+  host.classList.add('basics-content');
+  host.innerHTML = `
+    <div class="basics-menu" data-b="menu">
+      <button type="button" class="study-btn basics-primary" data-b="all"><strong>全通し練習</strong><span>全${catalog.length}カテゴリーを楽譜の順番で練習　標準 ${clockText(score.seconds)}</span></button>
+      <button type="button" class="study-btn" data-b="select"><strong>練習内容を選択</strong><span>カテゴリー・調・小節で範囲を指定</span></button>
+      <button type="button" class="study-btn" data-b="pdfMenu"><strong>楽譜を見る</strong><span>指揮者用スコア・目次</span></button>
+    </div>
+    <section class="basics-practice" data-b="practice" hidden aria-label="基礎合奏の練習">
+      <header class="basics-practice-top">
+        <span data-b="mode"></span>
+        <button type="button" class="study-btn" data-b="back">練習方法を選ぶ</button>
+        <button type="button" class="study-btn" data-b="pdf">楽譜を見る</button>
+      </header>
+      <div class="basics-position">
+        <div class="basics-category"><span data-b="categoryIndex"></span><h2 data-b="title"></h2><span data-b="key" hidden></span></div>
+        <div class="basics-location">
+          <span>小節<strong data-b="measure">—</strong></span><span>拍<strong data-b="beat">—</strong></span>
+          <span>カウントイン<strong data-b="count">—</strong></span>
+        </div>
+        <p class="basics-meta" data-b="metadata"></p>
+        <p class="basics-status" data-b="status" role="status"></p>
+        <div class="basics-progress">
+          <label>カテゴリー内 <progress data-b="catProgress" value="0" max="1"></progress></label>
+          <label data-b="totalLabel">練習範囲全体 <progress data-b="progress" value="0" max="1"></progress></label>
+          <div>経過 <strong data-b="elapsed">0:00</strong> ／ 予定 <strong data-b="duration">—</strong> ／ 残り <strong data-b="remain">—</strong></div>
+        </div>
+      </div>
+      <div class="basics-actions">
+        <button type="button" class="study-btn basics-primary" data-b="play">▶ スタート</button>
+        <button type="button" class="study-btn" data-b="stop">■ 停止</button>
+        <button type="button" class="study-btn" data-b="resetPosition">最初から</button>
+      </div>
+      <div class="basics-jumps">
+        <div class="basics-actions"><button type="button" class="study-btn" data-b="prevCat">前のカテゴリー</button><button type="button" class="study-btn" data-b="nextCat">次のカテゴリー</button></div>
+        <div class="basics-actions"><button type="button" class="study-btn" data-b="prevKey">前の調</button><button type="button" class="study-btn" data-b="nextKey">次の調</button></div>
+        <div class="basics-fields"><label>カテゴリー<select data-b="jumpCat"></select></label><label>移動する小節<select data-b="jumpMeasure"></select></label></div>
+      </div>
+      <section class="basics-audio" aria-label="再生音">
+        <div data-b="metro"></div>
+        <div class="basics-keyboard">
+          <label><input type="checkbox" data-b="keyboard"> キーボード音</label>
+          <label>音量 <input data-b="volume" type="range" min="0" max="100" value="65"><output data-b="volumeValue"></output></label>
+        </div>
+      </section>
+      <details data-b="settings">
+        <summary>練習設定</summary>
+        <div data-b="selection" hidden>
+          <fieldset><legend>カテゴリー</legend><div class="basics-choices" data-b="categories"></div></fieldset>
+          <fieldset data-b="keyGroup" hidden><legend>調（未選択ならすべて）</legend><div class="basics-choices" data-b="keys"></div><div class="basics-fields"><label>調の範囲・開始<select data-b="firstKey"></select></label><label>調の範囲・終了<select data-b="lastKey"></select></label><button type="button" class="study-btn" data-b="keyRange">調の範囲を選ぶ</button></div></fieldset>
+          <div class="basics-fields"><label>開始小節<input type="number" min="1" max="${score.measures.length}" data-b="first"></label><label>終了小節<input type="number" min="1" max="${score.measures.length}" data-b="last"></label></div>
+        </div>
+        <div class="basics-fields">
+          <label>再生の進め方<select data-b="wait"><option value="none">連続再生</option><option value="key">調ごとに待機</option><option value="category">カテゴリーごとに待機</option></select></label>
+          <label>カウントイン<select data-b="countSetting"><option value="0">なし</option><option value="2">2拍</option><option value="4">4拍</option><option value="8">8拍</option></select></label>
+          <label>ハーモニーバランスの反復<select data-b="repeats"><option value="0">教材どおり（3回）</option></select></label>
+          <label>音律<select data-b="law"><option value="auto">教材どおり（自動）</option><option value="equal">平均律</option></select></label>
+          <label>基準ピッチ<select data-b="reference"></select></label>
+          <label>音色<select data-b="tone"><option value="organ">オルガン</option><option value="clarinet">クラリネット</option><option value="vocal">歌唱用（中性）</option></select></label>
+          <label class="basics-check"><input type="checkbox" data-b="loop"> 練習範囲を繰り返す</label>
+          <button type="button" class="study-btn" data-b="defaults">標準設定に戻す</button>
+        </div>
+        <p class="basics-hint">テンポ・クリック音量・分割拍はメトロノームで設定できます。範囲や音律は停止中に変更できます。別のタブやアプリに移ると演奏を一時停止します。</p>
+      </details>
+      <div data-b="tools"></div>
+      <details class="basics-teacher">
+        <summary>録音・振り返り</summary>
+        <p class="basics-hint">録音は1回10分までです。スピーカーからの音が録音に入ることがあります。録音は端末内で処理します。</p>
+        <div class="basics-actions"><button type="button" class="study-btn" data-b="record">● 録音する</button><button type="button" class="study-btn" data-b="review" disabled>録音を聴く・保存</button><button type="button" class="study-btn" data-b="export" disabled>練習結果を保存</button></div>
+        <p role="status" data-b="recordStatus"></p>
+      </details>
+    </section>
+    <dialog class="basics-pdf" data-b="pdfDialog" aria-label="指揮者用スコア">
+      <header><h2>指揮者用スコア</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
+      <div class="basics-fields" data-b="pdfTools" hidden>
+        <label>表示するページ<select data-b="scorePages"></select></label>
+        <a class="study-btn" data-b="pdfTab" target="_blank" rel="noopener">別タブで表示・拡大</a><a class="study-btn" data-b="pdfSave" download="ULTRA_BASICS_Conductor.pdf">PDFを保存</a>
+        <button type="button" class="study-btn" data-b="pdfStop">■ 演奏停止</button>
+      </div>
+      <p class="basics-hint" data-b="pdfStatus" role="status"></p>
+      <label data-b="localPdf" hidden>端末から指揮者用スコアを開く <input type="file" data-b="pdfFile" accept="application/pdf,.pdf"></label>
+      <iframe data-b="pdfFrame" title="ULTRA BASICS 指揮者用スコア" hidden></iframe>
+    </dialog>
+    <dialog class="basics-review" data-b="reviewDialog" aria-label="録音の振り返り">
+      <header><h2>録音の振り返り</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
+      <audio data-b="take" controls preload="metadata"></audio>
+      <div class="basics-fields">
+        <label>録音中の練習位置<select data-b="mark"><option value="">区間を選ぶ</option></select></label>
+        <label>開始（秒）<input data-b="audioStart" type="number" step="0.1" min="0"></label>
+        <label>終了（秒）<input data-b="audioEnd" type="number" step="0.1" min="0"></label>
+        <button type="button" class="study-btn" data-b="slice">区間を聴く</button>
+      </div>
+      <p role="status" data-b="sliceStatus"></p>
+      <div class="basics-actions"><a class="study-btn" data-b="wav" download="ULTRA_BASICS_録音.wav">WAVを保存</a><button type="button" class="study-btn" data-b="rehearse">同じ範囲で再練習</button></div>
+    </dialog>`;
+  const get = name => host.querySelector(`[data-b="${name}"]`);
+  const put = (name,value) => {const node=get(name); if (node.textContent !== String(value)) node.textContent=value;};
+  const act = (name,callback) => get(name).addEventListener('click',callback);
+  const playing = () => playback?.state === 'playing';
+  const startAt = () => Math.min(plan.total-1e-6, playback.position);
+  const categoryLabel = category => category.title;
+  const loadMeter = measure => measure?.numerator ?? 4;
+  const endBeat = (m) => m.start+m.duration;
+
+  for (let i=1; i<=8; i++) get('repeats').add(option(i,i+'回'));
+  for (let i=438; i<=446; i++) get('reference').add(option(i,'A='+i+' Hz'));
+  for (const category of catalog) {
+    const label = document.createElement('label'), input = document.createElement('input');
+    input.type='checkbox'; input.value=category.id; label.append(input,document.createTextNode(' '+categoryLabel(category)));
+    get('categories').append(label);
+  }
+  get('scorePages').append(option(4,'教材の目次'),option(1,'表紙'));
+  for (const item of score.pages) {
+    const category=catalog.find(category=>category.page===item.number);
+    get('scorePages').append(option(item.page,item.number+'ページ'+(category?' ／ '+category.title:'')));
+  }
+
+  const sound = {
+    now:api.clock,
+    note(note,start,end){
+      const hz=tuningFrequency(note,api.frequency,api.chordFrequencies);
+      const source=api.tone(hz,settings.tone), gain=api.gain(keyboardBus);
+      const attack=Math.min(.018,(end-start)/3), level=.24;
+      gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(level,start+attack);
+      gain.gain.setValueAtTime(level,end);gain.gain.linearRampToValueAtTime(0,end+.018);
+      source.connect(gain);source.start(start);source.stop(end+.022);
+      const voice={source,gain,begin:start,level};
+      source.onended=()=>{source.disconnect();gain.disconnect()};
+      return voice;
+    },
+    release({source,gain,begin,level},end){
+      const at=api.clock();gain.gain.cancelScheduledValues(at);
+      gain.gain.setValueAtTime(level*Math.min(1,Math.max(0,(at-begin)/.018)),at);
+      if (end>at) gain.gain.linearRampToValueAtTime(level,Math.min(end,at+.009));
+      gain.gain.setValueAtTime(level,Math.max(at,end));gain.gain.linearRampToValueAtTime(0,Math.max(at,end)+.018);
+      source.stop(Math.max(at,end)+.022);
+    },
+    cancel(voice){api.cancelVoice(voice)},
+    click(when,tick,measure,count,step){
+      const mix=settings.click ? settings.mix : [0,0,0,0];
+      return api.click(when,tick,measure,count,mix,step);
+    }
+  };
+  function updateKeyboard(){
+    if (!keyboardBus) return;
+    keyboardBus.gain.setTargetAtTime(settings.keyboard ? settings.volume/100 : 0,api.clock(),.012);
+  }
+  function recalc(){
+    playback?.halt('ready'); plan=planScore(score,settings); playback=new Playback(plan,sound);
+    ranges=[];lastSeen=-Infinity;playState='';playError='';
+    get('jumpCat').replaceChildren(...[...new Set(plan.measures.map(m=>m.category))]
+      .map(cat=>option(cat.id,cat.title)));
+    get('jumpMeasure').replaceChildren(...[...new Set(plan.measures.map(m=>m.number))].map(n=>option(n,n+' 小節')));
+    render();
+  }
+  const chosenKeys = () => [...new Map(catalog.filter(cat=>settings.categories.includes(cat.id))
+    .flatMap(cat=>cat.keys).map(key=>[keyId(key),key.name])).entries()];
+  function fields(rebuildKeys=true) {
+    const editing = playing() || settingBusy;
+    get('selection').hidden=settings.mode!=='select';
+    for (const name of ['first','last','wait','repeats','law','tone','reference','volume']) {
+      get(name).value=settings[name]; if (name!=='volume') get(name).disabled=editing;
+    }
+    get('countSetting').value=settings.count;
+    get('keyboard').checked=settings.keyboard; get('loop').checked=settings.loop;
+    get('loop').disabled=get('countSetting').disabled=get('defaults').disabled=get('keyRange').disabled=editing;
+    const categories=[...get('categories').querySelectorAll('input')];
+    for (const input of categories) {input.checked=settings.categories.includes(input.value);input.disabled=editing}
+    const keys=chosenKeys();
+    get('keyGroup').hidden=!keys.length;
+    if (rebuildKeys) {
+      const labels=keys.map(([id,text])=>{
+        const label=document.createElement('label'), input=document.createElement('input');
+        input.type='checkbox';input.value=id;label.append(input,document.createTextNode(' '+text));return label;
+      });
+      get('keys').replaceChildren(...labels);
+      for (const name of ['firstKey','lastKey']) get(name).replaceChildren(...keys.map(args=>option(...args)));
+      get('lastKey').selectedIndex=keys.length-1;
+    }
+    get('firstKey').disabled=get('lastKey').disabled=editing;
+    for (const input of get('keys').querySelectorAll('input')) {input.checked=settings.keys.includes(input.value);input.disabled=editing}
+    put('volumeValue',settings.volume+'%');
+  }
+  function changePlan(rebuildKeys=false) {
+    recalc();fields(rebuildKeys);
+  }
+  function choose(mode){
+    settings={...settings,mode,categories:mode==='select'?[catalog[0].id]:[],keys:[],first:1,last:score.measures.length};
+    if (!api.learning?.active()) settings.reference=api.reference();
+    get('menu').hidden=true;get('practice').hidden=false;get('settings').open=mode==='select';
+    showing=true;metroStamp='';api.metroMount(get('metro'));changePlan(true);
+  }
+
+  function track(beat){
+    if (!playing() || beat < playback.playFrom) return;
+    const current=playback.local(beat), m=atMeasure(plan,current);
+    if (!m) return;
+    const occurrence=beat-current+m.start;
+    if (Math.abs(occurrence-lastSeen)<1e-6) return;
+    lastSeen=occurrence;
+    const last=ranges.at(-1);
+    if (last?.category===m.category && m.number===last.last+1 && m.iteration===last.iteration && Math.abs(last.end-occurrence)<.02) {
+      last.last=m.number;last.end=occurrence+m.duration;
+    } else ranges.push({category:m.category,first:m.number,last:m.number,iteration:m.iteration,end:occurrence+m.duration});
+    if (record) recordSections.push({at:Math.max(0,api.clock()-record.start),measure:m.number,category:m.category.title,key:m.key?.name});
+  }
+
+  function render(){
+    if (!showing || !playback) return;
+    const raw=playing()?playback.current():playback.position;
+    const clockBeat=playing()?Math.max(playback.playFrom,raw):raw;
+    const local=playback.local(clockBeat);
+    const target=playback.state==='done' ? plan.total-1e-6 : local;
+    const measure=atMeasure(plan,target);
+    const cat=measure?.category, before=playing()&&raw+1e-6<playback.playFrom;
+    const meter=loadMeter(measure);
+    const beat=measure?Math.min(meter,Math.floor((target-measure.start)/(4/measure.denominator)+1e-6)+1):1;
+    const count=before?api.countIn(api.clock()-playback.timeAt(playback.playFrom-playback.countSpan),60/playback.bpm*4/measure.denominator,settings.count):0;
+    if (playing() && !before) track(raw);
+    put('mode',settings.mode==='all'?'全通し練習':'練習内容を選択');
+    put('categoryIndex',cat ? (catalog.indexOf(cat)+1)+' / '+catalog.length+' カテゴリー' : '');
+    put('title',cat?.title ?? '再生できる範囲を選んでください');
+    get('key').hidden=!measure?.key;put('key',measure?.key?.name ?? '');
+    put('measure',measure?.number ?? '—');put('beat',measure && !before ? beat : '—');
+    put('count',count || '—');get('count').classList.toggle('basics-count-active',Boolean(count));
+    put('metadata',measure ? [
+      '楽譜 '+printPage(measure.number).number+'ページ',
+      measure.repeats>1?'反復 '+measure.iteration+' / '+measure.repeats:'',
+      measure.numerator+'/'+measure.denominator+'拍子','♩ = '+settings.bpm,
+      'A = '+settings.reference+' Hz',tuningLabel[measure.law]
+    ].filter(Boolean).join('　・　') : '');
+    put('status',playError || (before ? 'カウントイン' : stateLabel[playback.state]));
+    if (cat && (!lastLocation || lastLocation.cat!==cat || lastLocation.plan!==plan)) {
+      const group=plan.measures.filter(m=>m.category===cat);
+      lastLocation={cat,plan,start:group[0].start,end:endBeat(group.at(-1))};
+    }
+    const range=lastLocation;
+    get('catProgress').value=range && cat ? Math.max(0,Math.min(1,(local-range.start)/(range.end-range.start))) : 0;
+    get('progress').value=plan.total ? local/plan.total : 0;
+    put('elapsed',clockText(playback.seconds));
+    put('duration',plan.total ? clockText(plan.total*60/settings.bpm) : '—');
+    put('remain',plan.total ? clockText((plan.total-local)*60/settings.bpm) : '—');
+    if (measure) {
+      if (document.activeElement!==get('jumpCat')) get('jumpCat').value=cat.id;
+      if (document.activeElement!==get('jumpMeasure')) get('jumpMeasure').value=measure.number;
+    }
+    const state=playback.state+':'+settingBusy;
+    if (playState!==state) {
+      playState=state;fields(false);
+      put('play',playing()?'Ⅱ 一時停止':playback.state==='ready'||playback.state==='done'?'▶ スタート':'▶ 再開');
+    }
+    get('play').disabled=!plan.total || settingBusy;
+    get('stop').disabled=!plan.total || (!playing()&&playback.state==='ready');
+    get('resetPosition').disabled=!plan.total;
+    get('jumpCat').disabled=!plan.total;get('jumpMeasure').disabled=!plan.total;
+    for (const [name,group,dir] of [['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]]) {
+      get(name).disabled=!navigation(group,dir,measure);
+    }
+    get('export').disabled=!ranges.length && !take;
+    const flash=playing() && (count || !before) ? ((count||beat)-1)%meter : -1;
+    const stamp=[settings.bpm,...settings.mix,settings.click,flash,meter].join(',');
+    if (stamp!==metroStamp) {
+      metroStamp=stamp;api.metroPaint(settings.bpm,settings.mix,settings.click,flash,meter);
+    }
+    if (!playing() && animation) {clearInterval(animation);animation=0;dropWake()}
+  }
+
+  function navigation(group,dir,measure) {
+    if (!measure || !measure[group]) return;
+    const sections=plan.measures.filter((m,i,all)=>m[group]&&(i===0||m[group]!==all[i-1][group]));
+    const i=sections.findIndex(m=>m[group]===measure[group]);
+    const next=sections[i+dir];
+    if (group==='key' && next?.category!==measure.category) return;
+    return next;
+  }
+  async function requestWake(){
+    if (wakeLock || wakePending || !navigator.wakeLock) return;
+    wakePending=true;
+    try {
+      const lock=await navigator.wakeLock.request('screen');
+      if (!playing()) await lock.release();
+      else {wakeLock=lock;lock.addEventListener('release',()=>{if (wakeLock===lock) wakeLock=null})}
+    } catch {} finally {wakePending=false}
+  }
+  function dropWake(){wakeLock?.release().catch(()=>{});wakeLock=null}
+  function update() {
+    playback.tick();render();
+    if (record && api.clock()-record.start >= recordLimit) finishRecord();
+  }
+  async function start(position, withCount) {
+    const token=++startSerial;
+    if (!showing || !plan.total) return;
+    settingBusy=true;playError='';render();
+    try {
+      await api.enable(Boolean(record));
+      if (token!==startSerial || !showing) return;
+      keyboardBus ??= api.gain();
+      updateKeyboard();
+      lastSeen=-Infinity;
+      playback.start(position,settings,withCount);
+      if (!animation) animation=setInterval(update,24);
+      requestWake();
+    } catch (error){if(token===startSerial) playError=error.message}
+    finally {if (token===startSerial) {settingBusy=false;render()}}
+  }
+  function halt(state='ready',reset=true) {
+    if (!playback) return;
+    startSerial++;settingBusy=false;playError='';
+    playback.halt(state);
+    if (reset) playback.position=0;
+    render();
+  }
+  function jump(m, explicit=false){
+    if (!m) return;
+    const active=playing() || explicit;
+    halt('paused',false);playback.position=m.start;lastSeen=-Infinity;
+    if (active) start(m.start,explicit);
+    else render();
+  }
+  function play(){
+    if (playing()) {halt('paused',false);return}
+    const state=playback.state;
+    if (state==='done'){playback.seconds=0;ranges=[]}
+    const position=state==='done' ? 0 : (settings.loop ? playback.position : startAt());
+    start(position,state!=='paused');
+  }
+  function leave(){
+    halt();
+    showing=false;
+    if (animation) {clearInterval(animation);animation=0}
+    if (recordTimer) {clearTimeout(recordTimer);recordTimer=0}
+    recordSerial++;recording=false;
+    if (record){api.discardCapture(record);record=null}
+    dropWake();api.metroRestore();
+    get('pdfDialog').close();get('reviewDialog').close();
+    get('practice').hidden=true;get('menu').hidden=false;recordStatus();
+  }
+
+  act('all',()=>choose('all'));act('select',()=>choose('select'));
+  act('back',()=>{api.learning?.exit();leave();get('all').focus()});
+  act('play',play);act('stop',()=>halt());act('resetPosition',()=>{halt();playback.seconds=0;ranges=[];start(0,true)});
+  const navigationButtons=[['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]];
+  for (const [name,group,dir] of navigationButtons) act(name,()=>jump(navigation(group,dir,atMeasure(plan,playback.local(playback.activeBeat())))));
+  get('jumpCat').onchange=event=>jump(plan.measures.find(m=>m.category.id===event.target.value));
+  get('jumpMeasure').onchange=event=>jump(plan.measures.find(m=>m.number===Number(event.target.value)));
+  get('categories').onchange=()=>{
+    settings.categories=[...get('categories').querySelectorAll('input:checked')].map(input=>input.value);
+    const ids=chosenKeys().map(([id])=>id);settings.keys=settings.keys.filter(id=>ids.includes(id));
+    changePlan(true);
+  };
+  get('keys').onchange=()=>{
+    settings.keys=[...get('keys').querySelectorAll('input:checked')].map(input=>input.value);changePlan();
+  };
+  act('keyRange',()=>{
+    const ids=chosenKeys().map(([id])=>id), a=get('firstKey').selectedIndex, b=get('lastKey').selectedIndex;
+    settings.keys=ids.slice(Math.min(a,b),Math.max(a,b)+1);changePlan();
+  });
+  for (const name of ['first','last']) get(name).onchange=()=>{
+    settings[name]=Math.max(1,Math.min(score.measures.length,Math.round(Number(get(name).value))||1));
+    if (settings.first>settings.last) settings[name==='first'?'last':'first']=settings[name];
+    changePlan();
+  };
+  for (const name of ['wait','law','tone','reference','repeats','countSetting']) get(name).onchange=()=>{
+    const key=name==='countSetting'?'count':name;
+    settings[key]=['reference','repeats','count'].includes(key)?Number(get(name).value):get(name).value;
+    if (key==='reference') api.setReference(settings.reference);
+    if (key==='law'||key==='repeats') changePlan();
+    else render();
+  };
+  get('loop').onchange=()=>{settings.loop=get('loop').checked;changePlan()};
+  get('keyboard').onchange=()=>{settings.keyboard=get('keyboard').checked;updateKeyboard()};
+  get('volume').oninput=()=>{settings.volume=Number(get('volume').value);put('volumeValue',settings.volume+'%');updateKeyboard()};
+  act('defaults',()=>{
+    const {mode,categories,reference}=settings;
+    settings={...defaults(),mode,categories,reference};updateKeyboard();changePlan(true);
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden && showing && playing()) halt('paused',false);
+  });
+  api.learning?.controls('basics',get('tools'));
+
+  function showPdfPage(){
+    const source=localPdf || webPdf;
+    if (!source) return;
+    setPdfLinks(get('pdfTab'),get('pdfSave'),source,{page:get('scorePages').value,filename:'ULTRA_BASICS_Conductor.pdf'});
+    get('pdfTools').hidden=false;
+    get('pdfFrame').hidden=false;get('pdfFrame').src=get('pdfTab').href;
+    get('localPdf').hidden=true;
+    put('pdfStatus','端末のPDFビューアで拡大できます。内側に表示されない場合は別タブで開いてください。');
+  }
+  async function openPdf(page){
+    const token=++pdfOpen;
+    get('scorePages').value=String(page);
+    get('pdfDialog').showModal();
+    get('pdfTools').hidden=true;get('pdfFrame').hidden=true;get('localPdf').hidden=true;
+    if (localPdf||webPdf) {showPdfPage();return}
+    put('pdfStatus','原本を確認しています…');
+    const url=new URL('./basics/conductor.pdf',document.baseURI).href;
+    try {
+      const reply=await fetch(url,{method:'HEAD',cache:'no-cache'});
+      if (reply.ok && reply.headers.get('Content-Type')?.includes('application/pdf')) webPdf=url;
+    } catch {}
+    if (token!==pdfOpen || !get('pdfDialog').open) return;
+    if (webPdf) showPdfPage();
+    else {get('localPdf').hidden=false;put('pdfStatus','端末に保存した指揮者用スコアを選んでください。ファイルは送信されません。')}
+  }
+  act('pdfMenu',()=>openPdf(4));
+  act('pdf',()=>openPdf(printPage(atMeasure(plan,playback.local(playback.activeBeat()))?.number ?? 1).page));
+  act('pdfStop',()=>halt());
+  get('scorePages').onchange=showPdfPage;
+  get('pdfDialog').addEventListener('close',()=>{pdfOpen++;get('pdfFrame').removeAttribute('src')});
+  get('pdfFile').onchange=()=>{
+    const file=get('pdfFile').files[0];
+    if (!file) return;
+    if (localPdf) URL.revokeObjectURL(localPdf);
+    localPdf=URL.createObjectURL(file);showPdfPage();
+  };
+
+  let recordTimer=0, sliceEnd=null;
+  function recordStatus(){
+    put('record',record?'■ 録音を止める':'● 録音する');
+    get('record').disabled=recording;
+    get('review').disabled=!take;
+    get('export').disabled=!ranges.length && !take;
+  }
+  async function beginRecord(){
+    if (recording || record) return;
+    const token=++recordSerial;
+    recording=true;recordStatus();put('recordStatus','マイクを準備しています…');
+    try {
+      const current=await api.capture();
+      if (token!==recordSerial||!showing) {api.discardCapture(current);return}
+      record=current;recordSections=[];
+      if (playing() && playback.current()>=playback.playFrom) {
+        const m=atMeasure(plan,playback.local(playback.current()));
+        if (m) recordSections.push({at:0,measure:m.number,category:m.category.title,key:m.key?.name});
+      }
+      recordTimer=setTimeout(finishRecord,recordLimit*1000);
+      put('recordStatus','録音中（最長10分）');
+    } catch (error) {
+      if (token===recordSerial) put('recordStatus',error.name==='NotAllowedError'?'マイクの使用が許可されていません。練習は続けられます。':error.message);
+    } finally {
+      if (token===recordSerial) {recording=false;recordStatus()}
+    }
+  }
+  async function finishRecord(){
+    if (!record) return;
+    clearTimeout(recordTimer);recordTimer=0;
+    const current=record, sections=recordSections, token=recordSerial;
+    record=null;recording=true;recordStatus();put('recordStatus','録音をまとめています…');
+    try {
+      const result=await api.finishCapture(current);
+      if (token!==recordSerial || !showing) return;
+      clearTake();
+      take={...result,sections,url:URL.createObjectURL(result.blob)};
+      put('recordStatus','録音を保存できます（'+clockText(result.duration)+'）。');
+    } catch (error) {
+      if(token===recordSerial) put('recordStatus',error.message);
+    } finally {
+      if(token===recordSerial){recording=false;recordStatus()}
+    }
+  }
+  function clearTake(){
+    if (!take) return;
+    const audio=get('take');
+    audio.pause();audio.removeAttribute('src');audio.load();
+    URL.revokeObjectURL(take.url);take=null;
+  }
+  act('record',()=>record?finishRecord():beginRecord());
+  act('review',()=>{
+    if (!take) return;
+    if (playing()) halt('paused',false);
+    const {url,duration,sections}=take;
+    get('take').src=url;get('wav').href=url;
+    get('mark').replaceChildren(option('','区間を選ぶ'),...sections.map((section,i)=>
+      option(i,[clockText(section.at),section.category,section.key,section.measure+'小節'].filter(Boolean).join(' ／ '))));
+    get('audioStart').value=0;get('audioEnd').value=duration.toFixed(2);
+    sliceEnd=null;put('sliceStatus','');get('reviewDialog').showModal();
+  });
+  get('mark').onchange=()=>{
+    if (get('mark').value==='') return;
+    const i=Number(get('mark').value);
+    get('audioStart').value=take.sections[i].at.toFixed(2);
+    get('audioEnd').value=(take.sections[i+1]?.at ?? take.duration).toFixed(2);
+  };
+  act('slice',async()=>{
+    const audio=get('take'), start=Number(get('audioStart').value), end=Math.min(take.duration,Number(get('audioEnd').value));
+    if (!Number.isFinite(start)||!Number.isFinite(end)||start<0||start>=end) {
+      put('sliceStatus','終了位置は開始位置より後にしてください。');return;
+    }
+    try {put('sliceStatus','');audio.currentTime=start;sliceEnd=end;await audio.play()}
+    catch {put('sliceStatus','録音を再生できません。')}
+  });
+  get('take').addEventListener('timeupdate',()=>{
+    const audio=get('take');if(sliceEnd!==null&&audio.currentTime>=sliceEnd){audio.pause();sliceEnd=null}
+  });
+  get('reviewDialog').addEventListener('close',()=>{get('take').pause();sliceEnd=null});
+  act('rehearse',()=>{get('reviewDialog').close();halt();start(0,true)});
+
+  const capture=()=>({s:{...settings,material:score.id,revision:score.revision},p:score.revision});
+  function describe(s){
+    const names=catalog.filter(item=>s.categories.includes(item.id)).map(categoryLabel);
+    const keys=[...new Map(catalog.flatMap(cat=>cat.keys).map(key=>[keyId(key),key.name])).entries()]
+      .filter(([id])=>s.keys.includes(id)).map(([,name])=>name);
+    return [s.mode==='all'?'全通し練習':names.join('・'),keys.join('・'),s.first+'–'+s.last+'小節','♩ = '+s.bpm,'A = '+s.reference+' Hz',
+      s.law==='auto'?'教材の音律':'平均律',s.repeats?'反復 '+s.repeats+'回':'教材の反復',
+      {none:'連続再生',key:'調ごとに待機',category:'カテゴリーごとに待機'}[s.wait],
+      s.loop?'範囲を繰り返す':'','予備拍 '+s.count,'鍵盤 '+(s.keyboard?'ON':'OFF'),'クリック '+(s.click?'ON':'OFF')].filter(Boolean).join(' ／ ');
+  }
+  const whole=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
+  function restore(other) {
+    const {revision,material,...incoming}=other;
+    if (material!==score.id||revision!==score.revision) throw Error('この課題が使う教材の版が異なります。配布元に確認してください。');
+    const valid=Object.keys(defaults());
+    const ids=catalog.map(cat=>cat.id);
+    const keyIds=catalog.flatMap(cat=>cat.keys.map(keyId));
+    const list=(values,allowed)=>Array.isArray(values)&&values.length<=allowed.length&&new Set(values).size===values.length&&values.every(value=>allowed.includes(value));
+    if (Object.keys(incoming).length!==valid.length || valid.some(key=>!Object.hasOwn(incoming,key)) ||
+        !['all','select'].includes(incoming.mode)||!list(incoming.categories,ids)||!list(incoming.keys,keyIds)||
+        !whole(incoming.first,1,score.measures.length)||!whole(incoming.last,incoming.first,score.measures.length)||
+        !whole(incoming.bpm,40,240)||!whole(incoming.volume,0,100)||!whole(incoming.repeats,0,8)||!whole(incoming.reference,438,446)||
+        ![0,2,4,8].includes(incoming.count)||!['auto','equal'].includes(incoming.law)||!['none','key','category'].includes(incoming.wait)||
+        !['organ','clarinet','vocal'].includes(incoming.tone)||
+        ['loop','click','keyboard'].some(key=>typeof incoming[key]!=='boolean')||
+        !Array.isArray(incoming.mix)||incoming.mix.length!==4||incoming.mix.some(value=>!whole(value,0,100))) api.learning.invalid();
+    if (!planScore(score,incoming).total) api.learning.invalid();
+    taskSettings={settings,reference:api.reference()};
+    clearTake();choose(incoming.mode);settings=incoming;
+    api.setReference(settings.reference);updateKeyboard();changePlan(true);
+  }
+  function leaveTask(){
+    leave();clearTake();
+    if (taskSettings) {settings=taskSettings.settings;api.setReference(taskSettings.reference);taskSettings=null}
+    put('recordStatus','');recordStatus();
+  }
+  act('export',()=>{
+    if (!ranges.length && !take) return;
+    api.learning.exportResult('basics',{
+      title:'ULTRA BASICS 練習記録',at:Date.now(),conditions:describe(capture().s),
+      summary:['実際に再生した時間 '+clockText(playback.seconds),ranges.length?'再生した小節（途中まで再生した小節を含む）':'',take?'録音 '+clockText(take.duration):''].filter(Boolean),
+      items:ranges.map(range=>({title:range.category.title,lines:[range.first+'–'+range.last+'小節'+(range.category.repetitions?' ／ '+range.iteration+'回目':'')]}))
+    });
+  });
+
+  return {
+    capture,describe,restore,leaveTask,leave,render,
+    tempo(bpm){
+      settings.bpm=bpm;playback?.retime(bpm);render();
+    },
+    mix(mix){settings.mix=[...mix];if(playing()) playback.refreshClicks();render()},
+    toggleMetro(){settings.click=!settings.click;if(playing()) playback.refreshClicks();render()}
+  };
+}

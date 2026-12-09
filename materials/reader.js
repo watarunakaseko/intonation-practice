@@ -1,4 +1,4 @@
-'use strict';
+import {setPdfLinks} from './pdf-links.mjs';
 
 const get = id => document.getElementById(id);
 const publicCatalog = new URL(document.querySelector('link[rel=canonical]').href);
@@ -237,10 +237,7 @@ function display(number, push = false) {
   get('lesson-quotes').replaceChildren(...blocks.filter(b=>b.kind==='quote').map(renderBlock));
   renderPractice(current);
   const pdf = material.pdf && !current.edition ? materialAsset(material, material.pdf).href : '';
-  for (const id of ['pdf-view', 'pdf-save']) {
-    get(id).hidden = !pdf;
-    if (pdf) get(id).href = pdf;
-  }
+  setPdfLinks(get('pdf-view'),get('pdf-save'),pdf);
   if (push && !current.edition) {
     get('page-title').focus({preventScroll:true});
     window.scrollTo(0, 0);
@@ -381,11 +378,9 @@ get('pdf-open').onclick = () => {
   get('pdf-options').replaceChildren(...options.filter(([,file]) => file).map(([label,file]) => {
     const row = el('li'), actions = el('div', '', 'pdf-actions');
     const open = el('a', '開く・印刷', 'dialog-link'), save = el('a', '保存', 'dialog-link');
-    open.href = save.href = materialAsset(material, file).href;
-    open.target = '_blank'; open.rel = 'noopener';
+    setPdfLinks(open,save,materialAsset(material,file).href,{filename:`${material.title}_${label}.pdf`});
     open.setAttribute('aria-label', label + ' PDFを開く・印刷');
     save.setAttribute('aria-label', label + ' PDFを保存');
-    save.download = `${material.title}_${label}.pdf`;
     actions.append(open, save);
     row.append(el('strong', label + '（PDF）'), actions);
     return row;

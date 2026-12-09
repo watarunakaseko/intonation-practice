@@ -1,0 +1,19 @@
+{
+  "id": "ultra-basics",
+  "title": "ULTRA BASICS",
+  "categories": [
+    {"id":"long-tone","first":1,"law":"equal"},
+    {"id":"balance","first":49,"law":"equal"},
+    {"id":"dynamics","first":85,"law":"equal"},
+    {"id":"adsr","first":109,"law":"equal"},
+    {"id":"rhythm","first":145,"law":"equal"},
+    {"id":"root","first":157,"law":"major"},
+    {"id":"fifth","first":193,"law":"major"},
+    {"id":"third","first":229,"law":"major"},
+    {"id":"harmony","first":265,"law":"major","repetitions":3},
+    {"id":"semitone","first":325,"law":"equal"},
+    {"id":"whole-tone","first":361,"law":"equal"},
+    {"id":"major-scale","first":397,"law":"major"},
+    {"id":"minor-scale","first":541,"law":"minor"}
+  ]
+}
