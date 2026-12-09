@@ -62,7 +62,6 @@ body.basics-view #basicsPanel { max-width: 880px; }
 }
 .basics-content dialog::backdrop { background: rgb(12 26 43 / 62%); }
 .basics-content dialog h2 { margin-block: 0; font-size: 1.22rem; }
-.basics-pdf iframe { width: 100%; height: min(65dvh,800px); border: 1px solid var(--basics-line); }
 .basics-content .basics-review { width: min(calc(100% - 1rem), 560px); }
 .basics-review audio { width: 100%; margin-top: .7rem; }
 body.learning-present.basics-view #basicsPanel { max-width: min(1100px, 100%); padding-top: .6rem; }
@@ -81,4 +80,30 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
 }
 @media (prefers-color-scheme: dark) {
  .basics-count-active { color: #80baff; }
+}
+.basics-content .basics-pdf[open] {
+ display: flex; flex-direction: column; gap: .42rem;
+ height: min(calc(100dvh - .7rem), 1020px);
+ max-height: none; width: min(calc(100% - .7rem), 1100px);
+}
+.basics-pdf-session { border-block-end: 1px solid var(--basics-line); padding-block-end: .4rem; }
+.basics-pdf-session p { margin: 0 0 .3rem; font-weight: 650; font-size: .92rem; }
+.basics-pdf-session label { display: inline-flex; align-items: center; min-height: 42px; gap: .28rem; }
+.basics-pdf-tools { display: grid; gap: .3rem; }
+.basics-pdf-tools select { max-width: min(100%, 14rem); min-height: 40px; }
+.basics-page-number { display: flex; align-items: center; gap: .2rem; font-size: .87rem; font-variant-numeric: tabular-nums; }
+.basics-page-number input { width: 4ch; min-height: 36px; padding: .2rem; }
+.basics-pdf-page-name { color: var(--muted); font-size: .84rem; font-weight: 650; }
+.basics-pdf [data-b="pdfStatus"] { min-height: 1.2em; margin: 0; }
+.basics-pdf-viewport {
+ flex: 1; min-height: 80px; overflow: auto; overscroll-behavior: contain; overflow-anchor: none; scrollbar-gutter: stable; touch-action: none;
+ border: 1px solid var(--basics-line); border-radius: .42rem; background: #dfe7ef;
+}
+.pdf-viewer-page { margin-inline: auto; position: relative; background: white; }
+.pdf-viewer-page canvas { display: block; width: 100%; height: 100%; }
+.pdf-viewer-page a { position: absolute; border-radius: .2rem; }
+.pdf-viewer-page a:is(:focus-visible,:hover) { outline: 2px solid #0852be; background: rgb(8 82 190 / 12%); }
+@media (max-width: 580px) {
+ .basics-content .basics-pdf[open] { padding: .5rem; }
+ .basics-pdf-tools .study-btn, .basics-pdf-session .study-btn { padding-inline: .5rem; }
 }

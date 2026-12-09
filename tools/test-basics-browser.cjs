@@ -4,17 +4,38 @@ const fs=require('node:fs');
 const {tmpdir}=require('node:os');
 const {join}=require('node:path');
 const {createHash}=require('node:crypto');
+const conductor=require('../basics/conductor.json');
 const base=process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
 const out=process.env.UT_TEST_OUTPUT || fs.mkdtempSync(join(tmpdir(),'ultra-tune-basics-'));
 fs.mkdirSync(out,{recursive:true});
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
- const errors=[], requests=[];
+ const errors=[], requests=[], missingAssets=[];
  const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
  const p=await context.newPage();
  const e=name=>p.locator('[data-b="'+name+'"]');
  p.on('pageerror',error=>{errors.push(error.message);console.error(error)});
  p.on('request',r=>requests.push(r.url()));
+ p.on('response',r=>{if(r.status()>=400 && /conductor|\/pdfjs\//.test(r.url()))missingAssets.push(r.url())});
+ const touch=await context.newCDPSession(p);
+ const sendTouch=(type,points=[])=>touch.send('Input.dispatchTouchEvent',{
+  type,touchPoints:points.map(([x,y],id)=>({x:Math.round(x),y:Math.round(y),id}))
+ });
+ async function touchPath(start,end) {
+  await sendTouch('touchStart',start);
+  for (const i of [1,2,3,4]) await sendTouch('touchMove',start.map(([x,y],j)=>
+   [x+(end[j][0]-x)*i/4,y+(end[j][1]-y)*i/4]));
+  await sendTouch('touchEnd');
+ }
+ async function swipe(direction) {
+  const {x,y,width,height}=await e('pdfViewport').boundingBox();
+  const middle=y+height/2;
+  await touchPath([[x+width/2+direction*55,middle]],[[x+width/2-direction*55,middle]]);
+ }
+ const readyPage=number=>p.locator('[data-b=pdfViewport][data-page="'+number+'"]').waitFor();
+ async function readPage(number){
+  await e('pdfPage').fill(String(number));await e('pdfPage').press('Enter');await readyPage(number);
+ }
  try {
   await p.goto(base);
   if (await p.locator('#utSplash').isVisible()) await p.locator('#utSplash').click();
@@ -22,7 +43,66 @@ fs.mkdirSync(out,{recursive:true});
   await p.evaluate(()=>window.initialMetro=document.querySelector('.metro-inline'));
   await p.locator('[data-screen=basics]').click();
   await e('all').waitFor();assert.match(await e('all').textContent(),/37:48/);
-  assert(!requests.some(u=>u.includes('/conductor.pdf')));
+  assert(!requests.some(u=>u.includes('/conductor.pdf')||u.includes('/pdfjs/')));
+  await e('pdfMenu').click();
+  await readyPage(conductor.contents);
+  assert.equal(await e('pdfViewport').locator('a').count(),13);
+  const requestUrl=new URL(await e('pdfSave').getAttribute('href'));
+  assert.equal(requestUrl.origin,new URL(base).origin);
+  await e('pdfViewport').locator('a').first().click();
+  await readyPage(6);
+  assert.equal(await e('pdfPageName').textContent(),'楽譜 1ページ');
+  await e('pdfToc').click();await readyPage(4);
+  await e('pdfCategory').selectOption('28');await readyPage(28);
+  await readPage(3);
+  assert.equal(await e('pdfViewport').locator('a').count(),2);
+  await e('pdfPrev').click();await readyPage(2);
+  await e('pdfNext').click();await readyPage(3);
+  assert.match(await e('pdfTab').getAttribute('href'),/#page=3$/);
+  const conductorDownload=p.waitForEvent('download');await e('pdfSave').click();
+  await (await conductorDownload).saveAs(join(out,'conductor.pdf'));
+  const bytes=fs.readFileSync(join(out,'conductor.pdf'));
+  assert.equal(bytes.length,conductor.bytes);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),conductor.sha256);
+  for (let page=1;page<=conductor.pageCount;page++) await readPage(page);
+  for (const [width,height] of [[320,740],[390,844],[844,390],[768,1024],[1366,768]]) {
+   await p.setViewportSize({width,height});
+   await readPage(6);
+   assert(await e('pdfDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'PDF controls overflow '+width);
+   const [viewportWidth,canvasWidth]=await e('pdfViewport').evaluate(el=>[el.clientWidth,el.scrollWidth]);
+   assert(canvasWidth<=viewportWidth+1);
+   await e('pdfLarger').click();
+   await p.waitForFunction(()=>{const el=document.querySelector('[data-b=pdfViewport]');return el.scrollWidth>el.clientWidth});
+   assert(await e('pdfViewport').evaluate(el=>{el.scrollLeft=50;return el.scrollLeft>0}));
+   await e('pdfWhole').click();
+   await p.waitForFunction(()=>{const el=document.querySelector('[data-b=pdfViewport]');return el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1});
+   await e('pdfFit').click();
+   if(width===390||width===1366)await p.screenshot({path:join(out,'conductor-'+width+'.png')});
+  }
+  await p.setViewportSize({width:390,height:844});
+  await readPage(6);
+  await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+  await swipe(1);await readyPage(7);
+  await swipe(-1);await readyPage(6);
+  const {x,y,width,height}=await e('pdfViewport').boundingBox();
+  const cx=x+width/2,cy=y+height/2;
+  const pdfWidth=()=>e('pdfViewport').evaluate(el=>el.firstElementChild.clientWidth);
+  const fitWidth=await pdfWidth();
+  await touchPath([[cx-40,cy],[cx+40,cy]],[[cx-100,cy],[cx+100,cy]]);
+  await p.waitForFunction(()=>{const el=document.querySelector('[data-b=pdfViewport]');return el.scrollWidth>el.clientWidth});
+  const expandedWidth=await pdfWidth();
+  assert(expandedWidth>fitWidth*2);
+  await e('pdfViewport').evaluate(el=>el.scrollLeft=0);
+  await swipe(1);
+  assert.equal(await e('pdfViewport').getAttribute('data-page'),'6');
+  assert(await e('pdfViewport').evaluate(el=>el.scrollLeft>0));
+  await touchPath([[cx-100,cy],[cx+100,cy]],[[cx-32,cy],[cx+32,cy]]);
+  await p.waitForFunction(()=>{const el=document.querySelector('[data-b=pdfViewport]');return el.scrollWidth<=el.clientWidth+1});
+  await readPage(1);await swipe(-1);
+  await readyPage(1);
+  await readPage(conductor.pageCount);await swipe(1);
+  await readyPage(conductor.pageCount);
+  await e('pdfDialog').getByRole('button',{name:'閉じる'}).click();
   await e('all').click();
   assert.equal(await e('title').textContent(),'ロングトーン');
   assert(await p.evaluate(()=>window.initialMetro===document.querySelector('.basics-audio .metro-inline')));
@@ -57,6 +137,38 @@ fs.mkdirSync(out,{recursive:true});
   await e('stop').click();await e('jumpMeasure').selectOption('108');
   await e('play').click();await p.waitForFunction(()=>document.querySelector('[data-b=title]').textContent.includes('ADSR'));
   await e('stop').click();assert.equal(await e('measure').textContent(),'1');
+  await e('settings').locator('summary').click();
+  await e('countSetting').selectOption('0');
+  await e('settings').locator('summary').click();
+  await p.locator('#metroInlineSettings').click();
+  await p.locator('#metroBpm').fill('240');await p.locator('#metroBpm').press('Tab');
+  await p.locator('#metroClose').click();
+  await e('jumpMeasure').selectOption('16');
+  await e('pdf').click();await readyPage(6);
+  assert.match(await e('pdfPosition').textContent(),/16小節/);
+  await e('pdfFollow').check();await e('pdfPlay').click();
+  const practiceViewport=await e('pdfViewport').boundingBox();
+  await sendTouch('touchStart',[[practiceViewport.x+practiceViewport.width/2,practiceViewport.y+80]]);
+  await p.waitForFunction(()=>/17小節/.test(document.querySelector('[data-b=pdfPosition]').textContent));
+  assert.equal(await e('pdfViewport').getAttribute('data-page'),'6');
+  await sendTouch('touchEnd');
+  await readyPage(7);
+  assert.match(await e('pdfPosition').textContent(),/1[7-9]小節/);
+  const positionBefore=await e('pdfPosition').textContent();
+  await swipe(1);await readyPage(8);
+  assert(!await e('pdfFollow').isChecked());
+  assert.match(await e('pdfPlay').textContent(),/一時停止/);
+  await p.waitForTimeout(1000);
+  assert.equal(await e('pdfViewport').getAttribute('data-page'),'8');
+  assert.notEqual(await e('pdfPosition').textContent(),positionBefore);
+  assert.match(await e('pdfPosition').textContent(),/ロングトーン.*(?:1[7-9]|2[0-3])小節/);
+  await e('pdfCurrent').click();await readyPage(7);
+  await e('pdfStop').click();
+  assert.match(await e('pdfPlay').textContent(),/スタート/);
+  await e('pdfDialog').getByRole('button',{name:'閉じる'}).click();
+  await p.locator('#metroInlineSettings').click();
+  await p.locator('#metroBpm').fill('120');await p.locator('#metroBpm').press('Tab');
+  await p.locator('#metroClose').click();
   const shareBtn=p.getByRole('button',{name:'課題を共有',exact:true}).filter({visible:true});
   await p.getByRole('button',{name:'授業提示',exact:true}).filter({visible:true}).click();
   assert(await p.locator('body').evaluate(el=>el.classList.contains('learning-present')));
@@ -90,26 +202,8 @@ fs.mkdirSync(out,{recursive:true});
   await e('keys').getByLabel('G dur',{exact:true}).check();
   assert.match(await e('metadata').textContent(),/純正律/);
   await e('first').fill('266');await e('first').press('Tab');assert.equal(await e('measure').textContent(),'266');
-  const pdf=await context.request.head(base+'basics/conductor.pdf');
-  await e('pdf').click();
-  if (pdf.ok()&&pdf.headers()['content-type']?.includes('application/pdf')) {
-   await e('pdfFrame').waitFor();
-   assert.match(await e('pdfTab').getAttribute('href'),/conductor\.pdf#page=28$/);
-   const bytes=await (await context.request.get(base+'basics/conductor.pdf')).body();
-   assert.equal(bytes.subarray(0,4).toString(),'%PDF');
-   if (process.env.UT_BASICS_PDF_SHA256) assert.equal(createHash('sha256').update(bytes).digest('hex'),process.env.UT_BASICS_PDF_SHA256);
-  } else {
-   await e('localPdf').waitFor();
-   const sourcePath=process.env.UT_BASICS_LOCAL_PDF;
-   const original=sourcePath?fs.readFileSync(sourcePath):Buffer.from('%PDF-1.4');
-   await e('pdfFile').setInputFiles({name:'score.pdf',mimeType:'application/pdf',buffer:original});
-   await e('pdfFrame').waitFor();
-   assert.match(await e('pdfTab').getAttribute('href'),/^blob:.*#page=28$/);
-   const download=p.waitForEvent('download');await e('pdfSave').click();
-   const saved=await download;
-   await saved.saveAs(join(out,'conductor.pdf'));
-   assert(fs.readFileSync(join(out,'conductor.pdf')).equals(original));
-  }
+  await e('pdf').click();await readyPage(28);
+  assert.match(await e('pdfPosition').textContent(),/G dur.*266小節/);
   await e('pdfDialog').getByRole('button',{name:'閉じる'}).click();
   assert.equal(await e('measure').textContent(),'266');
   await p.locator('.basics-teacher summary').click();
@@ -131,6 +225,7 @@ fs.mkdirSync(out,{recursive:true});
    await (await file).saveAs(join(out,'result.'+ext));
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS basics lazy assets, four viewport widths, initial score, count-in and continuous category transition, original metronome DOM, live tempo and subdivision, mute, stop, task/QR, PDF, fake mic + WAV, PNG and PDF export');
+  assert.deepEqual(missingAssets,[]);
+  console.log('PASS basics lazy assets, four viewport widths, initial score, count-in and continuous category transition, original metronome DOM, live tempo and subdivision, mute, stop, task/QR, 64 PDF pages, original download, touch swipe, pinch, pan and active page following and fake mic + WAV, PNG and PDF export');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

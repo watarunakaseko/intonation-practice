@@ -10,7 +10,7 @@ const stateLabel = {ready:'スタートを押すと始まります',playing:'演
 const recordLimit = 600;
 const option = (value, label) => new Option(label, value);
 
-export function mount(host, score, api) {
+export function mount(host, score, conductor, api) {
   const defaultTempo = score.bpm;
   const defaults = () => ({
     mode:'all', categories:[], keys:[], first:1,last:score.measures.length,bpm:defaultTempo,
@@ -21,9 +21,17 @@ export function mount(host, score, api) {
   let animation, settingBusy = false, startSerial = 0, playError = '';
   let record, recording, take, recordSerial = 0, recordSections = [];
   let ranges = [], lastSeen = -Infinity, lastLocation, playState = '', metroStamp = '';
-  let webPdf, localPdf, pdfOpen = 0, wakeLock, wakePending = false;
+  let wakeLock, wakePending = false;
+  let pdfViewer, pdfOpen=0, pdfPage, pdfScale=1, pdfWhole=false, pdfInPractice=false, currentPdfPage, pdfInteracting=false;
   const catalog = score.categories;
-  const printPage = measure => score.pages.findLast(page => page.first <= measure) ?? score.pages[0];
+  const printPage = measure => conductor?.pages.findLast(page => page.first <= measure);
+  const scoreUrl=conductor && new URL('./basics/'+conductor.file+'?v='+conductor.sha256.slice(0,12),document.baseURI).href;
+  const pdfLabel = number => {
+    const printed=conductor?.pages.find(page=>page.page===number);
+    if (printed) return '楽譜 '+printed.number+'ページ';
+    if (number===conductor?.contents) return '目次';
+    return number===1?'表紙':'PDF '+number+'ページ';
+  };
 
   host.classList.add('basics-content');
   host.innerHTML = `
@@ -96,16 +104,40 @@ export function mount(host, score, api) {
         <p role="status" data-b="recordStatus"></p>
       </details>
     </section>
-    <dialog class="basics-pdf" data-b="pdfDialog" aria-label="指揮者用スコア">
-      <header><h2>指揮者用スコア</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
-      <div class="basics-fields" data-b="pdfTools" hidden>
-        <label>表示するページ<select data-b="scorePages"></select></label>
-        <a class="study-btn" data-b="pdfTab" target="_blank" rel="noopener">別タブで表示・拡大</a><a class="study-btn" data-b="pdfSave" download="ULTRA_BASICS_Conductor.pdf">PDFを保存</a>
-        <button type="button" class="study-btn" data-b="pdfStop">■ 演奏停止</button>
+    <dialog class="basics-pdf" data-b="pdfDialog" aria-labelledby="basicsConductorTitle">
+      <header><h2 id="basicsConductorTitle">指揮者用スコア</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
+      <div class="basics-pdf-session" data-b="pdfSession" hidden>
+        <p data-b="pdfPosition"></p>
+        <div class="basics-actions">
+          <button type="button" class="study-btn basics-primary" data-b="pdfPlay"></button>
+          <button type="button" class="study-btn" data-b="pdfStop">■ 停止</button>
+          <button type="button" class="study-btn" data-b="pdfCurrent">練習位置のページへ</button>
+          <label><input type="checkbox" data-b="pdfFollow"> 自動ページ送り</label>
+        </div>
+      </div>
+      <div class="basics-pdf-tools" data-b="pdfTools" hidden>
+        <div class="basics-actions">
+          <button type="button" class="study-btn" data-b="pdfPrev" aria-label="前のページ">‹</button>
+          <form data-b="pdfNumber" class="basics-page-number">
+            <label>PDFページ <input type="number" min="1" inputmode="numeric" required data-b="pdfPage"></label><span data-b="pdfCount"></span>
+          </form>
+          <button type="button" class="study-btn" data-b="pdfNext" aria-label="次のページ">›</button>
+          <button type="button" class="study-btn" data-b="pdfToc">目次</button>
+          <select aria-label="カテゴリーからページを選ぶ" data-b="pdfCategory"></select>
+          <span class="basics-pdf-page-name" data-b="pdfPageName"></span>
+        </div>
+        <div class="basics-actions">
+          <button type="button" class="study-btn" aria-label="縮小" data-b="pdfSmaller">−</button>
+          <button type="button" class="study-btn" aria-label="幅に合わせる" data-b="pdfFit">幅に合わせる</button>
+          <button type="button" class="study-btn" aria-label="拡大" data-b="pdfLarger">＋</button>
+          <button type="button" class="study-btn" data-b="pdfWhole">ページ全体</button>
+          <a class="study-btn" data-b="pdfTab">PDFを開く・印刷</a>
+          <a class="study-btn" data-b="pdfSave">PDFを保存</a>
+        </div>
       </div>
       <p class="basics-hint" data-b="pdfStatus" role="status"></p>
-      <label data-b="localPdf" hidden>端末から指揮者用スコアを開く <input type="file" data-b="pdfFile" accept="application/pdf,.pdf"></label>
-      <iframe data-b="pdfFrame" title="ULTRA BASICS 指揮者用スコア" hidden></iframe>
+      <button type="button" class="study-btn" data-b="pdfRetry" hidden>再読み込み</button>
+      <div class="basics-pdf-viewport" data-b="pdfViewport" tabindex="0" role="region" aria-label="楽譜表示。左右でページを移動し、ピンチで拡大・縮小します。拡大中はドラッグで表示位置を移動できます"></div>
     </dialog>
     <dialog class="basics-review" data-b="reviewDialog" aria-label="録音の振り返り">
       <header><h2>録音の振り返り</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
@@ -135,10 +167,11 @@ export function mount(host, score, api) {
     input.type='checkbox'; input.value=category.id; label.append(input,document.createTextNode(' '+categoryLabel(category)));
     get('categories').append(label);
   }
-  get('scorePages').append(option(4,'教材の目次'),option(1,'表紙'));
-  for (const item of score.pages) {
-    const category=catalog.find(category=>category.page===item.number);
-    get('scorePages').append(option(item.page,item.number+'ページ'+(category?' ／ '+category.title:'')));
+  if (conductor) {
+    get('pdfPage').max=conductor.pageCount;
+    put('pdfCount','/ '+conductor.pageCount);
+    get('pdfCategory').append(option('','カテゴリーから探す'));
+    for (const category of catalog) get('pdfCategory').append(option(printPage(category.first).page,category.title));
   }
 
   const sound = {
@@ -238,6 +271,7 @@ export function mount(host, score, api) {
     const local=playback.local(clockBeat);
     const target=playback.state==='done' ? plan.total-1e-6 : local;
     const measure=atMeasure(plan,target);
+    const printed=printPage(measure?.number);
     const cat=measure?.category, before=playing()&&raw+1e-6<playback.playFrom;
     const meter=loadMeter(measure);
     const beat=measure?Math.min(meter,Math.floor((target-measure.start)/(4/measure.denominator)+1e-6)+1):1;
@@ -250,7 +284,7 @@ export function mount(host, score, api) {
     put('measure',measure?.number ?? '—');put('beat',measure && !before ? beat : '—');
     put('count',count || '—');get('count').classList.toggle('basics-count-active',Boolean(count));
     put('metadata',measure ? [
-      '楽譜 '+printPage(measure.number).number+'ページ',
+      printed?pdfLabel(printed.page):'',
       measure.repeats>1?'反復 '+measure.iteration+' / '+measure.repeats:'',
       measure.numerator+'/'+measure.denominator+'拍子','♩ = '+settings.bpm,
       'A = '+settings.reference+' Hz',tuningLabel[measure.law]
@@ -288,6 +322,7 @@ export function mount(host, score, api) {
     if (stamp!==metroStamp) {
       metroStamp=stamp;api.metroPaint(settings.bpm,settings.mix,settings.click,flash,meter);
     }
+    updatePdfPractice(measure,printed,beat,count);
     if (!playing() && animation) {clearInterval(animation);animation=0;dropWake()}
   }
 
@@ -405,42 +440,114 @@ export function mount(host, score, api) {
   });
   api.learning?.controls('basics',get('tools'));
 
-  function showPdfPage(){
-    const source=localPdf || webPdf;
-    if (!source) return;
-    setPdfLinks(get('pdfTab'),get('pdfSave'),source,{page:get('scorePages').value,filename:'ULTRA_BASICS_Conductor.pdf'});
-    get('pdfTools').hidden=false;
-    get('pdfFrame').hidden=false;get('pdfFrame').src=get('pdfTab').href;
-    get('localPdf').hidden=true;
-    put('pdfStatus','端末のPDFビューアで拡大できます。内側に表示されない場合は別タブで開いてください。');
+  function pdfStatus(message,error=false){
+    put('pdfStatus',message);get('pdfRetry').hidden=!error;
   }
-  async function openPdf(page){
+
+  function showPdfPage(page,force=false){
+    if (!conductor || page<1 || page>conductor.pageCount || (!force && page===pdfPage)) return;
+    pdfPage=page;
+    if (document.activeElement!==get('pdfPage') || force) get('pdfPage').value=page;
+    get('pdfCategory').value='';
+    get('pdfPrev').disabled=page===1;
+    get('pdfNext').disabled=page===conductor.pageCount;
+    put('pdfPageName',pdfLabel(page));
+    setPdfLinks(get('pdfTab'),get('pdfSave'),scoreUrl,{page,filename:'ULTRA_BASICS_Conductor.pdf'});
+    pdfViewer?.show(page);
+  }
+
+  function manualPdfPage(page){
+    get('pdfFollow').checked=false;
+    get('pdfPage').value=page;
+    showPdfPage(page,page===pdfPage && get('pdfViewport').dataset.page!==String(page));
+  }
+
+  function updatePdfPractice(measure,printed,beat,count){
+    if (!get('pdfDialog').open || !pdfInPractice) return;
+    currentPdfPage=printed?.page;
+    put('pdfPosition',measure ? [measure.category.title,measure.key?.name,
+      measure.number+'小節',count?'カウント '+count:beat+'拍',
+      printed?pdfLabel(printed.page):''].filter(Boolean).join(' ／ ') : '練習範囲を選んでください');
+    const practicePlay=get('play'), playButton=get('pdfPlay');
+    put('pdfPlay',practicePlay.textContent);
+    playButton.disabled=practicePlay.disabled;
+    get('pdfStop').disabled=get('stop').disabled;
+    get('pdfCurrent').disabled=get('pdfFollow').disabled=!currentPdfPage;
+    if (!pdfInteracting && get('pdfFollow').checked && currentPdfPage) showPdfPage(currentPdfPage);
+  }
+
+  async function loadPdfViewer(){
     const token=++pdfOpen;
-    get('scorePages').value=String(page);
-    get('pdfDialog').showModal();
-    get('pdfTools').hidden=true;get('pdfFrame').hidden=true;get('localPdf').hidden=true;
-    if (localPdf||webPdf) {showPdfPage();return}
-    put('pdfStatus','原本を確認しています…');
-    const url=new URL('./basics/conductor.pdf',document.baseURI).href;
+    pdfStatus('楽譜を読み込んでいます…');
     try {
-      const reply=await fetch(url,{method:'HEAD',cache:'no-cache'});
-      if (reply.ok && reply.headers.get('Content-Type')?.includes('application/pdf')) webPdf=url;
-    } catch {}
-    if (token!==pdfOpen || !get('pdfDialog').open) return;
-    if (webPdf) showPdfPage();
-    else {get('localPdf').hidden=false;put('pdfStatus','端末に保存した指揮者用スコアを選んでください。ファイルは送信されません。')}
+      const {createPdfViewer}=await import('../materials/pdf-viewer.mjs');
+      if (token!==pdfOpen || !get('pdfDialog').open) return;
+      pdfViewer ??= createPdfViewer({
+        viewport:get('pdfViewport'),url:scoreUrl,pages:conductor.pageCount,labelPage:pdfLabel,
+        selectPage:manualPdfPage,changeZoom:zoomPdf,status:pdfStatus,allowLink:url=>url===api.appUrl,
+        setInteracting(active){pdfInteracting=active;if (!active) render()}
+      });
+      pdfViewer.zoom(pdfScale,pdfWhole);
+      pdfViewer.show(pdfPage);
+    } catch {
+      if (token===pdfOpen && get('pdfDialog').open) {
+        pdfStatus('楽譜を表示できませんでした。「再読み込み」または「PDFを開く・印刷」を使ってください。',true);
+      }
+    }
   }
-  act('pdfMenu',()=>openPdf(4));
-  act('pdf',()=>openPdf(printPage(atMeasure(plan,playback.local(playback.activeBeat()))?.number ?? 1).page));
-  act('pdfStop',()=>halt());
-  get('scorePages').onchange=showPdfPage;
-  get('pdfDialog').addEventListener('close',()=>{pdfOpen++;get('pdfFrame').removeAttribute('src')});
-  get('pdfFile').onchange=()=>{
-    const file=get('pdfFile').files[0];
-    if (!file) return;
-    if (localPdf) URL.revokeObjectURL(localPdf);
-    localPdf=URL.createObjectURL(file);showPdfPage();
+
+  function openPdf(fromPractice){
+    const dialog=get('pdfDialog');
+    pdfInPractice=fromPractice;
+    get('pdfSession').hidden=!fromPractice;
+    get('pdfFollow').checked=false;
+    get('pdfTools').hidden=!conductor;
+    dialog.showModal();
+    if (!conductor) {
+      pdfStatus('楽譜情報を取得できません。アプリを読み直してください。');
+      return;
+    }
+    pdfScale=1;pdfWhole=false;
+    get('pdfSmaller').disabled=true;get('pdfLarger').disabled=false;
+    if (fromPractice) render();
+    showPdfPage(fromPractice && currentPdfPage ? currentPdfPage : conductor.contents,true);
+    if (!pdfViewer) loadPdfViewer();
+  }
+
+  function zoomPdf(zoom,whole=false){
+    pdfWhole=whole;
+    pdfScale=Math.min(3,Math.max(1,zoom));
+    get('pdfSmaller').disabled=pdfScale===1;
+    get('pdfLarger').disabled=pdfScale===3;
+    pdfViewer?.zoom(pdfScale,pdfWhole);
+  }
+
+  act('pdfMenu',()=>openPdf(false));
+  act('pdf',()=>openPdf(true));
+  act('pdfPlay',play);act('pdfStop',()=>halt());
+  act('pdfPrev',()=>manualPdfPage(pdfPage-1));
+  act('pdfNext',()=>manualPdfPage(pdfPage+1));
+  act('pdfToc',()=>manualPdfPage(conductor.contents));
+  act('pdfCurrent',()=>showPdfPage(currentPdfPage,true));
+  act('pdfLarger',()=>zoomPdf(pdfScale+.5,pdfWhole));
+  act('pdfSmaller',()=>zoomPdf(pdfScale-.5,pdfWhole));
+  act('pdfFit',()=>zoomPdf(1));
+  act('pdfWhole',()=>zoomPdf(1,true));
+  act('pdfRetry',()=>pdfViewer?showPdfPage(pdfPage,true):loadPdfViewer());
+  get('pdfFollow').onchange=()=>{if (get('pdfFollow').checked && currentPdfPage) showPdfPage(currentPdfPage,true)};
+  get('pdfCategory').onchange=event=>{if (event.target.value) manualPdfPage(Number(event.target.value))};
+  get('pdfNumber').onsubmit=event=>{event.preventDefault();manualPdfPage(Number(get('pdfPage').value))};
+  get('pdfPage').onchange=()=>{
+    const page=Number(get('pdfPage').value);
+    if (Number.isInteger(page) && page>=1 && page<=conductor.pageCount) manualPdfPage(page);
+    else get('pdfPage').value=pdfPage;
   };
+  get('pdfPage').onblur=()=>{if (pdfPage) get('pdfPage').value=pdfPage};
+  get('pdfDialog').addEventListener('close',()=>{
+    pdfOpen++;
+    pdfViewer?.close();
+    pdfViewer?.zoom(1);
+  });
 
   let recordTimer=0, sliceEnd=null;
   function recordStatus(){
