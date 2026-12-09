@@ -1,0 +1,84 @@
+body.basics-view #basicsPanel { max-width: 880px; }
+.basics-content { --basics-line: #a4b6c9; --basics-accent: #0852be; color: var(--text, #14273c); }
+.basics-content [hidden] { display: none !important; }
+.basics-menu { display: grid; gap: .75rem; }
+.basics-menu .study-btn { display: grid; gap: .3rem; text-align: start; padding: clamp(.85rem, 3vw, 1.25rem); }
+.basics-menu strong { font-size: clamp(1.2rem, 3vw, 1.55rem); }
+.basics-menu span { font-size: .93rem; font-weight: 500; }
+.basics-content .basics-primary { color: #fff; background: var(--basics-accent); border-color: var(--basics-accent); }
+.basics-practice { display: grid; gap: .8rem; }
+.basics-practice-top, .basics-actions, .basics-fields, .basics-pdf header, .basics-review header {
+ display: flex; flex-wrap: wrap; align-items: center; gap: .45rem;
+}
+.basics-practice-top > span, .basics-pdf header h2, .basics-review header h2 { margin-inline-end: auto; font-weight: 700; }
+.basics-content .study-btn { min-height: 42px; padding: .4rem .85rem; touch-action: manipulation; }
+.basics-position, .basics-jumps, .basics-content details {
+ background: var(--card);
+ border: 1px solid var(--basics-line);
+ border-radius: .8rem;
+ padding: .75rem;
+ min-width: 0;
+}
+.basics-category { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .65rem; }
+.basics-category > span:first-child { color: var(--muted); font-weight: 650; font-size: .84rem; }
+.basics-category h2 { margin: 0; font-size: clamp(1.17rem, 3.4vw, 1.85rem); overflow-wrap: anywhere; }
+.basics-category [data-b="key"] { font-weight: 750; font-size: 1.15em; }
+.basics-location { display: grid; grid-template-columns: 1fr .75fr 1.2fr; margin-block: .7rem .45rem; }
+.basics-location > span { line-height: 1.15; text-align: center; font-weight: 700; font-size: .87rem; }
+.basics-location > span + span { border-inline-start: 1px solid var(--basics-line); }
+.basics-location strong {
+ display: block; margin-block-start: .18rem; font-size: clamp(2rem, 7vw, 3.7rem);
+ line-height: 1.12; font-weight: 800; font-variant-numeric: tabular-nums;
+}
+.basics-count-active { color: var(--basics-accent); }
+.basics-meta, .basics-status, .basics-progress, .basics-hint, .basics-teacher p { margin: .25rem 0; font-size: .88rem; }
+.basics-status { min-block-size: 1.3em; font-weight: 700; color: var(--muted); }
+.basics-progress { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .3rem .65rem; }
+.basics-progress > div { grid-column: 1/-1; font-variant-numeric: tabular-nums; }
+.basics-progress progress { inline-size: 100%; block-size: .65rem; display: block; accent-color: var(--basics-accent); }
+.basics-practice > .basics-actions { display: grid; grid-template-columns: 1.35fr 1fr 1fr; }
+.basics-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; }
+.basics-jumps .basics-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.basics-fields { align-items: flex-end; margin-block: .45rem; }
+.basics-fields label { display: grid; gap: .2rem; font-size: .86rem; min-width: 0; }
+.basics-fields select, .basics-fields input:not([type="checkbox"]) { width: 100%; max-width: 100%; min-height: 37px; }
+.basics-fields input[type="number"] { width: 8ch; }
+.basics-jumps .basics-fields { flex: 1 0 100%; margin: 0; }
+.basics-jumps .basics-fields label:first-child { flex: 1 1 8rem; }
+.basics-jumps .basics-fields label:last-child { flex: 1 0 7rem; }
+.basics-audio { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,.9fr); align-items: center; gap: .5rem; }
+.basics-audio .metro-inline { display: flex; margin: 0; }
+.basics-audio .metro-inline-actions button, .basics-audio .metro-inline-settings { min-height: 35px; min-width: 35px; }
+.basics-keyboard { display: flex; gap: .4rem .7rem; flex-wrap: wrap; align-items: center; font-size: .9rem; }
+.basics-keyboard label { display: flex; gap: .3rem; align-items: center; min-width: 0; }
+.basics-keyboard input[type="range"] { width: clamp(80px, 16vw, 135px); }
+.basics-content summary { padding: .12rem; font-weight: 750; cursor: pointer; }
+.basics-content fieldset { margin: .45rem 0; border: 1px solid var(--basics-line); border-radius: .55rem; min-width: 0; }
+.basics-choices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,10.8rem),1fr)); gap: .28rem .65rem; }
+.basics-choices label, .basics-fields .basics-check { min-height: 34px; display: flex; align-items: center; gap: .28rem; }
+.basics-content .basics-pdf, .basics-content .basics-review {
+ color: inherit; background: var(--card); border: 1px solid var(--basics-line); border-radius: .85rem;
+ width: min(calc(100% - 1rem), 1120px); max-width: none; max-height: calc(100% - 1rem); padding: .8rem;
+}
+.basics-content dialog::backdrop { background: rgb(12 26 43 / 62%); }
+.basics-content dialog h2 { margin-block: 0; font-size: 1.22rem; }
+.basics-pdf iframe { width: 100%; height: min(65dvh,800px); border: 1px solid var(--basics-line); }
+.basics-content .basics-review { width: min(calc(100% - 1rem), 560px); }
+.basics-review audio { width: 100%; margin-top: .7rem; }
+body.learning-present.basics-view #basicsPanel { max-width: min(1100px, 100%); padding-top: .6rem; }
+body.learning-present.basics-view #basicsTitle { display: none; }
+.basics-content .learning-present-tools { position: static; }
+body.learning-present .basics-practice :is(details,.basics-practice-top button,.learning-entry) { display: none; }
+body.learning-present .basics-category h2 { font-size: clamp(1.45rem,4.25vw,3.4rem); }
+body.learning-present .basics-location strong { font-size: clamp(2.65rem,9vw,6.5rem); }
+body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
+@media (max-width: 560px) {
+ .basics-audio { grid-template-columns: minmax(0,1fr); }
+ .basics-jumps > .basics-actions { flex: 1 1 auto; }
+ .basics-position, .basics-jumps, .basics-content details { padding: .6rem; }
+ .basics-content .study-btn { padding-inline: .55rem; }
+ .basics-practice-top { gap: .3rem; }
+}
+@media (prefers-color-scheme: dark) {
+ .basics-count-active { color: #80baff; }
+}

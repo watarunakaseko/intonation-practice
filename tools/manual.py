@@ -501,6 +501,7 @@ def specification(model):
         "| `staff/`、`guide/` | 五線譜、音程判定例、色覚シミュレーション画像 |",
         "| `icon.svg`、`logo.svg`、`apple-touch-icon.png` | アイコン・ロゴ |",
         "| `development-guide/` | 開発説明書の公開ページと印刷用PDF |",
+        "| `basics/` | 基礎合奏の教材データ、再生時計、練習・録音・提示の画面 |",
         "| `materials/` | 音楽教材の一覧、共通ビューア、教材ごとのページデータ・挿絵・原本PDF |", "",
         "## 現行コードで確認した機能", "", "| 画面・機能 | 動作 |", "|---|---|",
     ]
@@ -546,10 +547,13 @@ def runtime_fingerprint(model):
         "sw.js": sync_worker((ROOT / "sw.js").read_text(encoding="utf-8"), model, normalize=True),
         "song-capture.js": (ROOT / "song-capture.js").read_text(encoding="utf-8"),
         "songs/catalog.json": (ROOT / "songs/catalog.json").read_text(encoding="utf-8"),
+        "materials/pdf-links.mjs": (MATERIALS / "pdf-links.mjs").read_text(encoding="utf-8"),
         "materials/reader.js": (MATERIALS / "reader.js").read_text(encoding="utf-8"),
     }
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for pattern in ("*.js", "*.css", "vendor/*.js") for path in (ROOT / "learning").glob(pattern)})
+    sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
+                    for pattern in ("*.mjs", "*.css", "*.json") for path in (ROOT / "basics").glob(pattern)})
     return checksum(json.dumps(sources, ensure_ascii=False, sort_keys=True).encode("utf-8"))
 
 
