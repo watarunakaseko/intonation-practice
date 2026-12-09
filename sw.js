@@ -1,5 +1,5 @@
-/* ULTRA TUNE 1.5.1 (build 175): resilient network-first navigation and score assets; rhythm training revision. */
-const CACHE_NAME = 'intonation-nav-v175';
+/* ULTRA TUNE 1.5.2 (build 176): resilient network-first navigation and score assets; rhythm training revision. */
+const CACHE_NAME = 'intonation-nav-v176';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const cacheVersion = name => Number(name.slice('intonation-nav-v'.length));
@@ -20,7 +20,7 @@ self.addEventListener('install', event => {
       const response = await fetch(SHELL, {cache:'reload'});
       if (response.ok) await saveResponse(SHELL, response);
       await Promise.all(['staff/treble.png','staff/bass.png'].map(async name=>{try{const url=new URL(name,SCOPE).href;const r=await fetch(url,{cache:'reload'});if(r.ok)await saveResponse(url,r)}catch{}}));
-      await Promise.all(['learning/core.js','learning/steps.js','learning/learning.css'].map(async name=>{
+      await Promise.all(['audio/engine.js','learning/core.js','learning/steps.js','learning/learning.css'].map(async name=>{
         try { const url=new URL(name,SCOPE).href,response=await fetch(url,{cache:'reload'});if(response.ok)await saveResponse(url,response); } catch (_) {}
       }));
     } catch (_) {}
@@ -81,7 +81,8 @@ self.addEventListener('fetch', event => {
   const guideAsset = relative === 'guide/pitch-review-patterns.png' || relative === 'guide/color-vision-check.png';
   const staffAsset = /^staff\/(treble|bass)\.png$/.test(relative);
   const learningAsset = /^learning\/(?:core\.js|steps\.js|results\.js|learning\.css|vendor\/qrcode\.js)$/.test(relative);
-  if (!navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset) return;
+  const audioAsset = relative === 'audio/engine.js';
+  if (!navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset) return;
   event.respondWith((async () => {
     let network = null;
     try {

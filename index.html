@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ULTRA TUNE｜音程練習アプリ</title>
-<meta name="app-version" content="175">
-<meta name="app-release" content="1.5.1">
-<!-- PROTOTYPE v175: legacy update detection marker (internal build) -->
+<meta name="app-version" content="176">
+<meta name="app-release" content="1.5.2">
+<!-- PROTOTYPE v176: legacy update detection marker (internal build) -->
 <meta name="application-name" content="ULTRA TUNE">
 <meta name="apple-mobile-web-app-title" content="ULTRA TUNE">
 <meta name="theme-color" content="#f3f5f8">
@@ -154,6 +154,12 @@ body.judging .judge-mode-row{display:flex}
 
 /* v41 metronome: compact modal, no impact on the 25-note grid. */
 .top-actions{display:flex;gap:6px;align-items:center}.metro-btn{font-size:17px;border-radius:9px;width:34px;height:28px}.metro-btn.running{border-color:var(--accent);color:var(--accent)}
+.metro-audio{display:grid;gap:.45rem;margin:.8rem 0}
+.metro-audio select{min-height:38px;width:100%}
+.metro-audio summary{cursor:pointer;font-weight:700;margin-block:.35rem}
+.click-samples{display:flex;flex-wrap:wrap;gap:.28rem;margin-top:.5rem}
+.click-samples button{font:inherit;min-height:38px;padding:.25rem .5rem}
+#clickSampleStatus{font-size:.84rem;margin:.4rem 0}
 #metroDialog{width:min(400px,calc(100vw - 28px));max-height:85dvh;overflow:auto;background:#1b2432;color:#f3f6fc;border:1px solid #52647c;border-radius:16px;padding:18px}#metroDialog::backdrop{background:#0009}
 .metro-row{display:flex;align-items:center;justify-content:center;gap:10px;margin:15px 0}.metro-row input{width:105px;min-width:0;font-size:24px;text-align:center;background:#101b2a;color:white;border:1px solid #60718b;border-radius:8px;padding:8px}.metro-row button,.metro-controls button{background:#273b50;color:white;border:1px solid #52647c;border-radius:10px;min-height:44px;min-width:48px;font-size:18px}.metro-row label{font-size:13px;color:#c7d5e5}.metro-settings{display:flex;align-items:center;gap:10px;justify-content:center}.metro-settings select{font-size:17px;padding:8px;background:#101b2a;color:white;border:1px solid #60718b;border-radius:8px}.metro-dots{display:flex;gap:10px;justify-content:center;margin:16px 0}.metro-dot{height:15px;width:15px;border-radius:50%;background:#536075}.metro-dot.active{background:#0049d5;box-shadow:0 0 0 3px #0049d533}.metro-dot.accent{background:#ffd88b}.metro-controls{display:flex;justify-content:center}.metro-controls button{min-width:160px;font-weight:700}.metro-hint{text-align:center;color:#a9b6c9;font-size:12px;margin:12px 0 0}
 
@@ -1416,7 +1422,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
 #rhythmNotePopoverGroup p{margin:3px 0 0}
 #rhythmPanel.rhythm-reviewing #rhythmResult{margin-top:8px;padding-top:8px}
 </style><link rel="stylesheet" href="./learning/learning.css"></head>
-<body class="home-view"><div id="utSplash" role="button" tabindex="0" aria-label="起動画面をスキップ"><div class="utSplashBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#8edaff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#f4f8ff" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#f4f8ff" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#f4f8ff" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#f4f8ff" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#f4f8ff" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#8edaff" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#8edaff" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#8edaff" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#8edaff" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><div class="utSplashTag">Beyond Tuning.</div><p class="utSplashJp">音を聴く。音を知る。音を磨く。</p></div><div class="utSplashVersion">Ver.1.5.1</div></div><script>(()=>{const splash=document.getElementById('utSplash');let timer;let done=false;function close(){if(done)return;done=true;clearTimeout(timer);splash.classList.add('off');splash.inert=true;setTimeout(()=>splash.remove(),400)}splash.addEventListener('click',close);splash.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();close()}});timer=setTimeout(close,3500)})();</script><main class="app"><div class="topbar"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#24558a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#172b40" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#172b40" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#172b40" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#172b40" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#172b40" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#24558a" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#24558a" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#24558a" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#24558a" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><span class="brand-version">1.5.1</span></div><nav class="mode-nav" aria-label="練習画面"><button type="button" id="homeToggle" class="nav-btn" aria-pressed="false" aria-label="ホーム" title="ホーム"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 22 24 6l19 16M10 20v22h28V20M20 42V29h8v13"/></svg><span class="nav-label">ホーム</span></button><button type="button" id="toneToggle" class="nav-btn" aria-pressed="false" aria-label="単音・和音" title="単音・和音"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg><span class="nav-label">単音・和音</span></button><button type="button" id="keyboardToggle" class="nav-btn" aria-pressed="false" aria-label="鍵盤" title="鍵盤"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg><span class="nav-label">鍵盤</span></button><button type="button" id="songToggle" class="nav-btn" aria-pressed="false" aria-label="授業" title="授業"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4h23l7 7v33H10zM33 4v8h7M15 18h20M15 24h20M15 30h20M15 36h20"/><path d="M27 33V16l8 2"/><ellipse cx="23" cy="33" rx="4.5" ry="3" transform="rotate(-20 23 33)" fill="currentColor" stroke="none"/></svg><span class="nav-label">授業</span></button><button type="button" id="staffToggle" class="nav-btn" aria-pressed="false" aria-label="五線譜" title="五線譜"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 12h40M4 18h40M4 24h40M4 30h40M4 36h40"/><ellipse cx="28" cy="27" rx="7" ry="4.5" fill="white" stroke="currentColor" stroke-width="3"/></svg><span class="nav-label">五線譜</span></button><button type="button" id="solfegeToggle" class="nav-btn" aria-pressed="false" aria-label="ソルフェージュ" title="ソルフェージュ"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="36" height="34" rx="4"/><path d="M13 16h22M13 22h22M13 28h22M27 28V13"/><ellipse cx="23" cy="29" rx="4.5" ry="3" fill="currentColor"/><path d="m28 35 4 4 8-8"/></svg><span class="nav-label">ソルフェージュ</span></button><button type="button" id="basicsToggle" class="nav-btn" aria-pressed="false">ULTRA BASICS</button></nav><div class="top-actions" role="group" aria-label="補助機能"><button type="button" id="metroOpen" class="tool-btn" aria-label="メトロノーム" title="メトロノーム" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 5h16l10 37H6zM8 35h32M24 34 35 10M20 24l8 4"/></svg><span class="nav-label">メトロノーム</span></button><button type="button" id="refreshBtn" class="tool-btn" aria-label="アプリを更新" title="アプリを更新"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M40 19A17 17 0 1 0 41 30M40 8v12H28"/></svg><span class="nav-label">更新</span></button><button type="button" id="helpOpen" class="tool-btn" aria-label="使い方を開く" title="使い方" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M24 12C17 6 10 6 4 9v30c7-3 14-2 20 3 6-5 13-6 20-3V9c-6-3-13-3-20 3ZM24 12v30M10 16l8 2M10 23l8 2M30 18l8-2M30 25l8-2"/></svg><span class="nav-label">使い方</span></button><button type="button" id="copyShareLink" class="tool-btn" aria-label="共有リンクをコピー" title="共有リンクをコピー"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.2 2.2m1.9 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.2-2.2"/></svg><span class="nav-label">リンク</span></button><span id="shareLinkStatus" role="status"></span></div></div><section id="homePanel" aria-labelledby="homeTitle"><div class="home-wrap"><div class="home-heading"><span class="home-kicker">ULTRA TUNE</span><h1 id="homeTitle" tabindex="-1">練習メニュー</h1><p>目的に合わせて練習を選んでください。</p></div><div class="home-grid">
+<body class="home-view"><div id="utSplash" role="button" tabindex="0" aria-label="起動画面をスキップ"><div class="utSplashBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#8edaff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#f4f8ff" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#f4f8ff" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#f4f8ff" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#f4f8ff" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#f4f8ff" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#8edaff" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#8edaff" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#8edaff" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#8edaff" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><div class="utSplashTag">Beyond Tuning.</div><p class="utSplashJp">音を聴く。音を知る。音を磨く。</p></div><div class="utSplashVersion">Ver.1.5.2</div></div><script>(()=>{const splash=document.getElementById('utSplash');let timer;let done=false;function close(){if(done)return;done=true;clearTimeout(timer);splash.classList.add('off');splash.inert=true;setTimeout(()=>splash.remove(),400)}splash.addEventListener('click',close);splash.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();close()}});timer=setTimeout(close,3500)})();</script><main class="app"><div class="topbar"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#24558a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#172b40" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#172b40" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#172b40" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#172b40" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#172b40" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#24558a" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#24558a" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#24558a" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#24558a" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><span class="brand-version">1.5.2</span></div><nav class="mode-nav" aria-label="練習画面"><button type="button" id="homeToggle" class="nav-btn" aria-pressed="false" aria-label="ホーム" title="ホーム"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 22 24 6l19 16M10 20v22h28V20M20 42V29h8v13"/></svg><span class="nav-label">ホーム</span></button><button type="button" id="toneToggle" class="nav-btn" aria-pressed="false" aria-label="単音・和音" title="単音・和音"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg><span class="nav-label">単音・和音</span></button><button type="button" id="keyboardToggle" class="nav-btn" aria-pressed="false" aria-label="鍵盤" title="鍵盤"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg><span class="nav-label">鍵盤</span></button><button type="button" id="songToggle" class="nav-btn" aria-pressed="false" aria-label="授業" title="授業"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4h23l7 7v33H10zM33 4v8h7M15 18h20M15 24h20M15 30h20M15 36h20"/><path d="M27 33V16l8 2"/><ellipse cx="23" cy="33" rx="4.5" ry="3" transform="rotate(-20 23 33)" fill="currentColor" stroke="none"/></svg><span class="nav-label">授業</span></button><button type="button" id="staffToggle" class="nav-btn" aria-pressed="false" aria-label="五線譜" title="五線譜"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 12h40M4 18h40M4 24h40M4 30h40M4 36h40"/><ellipse cx="28" cy="27" rx="7" ry="4.5" fill="white" stroke="currentColor" stroke-width="3"/></svg><span class="nav-label">五線譜</span></button><button type="button" id="solfegeToggle" class="nav-btn" aria-pressed="false" aria-label="ソルフェージュ" title="ソルフェージュ"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="36" height="34" rx="4"/><path d="M13 16h22M13 22h22M13 28h22M27 28V13"/><ellipse cx="23" cy="29" rx="4.5" ry="3" fill="currentColor"/><path d="m28 35 4 4 8-8"/></svg><span class="nav-label">ソルフェージュ</span></button><button type="button" id="basicsToggle" class="nav-btn" aria-pressed="false">ULTRA BASICS</button></nav><div class="top-actions" role="group" aria-label="補助機能"><button type="button" id="metroOpen" class="tool-btn" aria-label="メトロノーム" title="メトロノーム" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 5h16l10 37H6zM8 35h32M24 34 35 10M20 24l8 4"/></svg><span class="nav-label">メトロノーム</span></button><button type="button" id="refreshBtn" class="tool-btn" aria-label="アプリを更新" title="アプリを更新"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M40 19A17 17 0 1 0 41 30M40 8v12H28"/></svg><span class="nav-label">更新</span></button><button type="button" id="helpOpen" class="tool-btn" aria-label="使い方を開く" title="使い方" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M24 12C17 6 10 6 4 9v30c7-3 14-2 20 3 6-5 13-6 20-3V9c-6-3-13-3-20 3ZM24 12v30M10 16l8 2M10 23l8 2M30 18l8-2M30 25l8-2"/></svg><span class="nav-label">使い方</span></button><button type="button" id="copyShareLink" class="tool-btn" aria-label="共有リンクをコピー" title="共有リンクをコピー"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.2 2.2m1.9 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.2-2.2"/></svg><span class="nav-label">リンク</span></button><span id="shareLinkStatus" role="status"></span></div></div><section id="homePanel" aria-labelledby="homeTitle"><div class="home-wrap"><div class="home-heading"><span class="home-kicker">ULTRA TUNE</span><h1 id="homeTitle" tabindex="-1">練習メニュー</h1><p>目的に合わせて練習を選んでください。</p></div><div class="home-grid">
  <h2 class="ut-home-heading">音程・ハーモニー</h2>
  <button type="button" class="home-card" data-screen="tone"><span class="home-icon"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg></span><span class="home-copy"><strong>単音・和音</strong><span>音程と和音の響きを整える</span><small>基準音・平均律／純正律・音程判定</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
  <button type="button" class="home-card" data-screen="keyboard"><span class="home-icon"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg></span><span class="home-copy"><strong>鍵盤</strong><span>自由に音を重ねて確かめる</span><small>88鍵・音律・音程判定</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
@@ -1684,6 +1690,21 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
  <p class="song-hint">タップで持続発音・再タップで停止。判定ON時は無音で目標音を選択。歌唱練習はアカペラ／旋律ありを選択。旋律・クリック音ありはイヤホン推奨（再生音の誤検出防止）。平均律・音色選択可</p>
 </section>
 <details class="footer"><summary>ULTRA TUNEについて</summary><p>ULTRA TUNEは基礎合奏・個人練習のための音程・リズム練習アプリです。単音・長三和音・短三和音・構成音・88鍵盤・楽曲の基準音を、独自のリアルタイム合成音源（Brass／Clarinet／Flute）で再生します。HD-300由来の録音音源は使用しません。純正律／平均律、基準ピッチA＝438〜446 Hzに対応し、選択した周波数を直接合成します。音名の①②③は音域を示します。音が鳴らない場合はOneDriveのプレビューではなくSafariで開いてください。iPhoneの消音モードや音量もご確認ください。</p></details></main><dialog id="metroDialog" aria-labelledby="metroTitle"><div class="dialog-head"><strong id="metroTitle">メトロノーム</strong><button id="metroClose" type="button" aria-label="閉じる">×</button></div><div class="metro-row"><button type="button" id="metroMinus" aria-label="テンポを1下げる">−</button><label>BPM<br><input type="number" id="metroBpm" min="40" max="240" step="1" value="60" inputmode="numeric"></label><button type="button" id="metroPlus" aria-label="テンポを1上げる">＋</button></div><div class="metro-settings"><label for="metroMeter">拍子</label><select id="metroMeter"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select></div><div id="metroDots" class="metro-dots" aria-hidden="true"></div><div class="metro-controls"><button type="button" id="metroToggle" aria-pressed="false">▶ 開始</button></div>
+<div class="metro-audio">
+ <label for="clickTimbre">クリック音色（全モード共通）</label>
+ <select id="clickTimbre"><option value="electronic">従来の電子音</option><option value="wood">ウッドブロック風</option><option value="claves">クラベス風</option></select>
+ <div class="metro-mix-row"><label for="clickVolume">全体音量</label><input id="clickVolume" type="range" min="0" max="100" value="100"><output id="clickVolumeValue" for="clickVolume">100%</output></div>
+ <details><summary>クリック音を聴き比べる</summary>
+  <label>同時に鳴らす音 <select id="clickSampleWith"><option value="none">クリックのみ</option><option value="single">基準音</option><option value="chord">純正律の長三和音</option></select></label>
+  <div class="click-samples" role="group" aria-label="試聴するクリック音">
+   <button type="button" data-click-sample="electronic">電子音</button>
+   <button type="button" data-click-sample="wood">ウッドブロック風</button>
+   <button type="button" data-click-sample="claves">クラベス風</button>
+   <button type="button" id="clickSampleStop" disabled>停止</button>
+  </div>
+  <p id="clickSampleStatus" role="status"></p>
+ </details>
+</div>
 <section class="metro-mixer" aria-label="リズム別音量"><div class="metro-mixer-head"><strong>リズム別音量</strong><button type="button" id="metroMixReset">標準に戻す</button></div>
 <div class="metro-mix-row"><label for="metroMix0">4分音符</label><input id="metroMix0" type="range" min="0" max="100" step="1" value="80"><output id="metroMixVal0" for="metroMix0">80%</output></div>
 <div class="metro-mix-row"><label for="metroMix1">8分音符</label><input id="metroMix1" type="range" min="0" max="100" step="1" value="0"><output id="metroMixVal1" for="metroMix1">OFF</output></div>
@@ -1739,6 +1760,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
   <section data-help-panel="metro" hidden>
    <h3>メトロノーム</h3><p class="help-lead">拍を保つだけでなく、リズムを細かく分けて練習できます。</p>
    <ol class="help-steps"><li><strong>上部の「メトロノーム」を押す</strong><p>テンポをBPM40～240の範囲で設定。2/4・3/4・4/4・6/8拍子から選択します。</p></li><li><strong>リズム別音量を調整する</strong><p>四分音符・八分音符・三連符・十六分音符の音量をそれぞれ0～100%で設定。0%で消音します。</p></li><li><strong>「開始」を押す</strong><p>現在の拍は青い塗りつぶし、1拍目は朱色と二重の輪で示します。設定画面を閉じてもクリックは継続します。停止ボタンで停止します。</p></li></ol>
+   <div class="help-note"><strong>クリック音色と試聴</strong><p>電子音、ウッドブロック風、クラベス風から選べます。音色とクリック全体音量は全モード共通で、この端末に保存します。各モードのクリック音量やリズム別音量も使えます。「クリック音を聴き比べる」では、単独、基準音、純正律の長三和音と重ねた場合を試せます。試聴中も練習用に選んだ音色は切り替わりません。</p></div>
    <div class="help-note"><strong>練習例</strong><p>最初は四分音符と八分音符を鳴らし、慣れてきたら八分音符の音量を少しずつ下げると、細かい拍を自分で感じながら演奏できます。</p><p>6/8拍子のBPMは八分音符基準です。授業モードのクリックは楽譜に同期する別の機能です。</p></div>
   </section>
   <section data-help-panel="song" hidden>
@@ -1766,7 +1788,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
    <p class="help-caution">音程分析は学習の参考です。発音・リズム・表現を含めた歌唱全体の評価や成績判定を自動で行うものではありません。再生音の混入や端末の遅延により分析結果が変わる場合があります。</p>
   </section>
   <!-- BEGIN GENERATED DEVELOPMENT GUIDE -->
-<section data-help-panel="development" hidden><h3>ULTRA TUNE 開発説明書</h3><p>確認基準 Ver.1.5.1（Build 175）</p><p><a href="./development-guide/">開発説明書を開く</a>（PDF・QRコード）</p><details><summary>機能と仕様</summary><dl><dt>単音・和音</dt><dd>25音の持続発音、長・短三和音、構成音の個別操作。平均律・純正律、移調、異名同音、音色切り替え。</dd><dt>88鍵盤</dt><dd>A0〜C8、複数音の持続発音、個別・全音停止。38種類の合成音色と移調表示。初期音色はB♭クラリネットで、保存済みの選択を引き継ぐ。純正律では根音を自動推定または手動指定。</dd><dt>五線譜・音階</dt><dd>ト音記号・ヘ音記号、楽器別移調、臨時記号、記譜音・実音表示。長音階、自然的・和声的・旋律的短音階、上行・下行・往復、1〜2オクターブ。持続音・音階・クリックを個別設定。予備拍は1から表示。反復再生に対応。</dd><dt>チューナー・音程判定</dt><dd>マイクで最寄りの平均律音、指定音、和音構成音、鍵盤の選択音、五線譜で選んだ音とのセント差を表示。基準の扱いはモードによって異なる。</dd><dt>吹奏楽チューニング</dt><dd>楽器、実音、基本のBを選択。半音・オクターブの変更、基準音、録音、対象音抽出と原音の切り替えに対応。</dd><dt>ソルフェージュ</dt><dd>読譜、単音・音程・和音聴音、リズム。読譜は記譜・移調に沿って音名を区別し、単音聴音では異名同音を同じ音高として扱う。読譜・リズムのステップ学習と自由練習。リズムの両表示で採点は共通。予備拍は1から大きく表示。 結果の譜面から音符・休符の個別判定を確認できる。 ※でリズムのまとまりを振り返る。</dd><dt>ULTRA BASICS</dt><dd>全通し・範囲練習。鍵盤とメトロノームを同期。指揮者用スコア・授業提示・録音・課題共有。</dd><dt>授業・楽曲</dt><dd>「Santa Lucia」「荒城の月（山田耕筰 補作編曲）」。授業を開くたびに男声用（記譜の1オクターブ下）または女声用（記譜音）を選んで開始。開始後は設定で自動音域も選べる。初期音色は歌唱用ガイド（中性）。別モードでは授業前の音色設定を引き継ぐ。譜面、音符タップ、旋律再生、小節範囲、テンポ、ループ、クリック、アカペラ・旋律付き練習に対応。歌唱と録音の振り返りは、選択音域で授業用（±25 cent 以内）または精密（±5 cent 以内）を判定する。</dd><dt>録音・振り返り</dt><dd>授業・自由練習の録音、音程グラフ、基準音と録音の比較再生、WAV 保存・削除。授業では音符別分析、自由練習では単音分析または合奏・複数音の聴き比べが可能。自由練習は最大5分。「同じ設定でもう一度録音」は前回の録音開始時の基準音ON・OFFを引き継ぐ。録音はブラウザ内で処理し、保存操作を除きページ内に保持する。</dd><dt>メトロノーム</dt><dd>BPM 40〜240、2/4・3/4・4/4・6/8拍子、強拍表示、四分・八分・三連符・十六分の個別音量。パネルを閉じても再生を継続。</dd><dt>音楽教材</dt><dd>目次、拡大、授業提示、原本PDF、URL・QR共有。関連練習から教材へ戻れる。「演奏のサイクル」は版切替と両面PDFに対応。</dd><dt>共通</dt><dd>A＝438〜446 Hz、設定の端末内保存、使い方、更新確認。課題をURL・QRで共有し、結果は端末内で画像・PDFに出力。授業提示では問題・楽譜を拡大。画面上部の「リンク」で公開URLをコピーできる。</dd></dl></details><details><summary>開発と公開</summary><ul><li><strong>音楽科教員（開発者）</strong>　スマートフォンで相談・開発指示。動作確認と公開の最終判断を行います。</li><li><strong>発案</strong>　やりたいことを自然な言葉で伝える。</li><li><strong>相談・設計</strong>　対話を重ねながら、具体的な機能や操作方法を検討する。</li><li><strong>教員が開発指示文をつなぐ</strong>　ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</li><li><strong>試作・テスト</strong>　開発指示文を基に、Codexがプログラムを作成し、テストする。</li><li><strong>動作確認・改善</strong>　実際に操作し、気になる点や新たな要望を伝えて改善する。</li><li><strong>試作と改善の繰り返し</strong>　必要に応じて、試作・動作確認・改善を繰り返します。</li><li><strong>保存・公開</strong>　動作確認後、「実装」と伝えて正式公開を指示する。</li><li><strong>公開の承認</strong>　改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。</li></ul></details><details><summary>利用サービス</summary><ul><li><strong>ChatGPT</strong>　開発時の相談・企画・設計</li><li><strong>Codex</strong>　プログラムの実装・修正・テスト</li><li><strong>GitHub</strong>　プログラム、仕様、変更履歴の管理</li><li><strong>GitHub Pages</strong>　アプリと開発説明書の静的Web公開</li><li><strong>開発時と利用時</strong>　ULTRA TUNEの利用に生成AIサービスの操作は必要ありません。</li></ul></details><details><summary>データの取扱い</summary><ul><li><strong>登録・ログイン</strong>　アプリと開発説明書の閲覧にアカウント登録・ログインは不要です。アプリにはアカウント管理や認証機能を設けていません。</li><li><strong>マイク入力</strong>　音程判定や録音を開始するときに許可を取得。</li><li><strong>音程分析・録音</strong>　音程分析と録音処理は利用端末のブラウザ内で実行。</li><li><strong>結果・保存</strong>　比較再生と、結果の画像・PDF、録音のWAV保存。</li><li><strong>録音・設定・個人情報</strong>　録音・結果はページ内に保持し、端末で画像・PDF・WAVを保存できます。音量や教材の閲覧位置は端末内に保存します。課題URLに含まれるのは出題条件などです。氏名などの入力や、録音・結果をサーバーへ送る処理はありません。端末標準の共有は利用者が操作します。</li><li><strong>通信・アクセス記録</strong>　画面・楽譜などの取得、更新確認、開発説明書・PDFの閲覧には配信元との通信を使用します。アプリからOpenAIのAPIを呼ぶ処理は見当たりません。GitHub Pagesは公式資料によれば訪問者のIPアドレスを記録・保存します。</li><li><strong>学校導入前の確認事項</strong>　マイク許可、共有端末の録音管理、端末・ブラウザでの動作、アクセス制限、学校の情報セキュリティ方針を確認してください。この説明書は安全性の認証や学校・教育委員会による承認を示すものではありません。</li></ul></details><details><summary>確認したこと・未確認のこと</summary><ul><li><strong>確認済み</strong>　現行コードでマイク・録音・公開URL・通信処理を確認。 Chromiumで説明書の表示とURLコピーを確認し、A4 PDF全ページのリンク注釈とQRコードを検証。</li><li><strong>未確認</strong>　学校の実機・共有端末・通信環境での網羅的な動作、実マイクでの音質、全利用経路のネットワーク通信は未確認。</li></ul></details><details><summary>リズムトレーニングの開発例</summary><ol><li><strong>発案</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>音符の長さを練習できる機能を作りたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>音符に合わせてボタンを長押しする練習にしてはどうでしょうか。</dd></div></dl></li><li><strong>相談・設計</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>四分音符は１拍、二分音符は２拍、長押しする仕組みにしたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>押し始めるタイミングと、押している長さを判定する設計にしましょう。Codexへの開発指示文を作成します。</dd></div></dl><p>ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</p></li><li><strong>試作・テスト</strong><dl class="cycle-dialogue"><div class="cycle-turn code"><dt>Codex</dt><dd>試作版を作成しました。プレビューで動作を確認できます。</dd></div></dl></li><li><strong>動作確認・改善</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>お手本と自分の演奏を聴き比べられるようにしたいです。</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>個別再生と同時再生の機能を追加しました。</dd></div></dl></li><li><strong>保存・公開</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>実装</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>最終テスト、バージョン更新、資料更新、GitHubへの反映、公開処理を行いました。</dd></div></dl></li></ol><p>※ 掲載しているやり取りは、開発の流れを分かりやすく示した例です。実際の開発では、内容に応じてより詳細なやり取りを行う場合があります。</p></details><details><summary>ULTRA TUNEへのアクセス</summary><ul><li><a href="https://watarunakaseko.github.io/intonation-practice/">ULTRA TUNE｜Webアプリ</a></li><li><a href="https://watarunakaseko.github.io/intonation-practice/development-guide/">ULTRA TUNE｜開発説明書</a></li></ul></details></section>
+<section data-help-panel="development" hidden><h3>ULTRA TUNE 開発説明書</h3><p>確認基準 Ver.1.5.2（Build 176）</p><p><a href="./development-guide/">開発説明書を開く</a>（PDF・QRコード）</p><details><summary>機能と仕様</summary><dl><dt>単音・和音</dt><dd>25音の持続発音、長・短三和音、構成音の個別操作。平均律・純正律、移調、異名同音、音色切り替え。</dd><dt>88鍵盤</dt><dd>A0〜C8、複数音の持続発音、個別・全音停止。38種類の合成音色と移調表示。初期音色はB♭クラリネットで、保存済みの選択を引き継ぐ。純正律では根音を自動推定または手動指定。</dd><dt>五線譜・音階</dt><dd>ト音記号・ヘ音記号、楽器別移調、臨時記号、記譜音・実音表示。長音階、自然的・和声的・旋律的短音階、上行・下行・往復、1〜2オクターブ。持続音・音階・クリックを個別設定。予備拍は1から表示。反復再生に対応。</dd><dt>チューナー・音程判定</dt><dd>マイクで最寄りの平均律音、指定音、和音構成音、鍵盤の選択音、五線譜で選んだ音とのセント差を表示。基準の扱いはモードによって異なる。</dd><dt>吹奏楽チューニング</dt><dd>楽器、実音、基本のBを選択。半音・オクターブの変更、基準音、録音、対象音抽出と原音の切り替えに対応。</dd><dt>ソルフェージュ</dt><dd>読譜、単音・音程・和音聴音、リズム。読譜は記譜・移調に沿って音名を区別し、単音聴音では異名同音を同じ音高として扱う。読譜・リズムのステップ学習と自由練習。リズムの両表示で採点は共通。予備拍は1から大きく表示。 結果の譜面から音符・休符の個別判定を確認できる。 ※でリズムのまとまりを振り返る。</dd><dt>ULTRA BASICS</dt><dd>全通し・範囲練習。鍵盤とメトロノームを同期。指揮者用スコア・授業提示・録音・課題共有。</dd><dt>授業・楽曲</dt><dd>「Santa Lucia」「荒城の月（山田耕筰 補作編曲）」。授業を開くたびに男声用（記譜の1オクターブ下）または女声用（記譜音）を選んで開始。開始後は設定で自動音域も選べる。初期音色は歌唱用ガイド（中性）。別モードでは授業前の音色設定を引き継ぐ。譜面、音符タップ、旋律再生、小節範囲、テンポ、ループ、クリック、アカペラ・旋律付き練習に対応。歌唱と録音の振り返りは、選択音域で授業用（±25 cent 以内）または精密（±5 cent 以内）を判定する。</dd><dt>録音・振り返り</dt><dd>授業・自由練習の録音、音程グラフ、基準音と録音の比較再生、WAV 保存・削除。授業では音符別分析、自由練習では単音分析または合奏・複数音の聴き比べが可能。自由練習は最大5分。「同じ設定でもう一度録音」は前回の録音開始時の基準音ON・OFFを引き継ぐ。録音はブラウザ内で処理し、保存操作を除きページ内に保持する。</dd><dt>メトロノーム</dt><dd>BPM 40〜240、2/4・3/4・4/4・6/8、四分・八分・三連符・十六分の個別音量。クリック3音色を全モードで共用し、基準音・和音と試聴できる。</dd><dt>音楽教材</dt><dd>目次、拡大、授業提示、原本PDF、URL・QR共有。関連練習から教材へ戻れる。「演奏のサイクル」は版切替と両面PDFに対応。</dd><dt>共通</dt><dd>A＝438〜446 Hz、設定の端末内保存、使い方、更新確認。課題をURL・QRで共有し、結果は端末内で画像・PDFに出力。授業提示では問題・楽譜を拡大。画面上部の「リンク」で公開URLをコピーできる。</dd></dl></details><details><summary>開発と公開</summary><ul><li><strong>音楽科教員（開発者）</strong>　スマートフォンで相談・開発指示。動作確認と公開の最終判断を行います。</li><li><strong>発案</strong>　やりたいことを自然な言葉で伝える。</li><li><strong>相談・設計</strong>　対話を重ねながら、具体的な機能や操作方法を検討する。</li><li><strong>教員が開発指示文をつなぐ</strong>　ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</li><li><strong>試作・テスト</strong>　開発指示文を基に、Codexがプログラムを作成し、テストする。</li><li><strong>動作確認・改善</strong>　実際に操作し、気になる点や新たな要望を伝えて改善する。</li><li><strong>試作と改善の繰り返し</strong>　必要に応じて、試作・動作確認・改善を繰り返します。</li><li><strong>保存・公開</strong>　動作確認後、「実装」と伝えて正式公開を指示する。</li><li><strong>公開の承認</strong>　改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。</li></ul></details><details><summary>利用サービス</summary><ul><li><strong>ChatGPT</strong>　開発時の相談・企画・設計</li><li><strong>Codex</strong>　プログラムの実装・修正・テスト</li><li><strong>GitHub</strong>　プログラム、仕様、変更履歴の管理</li><li><strong>GitHub Pages</strong>　アプリと開発説明書の静的Web公開</li><li><strong>開発時と利用時</strong>　ULTRA TUNEの利用に生成AIサービスの操作は必要ありません。</li></ul></details><details><summary>データの取扱い</summary><ul><li><strong>登録・ログイン</strong>　アプリと開発説明書の閲覧にアカウント登録・ログインは不要です。アプリにはアカウント管理や認証機能を設けていません。</li><li><strong>マイク入力</strong>　音程判定や録音を開始するときに許可を取得。</li><li><strong>音程分析・録音</strong>　音程分析と録音処理は利用端末のブラウザ内で実行。</li><li><strong>結果・保存</strong>　比較再生と、結果の画像・PDF、録音のWAV保存。</li><li><strong>録音・設定・個人情報</strong>　録音・結果はページ内に保持し、端末で画像・PDF・WAVを保存できます。音量や教材の閲覧位置は端末内に保存します。課題URLに含まれるのは出題条件などです。氏名などの入力や、録音・結果をサーバーへ送る処理はありません。端末標準の共有は利用者が操作します。</li><li><strong>通信・アクセス記録</strong>　画面・楽譜などの取得、更新確認、開発説明書・PDFの閲覧には配信元との通信を使用します。アプリからOpenAIのAPIを呼ぶ処理は見当たりません。GitHub Pagesは公式資料によれば訪問者のIPアドレスを記録・保存します。</li><li><strong>学校導入前の確認事項</strong>　マイク許可、共有端末の録音管理、端末・ブラウザでの動作、アクセス制限、学校の情報セキュリティ方針を確認してください。この説明書は安全性の認証や学校・教育委員会による承認を示すものではありません。</li></ul></details><details><summary>確認したこと・未確認のこと</summary><ul><li><strong>確認済み</strong>　現行コードでマイク・録音・公開URL・通信処理を確認。 Chromiumで説明書の表示とURLコピーを確認し、A4 PDF全ページのリンク注釈とQRコードを検証。</li><li><strong>未確認</strong>　学校の実機・共有端末・通信環境での網羅的な動作、実マイクでの音質、全利用経路のネットワーク通信は未確認。</li></ul></details><details><summary>リズムトレーニングの開発例</summary><ol><li><strong>発案</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>音符の長さを練習できる機能を作りたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>音符に合わせてボタンを長押しする練習にしてはどうでしょうか。</dd></div></dl></li><li><strong>相談・設計</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>四分音符は１拍、二分音符は２拍、長押しする仕組みにしたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>押し始めるタイミングと、押している長さを判定する設計にしましょう。Codexへの開発指示文を作成します。</dd></div></dl><p>ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</p></li><li><strong>試作・テスト</strong><dl class="cycle-dialogue"><div class="cycle-turn code"><dt>Codex</dt><dd>試作版を作成しました。プレビューで動作を確認できます。</dd></div></dl></li><li><strong>動作確認・改善</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>お手本と自分の演奏を聴き比べられるようにしたいです。</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>個別再生と同時再生の機能を追加しました。</dd></div></dl></li><li><strong>保存・公開</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>実装</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>最終テスト、バージョン更新、資料更新、GitHubへの反映、公開処理を行いました。</dd></div></dl></li></ol><p>※ 掲載しているやり取りは、開発の流れを分かりやすく示した例です。実際の開発では、内容に応じてより詳細なやり取りを行う場合があります。</p></details><details><summary>ULTRA TUNEへのアクセス</summary><ul><li><a href="https://watarunakaseko.github.io/intonation-practice/">ULTRA TUNE｜Webアプリ</a></li><li><a href="https://watarunakaseko.github.io/intonation-practice/development-guide/">ULTRA TUNE｜開発説明書</a></li></ul></details></section>
 <!-- END GENERATED DEVELOPMENT GUIDE -->
   <section data-help-panel="trouble" hidden>
    <h3>困ったとき</h3>
@@ -1776,7 +1798,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
    <details class="help-faq"><summary>古いバージョンが表示される／読み込めない</summary><p>通信状況を確認して、上部の「↻」で再読み込みしてください。録音・分析結果は再読み込みすると消えるため、必要な歌声は先にWAV保存してください。</p></details>
   </section>
  </div>
- <footer class="help-footer"><span>ULTRA TUNE · Ver.1.5.1</span><button id="infoBtn" type="button" aria-haspopup="dialog">ⓘ 更新履歴</button></footer>
+ <footer class="help-footer"><span>ULTRA TUNE · Ver.1.5.2</span><button id="infoBtn" type="button" aria-haspopup="dialog">ⓘ 更新履歴</button></footer>
 </dialog>
 <dialog id="shareLinkDialog" aria-labelledby="shareLinkTitle">
  <div class="dialog-head"><strong id="shareLinkTitle">ULTRA TUNE の共有リンク</strong><button id="shareLinkClose" type="button" aria-label="閉じる">×</button></div>
@@ -1792,11 +1814,12 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
 <div class="mic-step"><h3>③ もう一度試す</h3><p>通常のブラウザでページを開き、音程判定または録音を押してください。許可を求められたら「許可」を選びます。</p><p>端末によって設定名が異なります。学校の管理端末では設定が制限されている場合があるので、ICT担当者に確認してください。</p></div>
 <p><button type="button" id="micHelpDone" class="study-btn">閉じる</button></p></dialog>
 <dialog id="historyDialog" aria-labelledby="historyTitle"><div class="dialog-head"><strong id="historyTitle">更新履歴</strong><button id="closeHistory" type="button" aria-label="閉じる">×</button></div><div class="history-entry"><b>Ver. 1.1.2</b><time class="history-date" datetime="2026-12-02">更新日：2026年12月2日</time><p>音階練習に持続音・音階の反復・カウントイン・音律別分析を追加。</p></div><div class="history-entry"><b>Ver. 1.1.1</b><time class="history-date" datetime="2026-12-02">更新日：2026年12月2日</time><p>録音時の根音・音律・基準ピッチに基づく自由演奏の音程分析を改善。平均律・純正律に対応し、再生位置カーソルとグラフからの再生を追加。</p></div><div class="history-entry"><b>Ver. 1.1.0</b><time class="history-date" datetime="2026-12-02">更新日：2026年12月2日</time><p>録音・振り返りを楽曲、単音・和音・構成音、鍵盤、五線譜・音階、チューナー、メトロノームに統一。単音演奏の音程分析と許容帯、比較再生、入力レベルを追加・改善。自由練習は最大5分、楽曲は1回。</p></div><div class="history-entry"><b>Ver. 1.0.1</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>起動時にスプラッシュ画面を追加。ダークネイビーの背景、ロゴとキャッチコピーを表示し、約2秒でホーム画面へ移行。タップでスキップ可能。</p></div><div class="history-entry"><b>Ver. 1.0.0</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>旧Ver.100を正式版Ver.1.0.0とし、今後のバージョンを3桁方式に統一。単音聴音の基準音の説明に、選択した楽器・音域に対応する実音のドイツ音名を併記。基準音の音高・出題方法は従来どおり。</p></div><div class="history-entry"><b>Ver. 99</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>ソルフェージュに音程聴音を追加。完全1度〜完全8度の聴き分け、旋律的・和声的音程、上行・下行、難易度、基準音・再生回数・音色設定に対応。</p></div><div class="history-entry"><b>Ver. 98</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>歌唱録音・比較再生の安定性を改善。録音時のエコー除去を無効化する設定、音声処理の負荷軽減、録音時刻の連続性確認、再生境界の短いフェードを追加。クリック音・判定・振り返りは維持。</p></div><div class="history-entry"><b>Ver. 97</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>Vocal Guideを単音・和音・構成音・鍵盤・五線譜・音階・読譜・単音聴音・和音聴音にも選択可能に。楽曲以外の初期音色は従来のまま。</p></div><div class="history-entry"><b>Ver. 96</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>楽曲モードに基音が明瞭な歌唱専用音源 Vocal Guide を追加し、初期音色に設定。音符タップ・旋律再生・歌唱ガイド・録音時の音色での比較再生に対応。</p></div><div class="history-entry"><b>Ver. 95</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>単音聴音の解答方法の初期値を実音（ドイツ音名）に変更。記譜・五線譜・鍵盤への切替は従来どおり。</p></div><div class="history-entry"><b>Ver. 94</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>ソルフェージュに単音聴音・和音聴音を追加。移調楽器、基準音、再生回数、音域、独自音色、解答形式、三和音の種類に対応。</p></div><div class="history-entry"><b>Ver. 93</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>旋律的短音階の下行第6・第7音に親切臨時記号を追加。調号で自然的短音階に戻る場合は括弧付き、必要な臨時記号は括弧なしで表示。1・2オクターブ、下行のみ、全調・移調譜に対応。</p></div><div class="history-entry"><b>Ver. 92</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>記譜音と実音の移調処理を度数・半音数の両方で計算。異名同音、重変・重嬰、オクターブ、調号、読譜の正解、指定音チューナーの表記を修正。</p></div><div class="history-entry"><b>Ver. 91</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>五線譜に音階練習を追加。調号、移調、4種の音階、上行・下行・往復、1～2オクターブ、連続再生、音符単位の音程判定に対応。</p></div><div class="history-entry"><b>Ver. 90</b><time class="history-date" datetime="2026-12-01">更新日：2026年12月1日</time><p>38種類の独自楽器音源を五線譜・ソルフェージュ（読譜）・88鍵盤に追加。五線譜・読譜は楽器選択に連動し、鍵盤は音色を自由に選べます。音律・音域・移調・基準ピッチ・音程判定は従来通り。鍵盤の発音数に応じた音量調整を維持しました。</p></div><div class="history-entry"><b>Ver. 89</b><time class="history-date" datetime="2026-12-01">2026-12-01</time><p>五線譜・読譜の音名を記譜（イタリア音名）と実音（ドイツ音名）に統一。楽器別のオクターブを含む移調と任意移調に対応。基音を強めた単音音源へ調整。</p></div><div class="history-entry"><b>Ver. 88</b><time class="history-date" datetime="2026-12-01">2026-12-01</time><p>五線譜とソルフェージュ（読譜）を追加。Doricoの全348音の楽譜素材、移調楽器・臨時記号・音程判定、音名クイズと正答数・読み方に対応。</p></div><div class="history-entry"><b>Ver. 87</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>Ver.85の楽曲標準搭載方式を維持。Santa Luciaの日本語訳詞を楽譜・音符データから削除し、イタリア語歌詞のみにして段間を調整。タイトル表記を統一。Ver.86は外部読み込み試作版。</p></div><div class="history-entry"><b>Ver. 85</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>Sineを練習用音色から廃止し、全モードをBrass・Clarinet・Fluteの3音色に統一。楽曲の音符タップ・旋律再生・歌唱ガイド・録音後の比較再生に独自合成音源を導入。各モードの音色は独立保存し、クリック音と音量の安全設計は維持。</p></div><div class="history-entry"><b>Ver. 84</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>独自合成音源へ完全移行。Brass②・Clarinet②・Flute③の試作波形に基づく倍音合成を全25音・長短三和音・構成音・88鍵盤に導入。音律・基準ピッチを直接反映し、音量の正規化と切替時のフェード・ピーク抑制を採用。Ver.83の音程判定操作とレイアウトを維持。</p></div><div class="history-entry"><b>Ver. 83</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>単音・和音の音程判定中も音域・音名・構成音を操作可能に。縦画面は下部切替、横画面は左右分割、大型画面は全音一覧。マイク接続を維持し、判定基準の変更時は表示をリセットします。</p></div><div class="history-entry"><b>Ver. 82</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>楽曲専用の出力経路、ガイド音量調整、クリック音とのピーク余裕を確保するミックスを追加。単音・和音・鍵盤・振り返りの音量は維持。</p></div><div class="history-entry"><b>Ver. 81</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>楽曲練習に「荒城の月（山田耕筰　補作編曲）」を追加。Doricoの4節分の歌詞を含む楽譜と音符の位置を対応付けました。</p></div><div class="history-entry"><b>Ver. 80</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>単音・和音の波形アイコンをシャープな直線形状に変更。</p></div><div class="history-entry"><b>Ver. 79</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>単音・和音アイコンをシンプルな音波（波形）に変更。</p></div><div class="history-entry"><b>Ver. 78</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>単音・和音アイコンを単音符と三和音の組み合わせに変更。鍵盤アイコンをド・レ・ミの白鍵3本と黒鍵2本に整理。</p></div><div class="history-entry"><b>Ver. 77</b><time class="history-date" datetime="2026-11-30">2026-11-30</time><p>起動時に練習メニューと補助機能を表示。メトロノーム・チューナー・使い方・更新履歴に直接アクセス可能。各練習モードの直接切替、ホームボタン、音楽記号を用いた統一アイコンを追加。</p></div><div class="history-entry"><b>Ver. 76</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>緑に依存しない配色に変更。良好は濃い青、許容は明るい空色、要確認は黄、ずれは明るい朱色系、判定不能はグレー。判定記号と線種を維持し、楽譜、チューナー、鍵盤、メトロノーム、各画面の文字・枠線の視認性を強化。広い画面では文字や操作ボタンを拡大。</p></div><div class="history-entry"><b>Ver. 75</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>カラーユニバーサルデザインの推奨配色を参考に、朱色・青・黄・青みのある緑を補助的に使用。音域、拍、音程の高低、録音判定の色を見直し、文字・記号・明暗・枠線による識別を維持。グラフの許容範囲はグレーの帯のまま。</p></div><div class="history-entry"><b>Ver. 74</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>全画面を明るい配色に統一。選択状態は濃い塗り・枠線、鍵盤の発音はチェック、チューナーの許容範囲はグレーの帯、拍は塗りと輪の形で表示。楽譜・録音結果も色と記号・線種で見分けられるように改善。</p></div><div class="history-entry"><b>Ver. 73</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>録音後の判定を良好・許容・要確認・ずれの4段階に変更（判定不能は別扱い）。各音の許容範囲内の割合を表示。振り返り画面を明るい背景に変更し、グレーの帯・実線と破線・測定点の形で色覚に配慮。使い方ガイドに4段階の判定例画像を追加。</p></div><div class="history-entry"><b>Ver. 72</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>個別音の振り返りでは曲全体の設定・判定集計を非表示にし、その音の分析を見やすい大きさと箇条書きで表示。全体の振り返りは従来どおりです。</p></div><div class="history-entry"><b>Ver. 71</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>歌唱の振り返り画面を整理。音符を選択したときは、その音のコメント・グラフ・再生操作だけに集中できるよう、他の音符一覧と保存・削除欄を非表示にします。「全体に戻る」で一覧や保存・削除を確認できます。</p></div><div class="history-entry"><b>Ver. 70</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>必要なときに開ける使い方ガイドを追加。各モード、録音・振り返り、困ったときの操作を目的別に確認できます。更新履歴はガイド内から開けます。</p></div><div class="history-entry"><b>Ver. 69</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>歌唱録音・基準音との比較再生・音符単位の音程分析と色分けを追加。録音は端末内のみ、WAV保存に対応。</p></div><div class="history-entry"><b>Ver. 68</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>スマートフォンの通信・キャッシュ障害時の読み込みを改善。保存済みページへの復帰と再試行画面を追加。音源・楽曲練習の機能は変更なし。</p></div><div class="history-entry"><b>Ver. 67</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>楽曲のテンポ・拍子に同期するクリック音を追加。旋律再生、アカペラ、旋律ありの歌唱練習、カウントイン、部分ループに対応。クリックのON/OFF・音量は独立調整。既存のメトロノーム・楽譜・判定機能は維持。</p></div><div class="history-entry"><b>Ver. 66</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>歌唱練習でアカペラ／旋律ありを選択可能に。授業用（音名の範囲・±50セント未満）と精密（±5セント）の判定を切り替え。どちらも指定音域を厳守。旋律ありはイヤホン推奨。Dorico楽譜・既存音源は変更なし。</p></div><div class="history-entry"><b>Ver. 65</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>楽曲の音符タップを持続発音に変更。女声用（記譜音のみ）・男声用（1オクターブ下のみ）・自動（両方許容）の音域選択、テンポ・小節範囲・ループ、歌唱音程判定と無音の歌唱練習を追加。Dorico楽譜・既存音源は変更なし。</p></div><div class="history-entry"><b>Ver. 64</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>Doricoから書き出した楽譜をそのまま高解像度で表示。MusicXMLの76音符・休符とPDF上の位置を対応付け、音符タップ・反復再生・ハイライトを維持。表示サイズの切替に対応。既存の音源・諸機能は変更なし。</p></div><div class="history-entry"><b>Ver. 63</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>楽曲練習モードを試作。MusicXMLからSanta Luciaの五線譜・歌詞を表示し、音符タップと反復を含む旋律再生に対応。基準ピッチ・音量を共有。歌唱判定・部分練習は今後対応。</p></div><div class="history-entry"><b>Ver. 62</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>鍵盤モードでマイク音程判定を利用可能に。通常チューナーと鍵盤選択音への判定を切り替え、平均律・純正律、根音の自動推定・手動指定、基準ピッチと連動。判定しながら鍵盤を操作できます。録音音源は変更なし。</p></div><div class="history-entry"><b>Ver. 61</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>88鍵盤に平均律・純正律の切り替えを追加。発音中の構成音から根音を随時推定し、転回形や七の和音にも対応。推定が曖昧な場合は表示し、根音の手動指定も可能。純正律は根音基準の周波数比で、発音中の音も滑らかに更新。鍵盤はSine、録音音源と通常画面は変更なし。</p></div><div class="history-entry"><b>Ver. 60</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>鍵盤の白鍵・黒鍵の物理配置と再生音を実音A0〜C8に固定。音名設定を変えると同じ鍵盤上の記譜音だけが切り替わり、実音ドイツ音名を小さく併記します。学習用の対応表示を改善し、スクロール位置と発音中の音を維持します。</p></div><div class="history-entry"><b>Ver. 59</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>鍵盤画面を実音A0〜C8の88鍵へ拡張。縦横画面の横スクロール、PCのドラッグ・ホイール・移動ボタンに対応。初回は中央C付近を表示。鍵盤の発音、音量、基準ピッチ連動は維持し、通常の音程練習画面は従来どおり。</p></div><div class="history-entry"><b>Ver. 58</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>通常の音程練習画面と切り替え可能な鍵盤画面を試作。B♭①〜B♭③の実音域25音を平均律・Sineで複数同時に持続再生。実音／移調表記、基準ピッチ、音量、メトロノームを共有。縦画面は2段鍵盤、横画面は1段。鍵盤用録音音源は後日対応。</p></div><div class="history-entry"><b>Ver. 57</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>基準ピッチA＝438〜446 Hzを1 Hz刻みで選択・保存できるようにしました（初期値442 Hz）。録音音源の再生速度、電子音、通常チューナーと指定音・和音の音程判定を同じ基準に連動。再生中の変更もループを停止せず反映します。録音ファイルは変更なし。</p></div><div class="history-entry"><b>Ver. 56</b><time class="history-date" datetime="2026-11-30">更新日：2026年11月30日</time><p>正式名称をULTRA TUNEに変更。音叉をモチーフにしたロゴ、ブラウザのタイトル、タブとホーム画面用アイコンを追加。音程・音源・メトロノームの機能は従来どおり。</p></div><div class="history-entry"><b>Ver. 55</b><time class="history-date" datetime="2026-11-29">更新日：2026年11月29日</time><p>音名選択欄の表記を「実音（ドイツ音名）」／「in C・in B♭・in E♭・in F（記譜）」に統一。表示方式・移調・音源・メトロノームの機能は変更なし。</p></div><div class="history-entry"><b>Ver. 54</b><time class="history-date" datetime="2026-11-29">更新日：2026年11月29日</time><p>メトロノームに4分音符・8分音符・3連符・16分音符の独立音量ミキサーを追加。0%で消音、重複クリックを統合し、テンポ・拍子・音量設定を保存。音程練習と同時再生、横画面の簡易操作を維持します。</p></div><div class="history-entry"><b>Ver. 53</b><time class="history-date" datetime="2026-11-29">更新日：2026年11月29日</time><p>音名と移調の設定を統合し、実音（ドイツ語）／in C／in B♭／in E♭／in F（各カタカナ）の5択に整理。異名同音、構成音・チューナーの記譜音表示と実音の英語コードネームを維持。旧設定を引き継ぎます。音源と再生処理は変更なし。</p></div><div class="history-entry"><b>Ver. 52</b><time class="history-date" datetime="2026-11-29">更新日：2026年11月29日</time><p>単音の異名同音を移調後の記譜音に基づいて併記・切り替えできるよう修正。移調楽器ごとの表記選択を独立させ、チューナーの単音表示にも反映。和音の実音コードネームと音源は従来どおり。</p></div><div class="history-entry"><b>Ver. 51</b><time class="history-date" datetime="2026-11-29">更新日：2026年11月29日</time><p>単音・和音の構成音・チューナーにイタリア語（カタカナ）表記と、in C／in B♭／in E♭／in Fの移調楽器向け記譜音表示を追加。表記と移調の設定を保存。異名同音の綴りを移調後も維持し、和音のコードネームは実音英語表記、音源・再生音程は従来どおり。①②③は実音域を示します。</p></div><div class="history-entry"><b>Ver. 50</b><time class="history-date" datetime="2026-11-29">更新日：2026年11月29日</time><p>音源の配置を整理し、Brass・Clarinetの再加工済み全200和音と3音色の単音75音を正しい階層に統一。Clarinet短3純正律のH①・H②を補完。キャッシュ更新。Flute和音と個別構成音は従来どおり。</p></div><div class="history-entry"><b>Ver. 49</b><time class="history-date" datetime="2026-11-27">更新日：2026年11月27日</time><p>Brass・Clarinetの長三和音・短三和音（純正律／平均律）全200音を再加工し、ループ時の音量・位相の段差を改善。Clarinet短3純正律のH①・H②を補完。音源更新時のキャッシュ対策を強化。単音とその他の機能は変更なし。</p></div><div class="history-entry"><b>Ver. 48</b><time class="history-date" datetime="2026-11-27">更新日：2026年11月27日</time><p>Clarinetの長三和音・短三和音（純正律／平均律）全100音にHD-300録音音源を追加。</p></div><div class="history-entry"><b>Ver. 47</b><time class="history-date" datetime="2026-11-27">更新日：2026年11月27日</time><p>Brass・平均律の短三和音全25音にHD-300録音音源を追加。</p></div><div class="history-entry"><b>Ver. 46</b><time class="history-date" datetime="2026-11-27">更新日：2026年11月27日</time><p>Brass・純正律の短三和音全25音にHD-300録音音源を追加。</p></div><div class="history-entry"><b>Ver. 45</b><time class="history-date" datetime="2026-11-27">更新日：2026年11月27日</time><p>Brass・平均律の長三和音全25音にHD-300録音音源を追加。</p></div><div class="history-entry"><b>Ver. 44</b><time class="history-date" datetime="2026-11-27">更新日：2026年11月27日</time><p>Brass・純正律の長三和音全25音にHD-300録音音源を追加。個別構成音とその他の和音は従来の電子音を維持します。</p></div><div class="history-entry"><b>Ver. 43</b><time class="history-date" datetime="2026-11-07">更新日：2026年11月7日</time><p>横画面メトロノームの初期化順序を修正。音名ボタンが表示されなくなる不具合を解消しました。</p></div><div class="history-entry"><b>Ver. 42</b><time class="history-date" datetime="2026-11-07">更新日：2026年11月7日</time><p>横画面の音名ボタン右下2枠にメトロノームの開始・停止、テンポ調整、詳細設定を配置。縦画面は従来の設定画面方式を維持。</p></div><div class="history-entry"><b>Ver. 41</b><time class="history-date" datetime="2026-11-07">更新日：2026年11月7日</time><p>メトロノーム機能を追加。BPM40〜240、2/4・3/4・4/4・6/8、1拍目のアクセントに対応。音程練習と同時に再生可能です。</p></div><div class="history-entry"><b>Ver. 40</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>Brass・Clarinet・Fluteの単音全25音（計75音）をHD-300録音音源に対応。ファイル名を統一。和音とSineは従来どおりです。</p></div><div class="history-entry"><b>Ver. 39</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>Brassの単音全25音にHD-300録音音源を試験導入。B♭②は従来音源を使用。Clarinet・FluteはB♭②のみ録音音源、和音はサイン波のままです。</p></div><div class="history-entry"><b>Ver. 38</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>B♭②の単音にHD-300のFlute音源を追加し、音色選択にFluteを追加しました。</p></div><div class="history-entry"><b>Ver. 37</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>画面と内部バージョン番号の不一致を修正し、自動更新の繰り返しを防止しました。</p></div><div class="history-entry"><b>Ver. 36</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>音色選択の初期化順序を修正し、25音のボタンが表示されない不具合を解消しました。</p></div><div class="history-entry"><b>Ver. 35</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>B♭②の単音にClarinet音源を追加。Sine／Brass／Clarinetの音色選択を追加しました。その他の音・和音は従来の電子音を維持します。</p></div><div class="history-entry"><b>Ver. 34</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>iPhoneのホーム画面から起動した際に古い画面が残る問題への対策として、ネットワーク優先のService Workerを追加。起動・復帰時の更新確認も強化しました。</p></div><div class="history-entry"><b>Ver. 33</b><time class="history-date" datetime="2026-11-03">更新日：2026年11月3日</time><p>起動時の新バージョン確認を追加。音程判定のON/OFF後に再生音量を復元し、対応ブラウザでは再生向け音声セッションを設定。</p></div><div class="history-entry"><b>Ver. 32</b><time class="history-date" datetime="2026-11-02">更新日：2026年11月2日</time><p>単音モードのB♭②にHD-300 Brass録音のループ音源を試験導入。その他の音や和音は従来の電子音を維持。</p></div><div class="history-entry"><b>Ver. 31</b><time class="history-date" datetime="2026-11-01T01:18:00+09:00">更新日時：2026年11月1日 01:18（日本時間）</time><p>消音モードによる無音の可能性を踏まえ、Ver. 27・30で追加した初回再生対策を整理し、音声再生処理をVer. 26の方式に戻しました。更新履歴の日時表示、チューナーの機能は維持しています。</p></div><div class="history-entry"><b>Ver. 30</b><time class="history-date" datetime="2026-11-01T01:07:00+09:00">更新日時：2026年11月1日 01:07（日本時間）</time><p>初回タップで音が鳴らない問題に再対応。音声コンテキストの起動完了を待たず、ユーザー操作中に発音を予約する方式に変更。更新後に旧版へ戻る問題についてはGitHubのindex.htmlの公開状況と起動URLの確認が必要です。</p></div><div class="history-entry"><b>Ver. 29</b><time class="history-date" datetime="2026-11-01T00:56:00+09:00">更新日時：2026年11月1日 00:56（日本時間）</time><p>更新履歴の日時表示を時刻まで拡張しました。今後の更新では日本時間の更新日時を記録します。</p></div><div class="history-entry"><b>Ver. 28</b><time class="history-date" datetime="2026-11-01">更新日：2026年11月1日（時刻未記録）</time><p>更新履歴に更新日を表示する機能を追加しました。過去の版は正確な更新日時を記録していないため、推測した日付は表示しません。</p></div><div class="history-entry"><b>Ver. 27</b><p>起動直後、マイク判定OFFで音名をタップしても再生されない場合への対策。音声コンテキストの起動完了を待ってから発音し、初回タップでも再生を開始できるようにしました。</p></div><div class="history-entry"><b>Ver. 26</b><p>スピーカーからの基準音の回り込みを抑えるため、マイクのエコーキャンセルを再び有効化。ロングトーン中の検出失敗への対策は維持。</p></div><div class="history-entry"><b>Ver. 25</b><p>ロングトーン中に演奏待ちへ戻る問題への対策。マイクのエコーキャンセルを無効化し、音量検出と音高検出を分離。音高推定が一時的に失敗しても、音が続いている間は直前の判定を短時間保持します。</p></div><div class="history-entry"><b>Ver. 24</b><p>判定モードに「通常チューナー」と「指定音・和音」を追加。音や和音を選択した後でも、A＝442 Hzの平均律による通常判定にワンタップで切り替え可能。再生状態や選択中の音・和音は維持します。</p></div><div class="history-entry"><b>Ver. 23</b><p>音を検出していないときは針を隠して「音を待っています」と表示。音程が±5セント以内で針を緑色にし、約0.25秒安定すると中央に✓を表示。中央で針が見えなくなる問題を改善しました。</p></div><div class="history-entry"><b>Ver. 22</b><p>チューナーのメーターを中央基準の針式に変更。±0の基準線と±5セントの目標範囲を強調し、低い・高い方向を明示。針の表示遅延を短縮しました。</p></div><div class="history-entry"><b>Ver. 21</b><p>選択中の音・和音を保持したまま再生を停止可能に。無音時も選択した純正律・平均律の和音構成音を自動検出して判定。音を選択していない場合は従来のクロマチック判定を使用します。</p></div><div class="history-entry"><b>Ver. 20</b><p>基準音を再生していないときも、A＝442 Hzの平均律を基準に、最も近い音のセント差と針を表示するクロマチックチューナー機能を追加。和音再生中は従来の選択音律による判定を維持します。</p></div><div class="history-entry"><b>Ver. 19</b><p>音程判定の更新間隔を短縮し、周波数推定を軽量化。ラグの少ないセント表示と音名切り替えを目指し、音程変化に応じて表示の追従速度を調整しました。</p></div><div class="history-entry"><b>Ver. 18</b><p>マイクで検出した周波数からドイツ音名へ変換する際の基準位置を修正。B♭始まりの音名配列とMIDI番号の対応を統一しました（例：144.1 HzはCではなくDと表示）。</p></div><div class="history-entry"><b>Ver. 17</b><p>音程判定の試験機能を追加。マイクから単音の高さを自動検出し、選択中の和音の構成音（または単音）の目標音程とのずれを表示します。判定中は音名グリッドを一時的に隠し、スクロールなしを維持します。スピーカーから再生する音を誤検出する可能性があるため、判定値は参考表示です。</p></div><div class="history-entry"><b>Ver. 16</b><p>スマートフォンのブラウザで更新操作が見つからない場合に備え、画面右上に更新ボタン（↻）を追加しました。更新時はキャッシュを避けるためURLに更新用の値を付けます。</p></div><div class="history-entry"><b>Ver. 15</b><p>スマートフォン横画面で下端のジェスチャー操作と干渉しないよう、音量バーを音名ボタンの上に移動しました。スクロール禁止とA＝442 Hzは維持しています。</p></div><div class="history-entry"><b>Ver. 14</b><p>縦・横画面ともスクロールを禁止し、横画面では25音のボタンが画面内に収まるよう配置を調整しました。</p></div><div class="history-entry"><b>Ver. 13</b><p>スマートフォン横向き表示で音名ボタンが重なってしまう問題を修正しました。画面が狭い場合はボタンの高さを確保し、ボタンの文字の重なりを軽減しました。</p></div><div class="history-entry"><b>Ver. 12</b><p>仮音源の基準ピッチをA＝440 HzからA＝442 Hzに変更しました。純正律・平均律の切り替えやその他の機能は従来どおりです。</p></div><div class="history-entry"><b>Ver. 11</b><p>音の選択ボタンに異名同音を併記。単音・構成音はドイツ音名、和音は英語のコードネームで表示します。選択した綴りはモード間で引き継ぎます。</p></div><div class="history-entry"><b>Ver. 10</b><p>異名同音を選んだ際の構成音について、ダブルシャープの表記を修正しました。全42パターンを照合しました。</p></div><div class="history-entry"><b>Ver. 9</b><p>異名同音の切り替えを追加しました。選んだ音名は長三和音・短三和音と構成音の表記にも反映されます。</p></div><div class="history-entry"><b>Ver. 8</b><p>Ges-mollの第3音の表記を「Heses」から「Bes」に修正しました。</p></div><div class="history-entry"><b>Ver. 7</b><p>構成音をドイツ音名に統一し、長三和音・短三和音の第3音と第5音を音楽理論に沿った綴りに修正しました。</p></div><div class="history-entry"><b>Ver. 6</b><p>画面右上のⓘから更新履歴を確認できるようにしました。</p></div><div class="history-entry"><b>Ver. 5</b><p>「音律を聴き比べる」ボタンを削除し、操作画面を整理しました。</p></div><div class="history-entry"><b>Ver. 4</b><p>単音・長3・短3の切り替え時に、再生中の音も即座に切り替わるよう改善しました。</p></div><p class="history-note">Ver. 28以前の正確な更新時刻は未記録です。現在は全モードで独自合成音源Brass／Clarinet／Fluteを使用します。</p></dialog>
+<script src="./audio/engine.js"></script>
 <script src="./learning/core.js"></script>
 <script src="./learning/steps.js"></script>
 <script>
 (()=>{'use strict';
-const learning=window.UTLearning;
+const learning=window.UTLearning,audioEngine=window.UTAudio;
 let learningStaffUpdate=null,learningToneUpdate=null;
 const en=['B♭','B','C','D♭','D','E♭','E','F','G♭','G','A♭','A'];
 const de=['B','H','C','Des','D','Es','E','F','Ges','G','As','A'];
@@ -1889,7 +1912,7 @@ const DEFAULT_REFERENCE_HZ=442;
 function validReferenceHz(value){const hz=Number(value);return Number.isInteger(hz)&&hz>=438&&hz<=446?hz:DEFAULT_REFERENCE_HZ}
 let referenceHz=validReferenceHz(saved('tone-reference-hz','442'));
 let mode=saved('tone-mode','single'),tuning=saved('tone-tuning','just'),selected=null,isPlaying=false,component=false,parts=new Set([0,1,2]);
-let ctx=null,master=null,voices=[],generation=0;
+let ctx=null,master=null,playbackMix=null,voices=[],generation=0;
 let homeView=true,keyboardView=false,staffView=false,solfegeView=false,basicsView=false;const keyboardVoices=new Map();let keyboardLayoutSignature="";
 // Ver.84: original additive synthesis. Fourier coefficients fitted to the selected
 // independently synthesized Brass_2 / Clarinet_2 / Flute_3 prototypes at A=442.
@@ -1978,13 +2001,7 @@ function synthOscillator(context,hz,voiceTimbre){
  source.setPeriodicWave(waves.get(voiceTimbre));return source;
 }
 function initSynthBus(){
- if(synthBus)return;
- synthBus=ctx.createGain();synthBus.gain.value=1;
- // Nominal sum is <= .75. A bounded soft guard handles rapid note changes and
- // temporary overlap of old/new keyboard voices without ordinary compression.
- const guard=ctx.createWaveShaper(),curve=new Float32Array(8193);
- for(let i=0;i<curve.length;i++){const x=2*i/(curve.length-1)-1,a=Math.abs(x);curve[i]=Math.sign(x)*(a<=.8?a:.8+.18*Math.tanh((a-.8)/.18))}
- guard.curve=curve;synthBus.connect(guard);guard.connect(master);
+ synthBus=ctx.createGain();synthBus.connect(master);
 }
 function chordFrequencies(root,kind,law,indices){
  const steps=kind==='major'?[0,4,7]:kind==='minor'?[0,3,7]:[0];
@@ -2008,11 +2025,11 @@ const persist=(key,val)=>{if(learning?.active()&&['tone-reference-hz','song-accu
 const AudioContextClass=window.AudioContext||window.webkitAudioContext;
 let requestId=0;
 // Keep the public release separate from the monotonically increasing update build.
-const APP_RELEASE='1.5.1';
-const APP_BUILD=175;
+const APP_RELEASE='1.5.2';
+const APP_BUILD=176;
 function restorePlaybackLevel(){
  if(!ctx||!master)return;
- const level=Number($('volume').value)/100*.35;
+ const level=Number($('volume').value)/100*audioEngine.levels.reference;
  const now=ctx.currentTime;
  master.gain.cancelScheduledValues(now);
  master.gain.setTargetAtTime(level,now,.02);
@@ -2029,7 +2046,12 @@ function initAudioFromTap(){
  if(!AudioContextClass){status('この表示環境では音声機能が利用できません。Safariで開いてください。');return false}
  try{
   if((typeof freeRec!=='undefined'&&freeRec)||judgeOn||(typeof songMic!=='undefined'&&songMic))preferDuplexSession();else preferPlaybackSession();
-  if(!ctx){ctx=new AudioContextClass();master=ctx.createGain();master.gain.value=Number($('volume').value)/100*.35;master.connect(ctx.destination);initSynthBus()}
+  if(!ctx){
+   ctx=new AudioContextClass();playbackMix=audioEngine.mixer(ctx);
+   playbackMix.click.gain.value=clickVolume/100;
+   master=ctx.createGain();master.gain.value=Number($('volume').value)/100*audioEngine.levels.reference;
+   master.connect(playbackMix.output);initSynthBus();
+  }
   // iOS requires resume() to be initiated synchronously within the tap event.
   if(ctx.state!=='running'&&!recordPaused()){
    const pending=ctx.resume();
@@ -2696,12 +2718,21 @@ $('helpDialog').addEventListener('click',e=>{if(e.target===$('helpDialog')){cons
 $('infoBtn').onclick=()=>{if($('helpDialog').open)$('helpDialog').close();$('historyDialog').showModal()};
 $('closeHistory').onclick=()=>{$('historyDialog').close()};
 $('historyDialog').onclick=e=>{if(e.target===$('historyDialog'))$('historyDialog').close()};
-$('volume').oninput=e=>{let val=Number(e.target.value);$('volumeLabel').textContent=val+'%';if(master&&ctx)master.gain.setTargetAtTime(val/100*.35,ctx.currentTime,.01)};
+$('volume').oninput=e=>{let val=Number(e.target.value);$('volumeLabel').textContent=val+'%';if(master&&ctx)master.gain.setTargetAtTime(val/100*audioEngine.levels.reference,ctx.currentTime,.01)};
 
 // v54: one precise 12-tick grid per quarter note, merged subdivision clicks.
 let basicsMetroState=null,basicsController=null,basicsLoading=null;
 const METRO_DIVISIONS=[12,6,4,3];
 const defaultMetroMix=[80,0,0,0];
+const storedClickTimbre=saved('click-timbre','electronic');
+let clickTimbre=audioEngine.presets.includes(storedClickTimbre)?storedClickTimbre:'electronic';
+let clickVolume=clampMetroVolume(saved('click-volume','100'));
+function scheduleClick(when,settings={},track=null){
+ const voice=audioEngine.scheduleClick(ctx,when,{type:clickTimbre,...settings,
+  ended:current=>track?.delete(current)});
+ if(voice)track?.add(voice);
+ return voice;
+}
 function clampMetroVolume(value){
  const n=Number(value);
  return Number.isFinite(n)?Math.min(100,Math.max(0,Math.round(n))):0;
@@ -2718,7 +2749,7 @@ function clampMetroBpm(value){
  return Math.min(240,Math.max(40,Number.isFinite(parsed)?Math.round(parsed):60));
 }
 const initialMeter=Number(saved('metro-meter','4'));
-const metro={ctx:null,running:false,bpm:clampMetroBpm(saved('metro-bpm','60')),beats:[2,3,4,6].includes(initialMeter)?initialMeter:4,measureTick:0,nextTime:0,timer:null,visualTimers:new Set(),voices:new Set(),generation:0,mix:loadMetroMix()};
+const metro={running:false,bpm:clampMetroBpm(saved('metro-bpm','60')),beats:[2,3,4,6].includes(initialMeter)?initialMeter:4,measureTick:0,nextTime:0,timer:null,visualTimers:new Set(),voices:new Set(),generation:0,mix:loadMetroMix()};
 const metroBpm=$('metroBpm'),metroMeter=$('metroMeter'),metroToggle=$('metroToggle');
 function metroTicksPerBeat(beats){return beats===6?6:12}
 function metroTickSeconds(bpm,beats){return 60/bpm/metroTicksPerBeat(beats)}
@@ -2755,23 +2786,13 @@ function metroSetMix(i,value){
  metro.mix[i]=clampMetroVolume(value);metroRenderMix();
  if(basicsMetroState)basicsController.mix(metro.mix);else persist('metro-mix',JSON.stringify(metro.mix));
 }
-function metroClick(when,plan,tickLength,context=metro.ctx){
- const osc=context.createOscillator(),gain=context.createGain();
- // Distinct downbeat, beat and subdivision sounds; bound overlapping amplitudes.
- const peak=(plan.accent?.28:plan.onBeat?.16:.14)*plan.volume/100;
- const duration=Math.min(.045,tickLength*.82);
- osc.type='sine';osc.frequency.setValueAtTime(plan.accent?1200:plan.onBeat?880:700,when);
- gain.gain.setValueAtTime(.00001,when);gain.gain.exponentialRampToValueAtTime(Math.max(.00001,peak),when+.002);
- gain.gain.exponentialRampToValueAtTime(.00001,when+duration);
- osc.connect(gain);gain.connect(context.destination);
- const voice={osc,gain};metro.voices.add(voice);
- osc.onended=()=>{metro.voices.delete(voice);try{osc.disconnect();gain.disconnect()}catch{}};
- osc.start(when);osc.stop(when+duration+.002);
- return voice;
+function metroClick(when,plan,tickLength){
+ return scheduleClick(when,{role:plan.accent?'accent':plan.onBeat?'beat':'subdivision',
+  volume:plan.volume/100,duration:tickLength*.82},metro.voices);
 }
 function metroSchedule(){
- if(!metro.running||!metro.ctx)return;
- const now=metro.ctx.currentTime, ticksPerBeat=metroTicksPerBeat(metro.beats), measureTicks=metro.beats*ticksPerBeat;
+ if(!metro.running||!ctx)return;
+ const now=ctx.currentTime, ticksPerBeat=metroTicksPerBeat(metro.beats), measureTicks=metro.beats*ticksPerBeat;
  const step=metroTickSeconds(metro.bpm,metro.beats);
  // Recover phase after background throttling instead of replaying missed clicks.
  if(metro.nextTime<now+.004){
@@ -2801,18 +2822,76 @@ function metroStop(){
  $('metroInlineToggle').textContent='▶';$('metroInlineToggle').setAttribute('aria-label','メトロノーム開始');$('metroInlineToggle').setAttribute('aria-pressed','false');metroToggle.textContent='▶ 開始';metroToggle.setAttribute('aria-pressed','false');$('metroOpen').classList.remove('running');
 }
 function metroStart(){
+ if(recordPaused())return;
+ stopClickSample();
  if(solfegeView&&studyMode==='rhythm'&&rhythm.busy()){alert('リズム練習中はリズム画面のクリック音をご利用ください。');return}
  if(songView&&(songPlaying||songPractice||songHeldId!==null)){alert('授業の楽曲再生中は授業画面のクリック音をご利用ください。');return}
  try{
-  if(!AudioContextClass)throw Error('Web Audio unavailable');
-  if((typeof freeRec!=='undefined'&&freeRec)||judgeOn||(typeof songMic!=='undefined'&&songMic))preferDuplexSession();else preferPlaybackSession();
-  if(!metro.ctx)metro.ctx=new AudioContextClass();
-  if(metro.ctx.state!=='running')metro.ctx.resume().catch(()=>{if(metro.running)metroStop()});
-  metro.running=true;metro.generation++;metro.measureTick=0;metro.nextTime=metro.ctx.currentTime+.06;
+  if(ctx?.state!=='running'&&!initAudioFromTap())throw Error('Web Audio unavailable');
+  if(ctx.state!=='running')ctx.resume().catch(()=>{if(metro.running)metroStop()});
+  metro.running=true;metro.generation++;metro.measureTick=0;metro.nextTime=ctx.currentTime+.06;
   $('metroInlineToggle').textContent='■';$('metroInlineToggle').setAttribute('aria-label','メトロノーム停止');$('metroInlineToggle').setAttribute('aria-pressed','true');metroToggle.textContent='■ 停止';metroToggle.setAttribute('aria-pressed','true');$('metroOpen').classList.add('running');
   metroSchedule();metro.timer=setInterval(metroSchedule,25);
  }catch(err){metroStop();alert('メトロノームを開始できません。ブラウザの音声設定をご確認ください。')}
 }
+$('clickTimbre').value=clickTimbre;
+$('clickTimbre').onchange=event=>{
+ clickTimbre=event.target.value;
+ persist('click-timbre',clickTimbre);
+};
+$('clickVolume').value=clickVolume;
+$('clickVolumeValue').textContent=clickVolume+'%';
+$('clickVolume').oninput=event=>{
+ clickVolume=clampMetroVolume(event.target.value);
+ $('clickVolumeValue').textContent=clickVolume+'%';
+ if(playbackMix)playbackMix.click.gain.setTargetAtTime(clickVolume/100,ctx.currentTime,.012);
+ persist('click-volume',String(clickVolume));
+};
+const clickSampleVoices=new Set();
+let clickSampleTimer;
+function stopClickSample(){
+ clearTimeout(clickSampleTimer);
+ for(const {osc,gain} of clickSampleVoices){try{osc.stop()}catch{}gain.disconnect()}
+ clickSampleVoices.clear();
+ $('clickSampleStop').disabled=true;
+ $('clickSampleStatus').textContent='';
+}
+function sampleClickTimbre(type){
+ stopClickSample();
+ if(metro.running||isPlaying||keyboardVoices.size||staffPlaying||scaleRunning||
+    songPlaying||songPractice||songHeldId!==null||songMic||freeRec||reviewPlaying||
+    earPlaying||rhythm.busy()||basicsController?.playing?.()){
+  $('clickSampleStatus').textContent='練習・録音・再生を止めてから試聴してください。';
+  return;
+ }
+ if(!initAudioFromTap()){$('clickSampleStatus').textContent='音声を開始できません。';return}
+ const from=ctx.currentTime+.06;
+ for(const [offset,role] of [[.18,'accent'],[.78,'beat'],[1.38,'beat'],[1.68,'subdivision'],[1.98,'beat'],[2.18,'subdivision'],[2.38,'subdivision']]){
+  scheduleClick(from+offset,{type,role,volume:.85},clickSampleVoices);
+ }
+ const withTone=$('clickSampleWith').value;
+ if(withTone!=='none'){
+  const kind=withTone==='chord'?'major':'single';
+  const notes=chordFrequencies(referenceHz,kind,'just',kind==='major'?[0,1,2]:[0]);
+  for(const hz of notes){
+   const osc=synthOscillator(ctx,hz,timbre),gain=ctx.createGain(),level=.75/notes.length;
+   gain.gain.setValueAtTime(0,from);gain.gain.linearRampToValueAtTime(level,from+.035);
+   gain.gain.setValueAtTime(level,from+2.62);gain.gain.linearRampToValueAtTime(0,from+2.67);
+   osc.connect(gain);gain.connect(master);
+   const voice={osc,gain};clickSampleVoices.add(voice);
+   osc.onended=()=>{clickSampleVoices.delete(voice);osc.disconnect();gain.disconnect()};
+   osc.start(from);osc.stop(from+2.67);
+  }
+ }
+ $('clickSampleStop').disabled=false;
+ $('clickSampleStatus').textContent=Array.from($('clickTimbre').options).find(option=>option.value===type).text+'を試聴中';
+ clickSampleTimer=setTimeout(stopClickSample,2800);
+}
+for(const button of document.querySelectorAll('[data-click-sample]')){
+ button.onclick=()=>sampleClickTimbre(button.dataset.clickSample);
+}
+$('clickSampleStop').onclick=stopClickSample;
+$('metroDialog').addEventListener('close',stopClickSample);
 $('metroOpen').onclick=()=>{$('metroDialog').showModal()};
 $('metroInlineSettings').onclick=()=>{$('metroDialog').showModal()};
 $('metroInlineMinus').onclick=()=>metroSetBpm(metro.bpm-1);
@@ -3075,13 +3154,13 @@ function songStop(clear=true){
 function songTone(n,start,duration){
  if(n.rest)return;const osc=synthOscillator(ctx,frequency(songPlaybackMidi(n)),songTimbreChoice),gain=ctx.createGain();
  const end=start+Math.max(.045,duration),attack=Math.min(.012,duration*.12),release=Math.min(.035,duration*.2);
- gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.85,start+attack);gain.gain.setValueAtTime(.85,end-release);gain.gain.linearRampToValueAtTime(0,end);
+ gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(audioEngine.levels.songNote,start+attack);gain.gain.setValueAtTime(audioEngine.levels.songNote,end-release);gain.gain.linearRampToValueAtTime(0,end);
  osc.connect(gain);gain.connect(songGuideBus());const v={osc,gain,start};songVoices.add(v);
  osc.onended=()=>{songVoices.delete(v);try{osc.disconnect();gain.disconnect()}catch{}};osc.start(start);osc.stop(end+.005);
 }
 function songHold(n){
  const osc=synthOscillator(ctx,frequency(songPlaybackMidi(n)),songTimbreChoice),gain=ctx.createGain(),start=ctx.currentTime+.015;
- gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.85,start+.025);
+ gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(audioEngine.levels.songNote,start+.025);
  osc.connect(gain);gain.connect(songGuideBus());const v={osc,gain,start};songVoices.add(v);
  osc.onended=()=>{songVoices.delete(v);try{osc.disconnect();gain.disconnect()}catch{}};osc.start(start);
 }
@@ -3097,46 +3176,27 @@ function songTap(n,measure){
  try{songHeldId=n.id;songHold(n)}catch(e){songStop();$('songStatus').textContent='発音できません';return}$('songStatus').textContent=measure+'小節目 · '+songMidiLabel(songPlaybackMidi(n))+' · '+frequency(songPlaybackMidi(n)).toFixed(1)+' Hz · 再タップで停止';
 }
 function songClickTone(when,accent){
- const osc=ctx.createOscillator(),gain=ctx.createGain();
- osc.type='sine';osc.frequency.value=accent?1450:1050;
- const peak=accent?.55:.35;
- gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(peak,when+.003);gain.gain.exponentialRampToValueAtTime(.0001,when+.032);
- osc.connect(gain);gain.connect(songClickBus());
- const v={osc,gain,start:when};songVoices.add(v);osc.onended=()=>{songVoices.delete(v);try{osc.disconnect();gain.disconnect()}catch{}};
- osc.start(when);osc.stop(when+.035);
-}
-// Song-only output path: preserve the existing master for tuning/keyboard/review.
-const SONG_PEAK_BUDGET=.94,SONG_CLICK_PEAK=.24,SONG_GUIDE_ENVELOPE=.85,SONG_CLICK_ENVELOPE=.55;
-function songMixLevels(guide,click,enabled){
- const g=Math.min(100,Math.max(0,Number(guide)||0))/100;
- const c=enabled?Math.min(100,Math.max(0,Number(click)||0))/100:0;
- const clickPeak=SONG_CLICK_PEAK*c;
- return {guide:(SONG_PEAK_BUDGET-clickPeak)*g/SONG_GUIDE_ENVELOPE,click:clickPeak/SONG_CLICK_ENVELOPE};
-}
-function songOutputBus(){
- if(!songOutputGain){
-  songOutputGain=ctx.createGain();
-  // Transparent below the planned peak budget. Rare stopping/starting transients
-  // above it are softly bounded below full scale; no hard digital clipping.
-  if(typeof ctx.createWaveShaper==='function'){
-   const guard=ctx.createWaveShaper(),curve=new Float32Array(32769);
-   for(let i=0;i<curve.length;i++){const v=2*i/(curve.length-1)-1,a=Math.abs(v);curve[i]=Math.sign(v)*(a<=SONG_PEAK_BUDGET?a:SONG_PEAK_BUDGET+.04*Math.tanh((a-SONG_PEAK_BUDGET)/.04))}
-   guard.curve=curve;songOutputGain.connect(guard);guard.connect(ctx.destination);
-  }else songOutputGain.connect(ctx.destination);
- }
- return songOutputGain;
+ scheduleClick(when,{role:accent?'accent':'beat',duration:.032,output:songClickBus()},songVoices);
 }
 function songGuideBus(){
- if(!songGuideGain){songGuideGain=ctx.createGain();songGuideGain.gain.value=songMixLevels(songGuideVolume,songClickVolume,songClickEnabled).guide;songGuideGain.connect(songOutputBus())}
+ if(!songGuideGain){
+  songGuideGain=ctx.createGain();
+  songGuideGain.gain.value=audioEngine.songLevels(songGuideVolume,songClickVolume,songClickEnabled).guide;
+  songGuideGain.connect(playbackMix.output);
+ }
  return songGuideGain;
 }
 function songClickBus(){
- if(!songClickGain){songClickGain=ctx.createGain();songClickGain.gain.value=songMixLevels(songGuideVolume,songClickVolume,songClickEnabled).click;songClickGain.connect(songOutputBus())}
+ if(!songClickGain){
+  songClickGain=ctx.createGain();
+  songClickGain.gain.value=audioEngine.songLevels(songGuideVolume,songClickVolume,songClickEnabled).click;
+  songClickGain.connect(playbackMix.click);
+ }
  return songClickGain;
 }
 function songMixUI(){
  $('songGuideLevel').value=String(songGuideVolume);$('songGuideValue').textContent=songGuideVolume+'%';
- const levels=songMixLevels(songGuideVolume,songClickVolume,songClickEnabled);if(!songRecordGuideOn)levels.guide=0;
+ const levels=audioEngine.songLevels(songGuideVolume,songClickVolume,songClickEnabled);if(!songRecordGuideOn)levels.guide=0;
  if(ctx)for(const [node,value] of [[songGuideGain,levels.guide],[songClickGain,levels.click]])if(node){const now=ctx.currentTime;node.gain.cancelScheduledValues(now);node.gain.setTargetAtTime(value,now,.012)}
 }
 function songScheduleCycle(start,melody=true){
@@ -3216,7 +3276,7 @@ const songTolerance=accuracy=>accuracy==='classroom'?25:5;
 const songWithinTolerance=(cents,accuracy)=>Math.abs(cents)<=songTolerance(accuracy)+1e-8;
 let songPracticeGuided=false,songPracticeAudioClock=false,songPracticeGeneration=0;
 let songClickEnabled=saved('song-click','on')!=='off',songClickVolume=Math.max(0,Math.min(100,Number(saved('song-click-volume','80'))||0)),songClickGain=null,songClickTimeline=[];
-let songRecordGuideOn=true;let songGuideVolume=Math.max(0,Math.min(100,Number(saved('song-guide-volume','80'))||0)),songGuideGain=null,songOutputGain=null;
+let songRecordGuideOn=true;let songGuideVolume=Math.max(0,Math.min(100,Number(saved('song-guide-volume','80'))||0)),songGuideGain=null;
 let songHeldId=null,songTarget=null,songPractice=false,songNextQueued=false,songPracticeStart=0,songCountIn=0,songPracticeEvent=null;
 let songMic=null,songMicPending=false,songMicGeneration=0,songMicFrame=0,songMicLast=0,songMicSmooth=null,songMicCandidate=null,songMicCandidateCount=0,songMicMiss=0,songJudgeBlockUntil=0;
 function songPlaybackMidi(n){return n.midi+(songOctaveMode==='lower'?-12:0)}
@@ -3592,14 +3652,6 @@ function recordFlashClip(peak){
  recordClipAlert.hidden=false;clearTimeout(recordClipTimeout);recordClipTimeout=setTimeout(()=>{recordClipAlert.hidden=true},2500);
 }
 function recordHideClip(){clearTimeout(recordClipTimeout);recordClipAlert.hidden=true;recordClipLast=-Infinity}
-// Guard only the review mix, not the recorded PCM or pitch analysis.
-function reviewOutputGuard(context,destination){
- const input=context.createGain(),guard=context.createWaveShaper(),curve=new Float32Array(8193);
- // Smooth saturation above the normal working range, with guaranteed digital headroom.
- for(let i=0;i<curve.length;i++){const x=2*i/(curve.length-1)-1,a=Math.abs(x);curve[i]=Math.sign(x)*(a<=.72?a:.72+.20*Math.tanh((a-.72)/.20))}
- guard.curve=curve;let compressor=null;try{compressor=context.createDynamicsCompressor();compressor.threshold.value=-6;compressor.knee.value=8;compressor.ratio.value=16;compressor.attack.value=.003;compressor.release.value=.08;input.connect(compressor);compressor.connect(guard)}catch{input.connect(guard)}guard.connect(destination);
- return {input,guard,compressor};
-}
 function reviewPlaybackData(pcm,ranges,rate){
  // Only playback gets a short fade at genuine missing block boundaries.
  // The raw captured PCM remains unchanged for pitch analysis and WAV export.
@@ -3782,7 +3834,7 @@ function reviewPlay(kind,offset=null){
  if(duration<=0)return;
  const nodes=[],gains=[],start=ctx.currentTime+.08,p={nodes,gains,frame:0,guide:null,voice:null,kind};reviewPlaying=p;
  try{
-  const voice=ctx.createGain(),guide=ctx.createGain();p.voice=voice;p.guide=guide;const guard=reviewOutputGuard(ctx,master);gains.push(voice,guide,guard.input,guard.guard);if(guard.compressor)gains.push(guard.compressor);voice.connect(guard.input);guide.connect(guard.input);reviewMix();
+  const voice=ctx.createGain(),guide=ctx.createGain();p.voice=voice;p.guide=guide;gains.push(voice,guide);voice.connect(master);guide.connect(master);reviewMix();
   if(kind!=='guide'){
    // Cache the full continuous voice buffer, then play it as one source.
    if(!take.playbackBuffer||take.playbackContext!==ctx){
@@ -4124,7 +4176,24 @@ function scaleFollow(i){
  }
 }
 function scaleCancel(){if(scaleSession&&typeof ctx!=='undefined'&&ctx)scaleSession.endedAt=ctx.currentTime;$('scaleFollowBar').hidden=true;$('scaleFollowNumber').hidden=true;if(scaleTimer!==null)clearTimeout(scaleTimer);scaleTimer=null;scaleRunning=false;scaleSession=null;for(const v of scaleNodes){try{v.source.stop();v.gain.disconnect()}catch{}}scaleNodes.clear();for(const el of $('scalePracticeSettings').querySelectorAll('select,input'))el.disabled=false;$('scaleTempo').disabled=false;$('scalePracticeStatus').textContent='';}
-function scaleVoice(midi,hz,when,length,volume,click=false){if(volume<=0)return;const id=$('staffTimbre').value,voice=instrumentVoiceMap.has(id)?id:instrumentVoiceFor($('staffInstrument').value);const source=click?ctx.createOscillator():instrumentOscillator(ctx,hz,midi,voice).source; if(click){source.type='sine';source.frequency.value=hz}const gain=ctx.createGain(),amp=volume*(click?.18:.32),edge=Math.min(.012,length/3);gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(amp,when+edge);gain.gain.setValueAtTime(amp,when+length-edge);gain.gain.linearRampToValueAtTime(0,when+length);source.connect(gain);gain.connect(click?master:synthBus);const v={source,gain};scaleNodes.add(v);source.onended=()=>{scaleNodes.delete(v);try{source.disconnect();gain.disconnect()}catch{}};source.start(when);source.stop(when+length+.005)}
+function scaleVoice(midi,hz,when,length,volume){
+ if(volume<=0)return;
+ const id=$('staffTimbre').value,voice=instrumentVoiceMap.has(id)?id:instrumentVoiceFor($('staffInstrument').value);
+ const source=instrumentOscillator(ctx,hz,midi,voice).source,gain=ctx.createGain();
+ const amp=volume*.32,edge=Math.min(.012,length/3);
+ gain.gain.setValueAtTime(0,when);gain.gain.linearRampToValueAtTime(amp,when+edge);
+ gain.gain.setValueAtTime(amp,when+length-edge);gain.gain.linearRampToValueAtTime(0,when+length);
+ source.connect(gain);gain.connect(synthBus);
+ const v={source,gain};scaleNodes.add(v);
+ source.onended=()=>{scaleNodes.delete(v);source.disconnect();gain.disconnect()};
+ source.start(when);source.stop(when+length+.005);
+}
+function scaleClick(when,accent,volume){
+ const voice=scheduleClick(when,{role:accent?'accent':'beat',duration:.035,volume:volume*audioEngine.levels.scaleClick});
+ if(!voice)return;
+ const v={source:voice.osc,gain:voice.gain};scaleNodes.add(v);
+ voice.osc.addEventListener('ended',()=>scaleNodes.delete(v),{once:true});
+}
 function scaleSnapshot(x=scaleSession,at=ctx.currentTime){if(!x)return null;const elapsed=at-x.begin,idx=Math.floor(elapsed/x.beat)-x.count;const n=idx>=0&&(x.guide==='loop'||idx<x.notes.length)?x.notes[idx%x.notes.length]:null;return {counting:idx<0,expected:n&&x.guide!=='off'?scaleHz(n,x.law,x.root,x.ref):null,targets:[...x.drones.map(m=>scaleHz(m,x.law,x.root,x.ref)),...(n&&x.guide!=='off'?[scaleHz(n,x.law,x.root,x.ref)]:[])],law:x.law,root:x.root,ref:x.ref};}
 
 function scaleTarget(i){scaleIndex=i;staffSelection=scaleNotes[i];if(judgeOn||judgeStarting){judgeMode='selected';updateJudgeMode();$('judgePitch').textContent='演奏音を待っています';$('judgeCents').textContent='— cents';$('judgeMessage').textContent='判定基準を更新しました'}staffRefresh()}
@@ -4141,7 +4210,7 @@ function scaleRun(recording=false){
  function tick(){if(scaleSession!==x||!staffView||!scaleMode){if(scaleSession===x)staffStop();return}if(recording&&freeRec?.paused){scaleTimer=setTimeout(tick,25);return}const now=ctx.currentTime,idx=Math.floor((now-begin)/beat)-count;
  if(idx>=x.notes.length&&guide==='once'){staffStop();if(recording&&freeRec?.key==='scale')freeEnd();return}
  if(idx!==last){last=idx;scaleFollowStatus(count,idx,guide,x.notes.length);if(idx<0)$('scalePracticeStatus').textContent=idx>=-count?'カウントイン：'+(count+idx+1):'準備中';else{$('scalePracticeStatus').textContent=guide==='off'?'自由演奏中':'音階練習中 ／ '+(Math.floor(idx/x.notes.length)+1)+'回目';if(guide!=='off'){scaleTarget(idx%x.notes.length);scaleFollow(idx%x.notes.length)}}}
- while(begin+scheduled*beat<now+.15){const at=begin+scheduled*beat,i=scheduled-count;if(at>=now){if(i<0||$('scaleClick').value==='on')scaleVoice(69,i<0&&scheduled===0?1450:1050,at,.035,volume('scaleClickVol'),true);if(i>=0&&guide!=='off'&&(guide==='loop'||i<x.notes.length)){const midi=x.notes[i%x.notes.length];scaleVoice(midi,scaleHz(midi,x.law,root,x.ref),at,beat*.92,volume('scaleGuideVol'))}}scheduled++}
+ while(begin+scheduled*beat<now+.15){const at=begin+scheduled*beat,i=scheduled-count;if(at>=now){if(i<0||$('scaleClick').value==='on')scaleClick(at,i<0&&scheduled===0,volume('scaleClickVol'));if(i>=0&&guide!=='off'&&(guide==='loop'||i<x.notes.length)){const midi=x.notes[i%x.notes.length];scaleVoice(midi,scaleHz(midi,x.law,root,x.ref),at,beat*.92,volume('scaleGuideVol'))}}scheduled++}
  scaleTimer=setTimeout(tick,25);
  }staffRefresh();tick();
 }
@@ -4714,20 +4783,19 @@ async function freeFinish(r){try{
  freeTakes.set(r.key,{key:r.key,learningAt:r.learningAt,analysis:r.analysis,accuracy:r.accuracy,timeline:r.timeline,scaleSession:r.scaleSession?{...r.scaleSession,offset:r.scaleSession.begin-r.audioStart}:null,blob,safeBlob,...result,filter:r.filter,analysisRef:r.rate,analysisRanges:r.key==='band'?merged:null,originalAnalysis:r.key==='band'?result:null,guideChanges:r.guideChanges,duration:r.duration,coverage:coverage/length,clipped:r.clipped,method:r.cap.method});
  if(freeEligible(r.key))freeShow(r.key);
  }catch(e){alert('録音の振り返りを作成できません：'+e.message)}finally{freePending=false;freeSync()}}
-let freeReviewBus=null,freeMediaGain=null,freeMediaSource=null,freeMediaFailed=false,freeExportURL='';
+let freeMediaGain=null,freeMediaSource=null,freeMediaFailed=false,freeExportURL='';
 function ensureFreeReviewOutput(){
  if(!ctx)return null;
- if(!freeReviewBus){try{freeReviewBus=reviewOutputGuard(ctx,ctx.destination)}catch{freeMediaFailed=true;return null}}
  if(!freeMediaSource&&!freeMediaFailed){
-  try{freeMediaGain=ctx.createGain();freeMediaGain.gain.value=.70*Number($('utVoiceVol').value)/100;freeMediaSource=ctx.createMediaElementSource($('freeAudio'));freeMediaSource.connect(freeMediaGain);freeMediaGain.connect(freeReviewBus.input)}catch(e){freeMediaFailed=true;freeMediaGain=null}
+  try{freeMediaGain=ctx.createGain();freeMediaGain.gain.value=audioEngine.levels.reviewVoice*Number($('utVoiceVol').value)/100;freeMediaSource=ctx.createMediaElementSource($('freeAudio'));freeMediaSource.connect(freeMediaGain);freeMediaGain.connect(playbackMix.output)}catch(e){freeMediaFailed=true;freeMediaGain=null}
  }
- return freeReviewBus.input;
+ return playbackMix.output;
 }
 function freeReviewVoiceLevel(){
  const val=Number($('utVoiceVol').value)/100,a=$('freeAudio');
- if(freeMediaGain){a.volume=1;freeMediaGain.gain.setTargetAtTime(.70*val,ctx.currentTime,.015)}else a.volume=val;
+ if(freeMediaGain){a.volume=1;freeMediaGain.gain.setTargetAtTime(audioEngine.levels.reviewVoice*val,ctx.currentTime,.015)}else a.volume=val;
 }
-function freeReviewGuideOutput(){const bus=ensureFreeReviewOutput();return bus||ctx.destination}
+function freeReviewGuideOutput(){return ensureFreeReviewOutput()}
 function freeReviewGuideLevel(v){return freeMediaGain?v:v*.28}
 let freeSelectedSegment=null,freeWholeDetails=null,freeSegmentEnd=null;let freeShown=null,freeCursorFrame=0,freeGuideClock=null,freeGraphRange=null,freePlaySerial=0,freeStarting=false;
 function graphCursor(svg,x,left,right){let line=svg.querySelector('[data-play-cursor]');if(!line){line=sx('line',{'data-play-cursor':'',y1:8,y2:137,stroke:'#d17a16','stroke-width':2,'pointer-events':'none'});svg.append(line)}line.setAttribute('visibility',x>=left&&x<=right?'visible':'hidden');line.setAttribute('x1',x);line.setAttribute('x2',x)}
@@ -4801,18 +4869,18 @@ function freeDraw(t){const seg=selectedScaleSegment(t),f=seg?seg.frames:t.frames
  const point=sx('circle',{cx:x,cy:y,r:1.8,fill:p.outside?'#7c8794':Math.abs(p.c)<limit?'#174e8a':'#bd512b'});const title=sx('title',{});title.textContent=(p.outside?'対象外 ':'')+p.c.toFixed(1)+' cent';point.append(title);svg.append(point);prev={...p,x,y};}
  }else {const limit=t.accuracy==='precise'?5:50;const visible=f.filter(p=>p.t>=start&&p.t<=start+span);const stride=seg?1:Math.max(1,Math.ceil(visible.length/450));const points=t.key==='band'?visible:stride===1?visible:visible.filter((p,i)=>{const a=Math.floor(i/stride)*stride,b=Math.min(a+stride,visible.length),bucket=visible.slice(a,b);return i===0||i===visible.length-1||p===bucket.reduce((m,x)=>x.c<m.c?x:m)||p===bucket.reduce((m,x)=>x.c>m.c?x:m)});let prev=null;for(const p of points){if(t.key==='band'&&Math.abs(p.c)>100){prev=null;continue}const x=32+293*(p.t-start)/Math.max(.01,span),y=75-Math.max(-115,Math.min(115,p.c))*.6;if(prev&&p.t-prev.t<(t.key==='band'?(t.duration>90?.08:.05)*1.5:.25)&&p.segment===prev.segment&&Math.abs(p.target-prev.target)<.01)svg.append(sx('line',{x1:prev.x,y1:prev.y,x2:x,y2:y,stroke:'#23466c','stroke-width':1.2}));const good=Math.abs(p.c)<limit;svg.append(good?sx('circle',{cx:x,cy:y,r:2,fill:'#174e8a'}):sx('path',{d:'M'+x+' '+(y-3)+'l3 3 -3 3 -3 -3z',fill:'#bd512b'}));prev={...p,x,y}}}svg.append(sx('text',{x:32,y:148,'font-size':9,fill:'currentColor'},seg?'0 s':freeClock(start)),sx('text',{x:325,y:148,'font-size':9,'text-anchor':'end',fill:'currentColor'},seg?span.toFixed(2)+' s':freeClock(start+span)));freeCursor(freeGuideClock&&!freeGuideClock.both?freeGuideClock.offset+Math.max(0,ctx.currentTime-freeGuideClock.begin):$('freeAudio').currentTime);}}
 for(const id of ['freeSpan','freeOffset'])$(id).addEventListener('input',()=>{const t=freeTakes.get(freeShown);if(t&&!bandExtractBusy)freeDraw(t)});
-function scheduleInferredReview(n,volume,offset,begin,end){
+function scheduleInferredReview(n,volume,offset,begin,end,peak=.42){
  const length=end-offset;if(length<=0||volume<=0)return;
- const osc=n.voice?.startsWith('inst:')?instrumentOscillator(ctx,n.target,n.midi,n.voice).source:synthOscillator(ctx,n.target,n.voice||'clarinet'),g=ctx.createGain(),stop=begin+length,edge=Math.min(.012,length/3),level=freeReviewGuideLevel(.42*volume);
+ const osc=n.voice?.startsWith('inst:')?instrumentOscillator(ctx,n.target,n.midi,n.voice).source:synthOscillator(ctx,n.target,n.voice||'clarinet'),g=ctx.createGain(),stop=begin+length,edge=Math.min(.012,length/3),level=freeReviewGuideLevel(peak*volume);
  g.gain.setValueAtTime(0,begin);g.gain.linearRampToValueAtTime(level,begin+edge);g.gain.setValueAtTime(level,stop-edge);g.gain.linearRampToValueAtTime(0,stop);
  osc.connect(g);g.connect(freeReviewGuideOutput());freeGuide.push(osc);osc.onended=()=>{osc.disconnect();g.disconnect();freeGuide=freeGuide.filter(v=>v!==osc)};osc.start(begin);osc.stop(stop);
 }
-function scheduleInferredTrack(t,volume,offset,begin,end){const step=t.duration>90?.08:.05,regions=[];for(const f of t.frames){const last=regions.at(-1);if(last&&Math.abs(last.target-f.target)<.001&&f.t-last.last<=step*1.6){last.end=Math.min(t.duration,f.t+step/2);last.last=f.t}else regions.push({...f,start:Math.max(0,f.t-step/2),end:Math.min(t.duration,f.t+step/2),last:f.t})}for(const n of regions){const a=Math.max(offset,n.start),b=Math.min(end,n.end);if(b>a)scheduleInferredReview(n,volume,a,begin+a-offset,b)}}
+function scheduleInferredTrack(t,volume,offset,begin,end,peak=.42){const step=t.duration>90?.08:.05,regions=[];for(const f of t.frames){const last=regions.at(-1);if(last&&Math.abs(last.target-f.target)<.001&&f.t-last.last<=step*1.6){last.end=Math.min(t.duration,f.t+step/2);last.last=f.t}else regions.push({...f,start:Math.max(0,f.t-step/2),end:Math.min(t.duration,f.t+step/2),last:f.t})}for(const n of regions){const a=Math.max(offset,n.start),b=Math.min(end,n.end);if(b>a)scheduleInferredReview(n,volume,a,begin+a-offset,b,peak)}}
 async function freePlay(both,offset=null){if(bandExtractBusy)return;
  const t=freeTakes.get(freeShown);if(!t)return;freeStopPlayback();const seg=selectedScaleSegment(t),end=seg?seg.end:t.duration;freeSegmentEnd=seg?end:null;offset=offset===null?(seg?.start||0):offset;const serial=freePlaySerial;freeStarting=true;const audio=$('freeAudio'),msg=$('utMixStatus');msg.textContent='再生準備中…';try{if(!initAudioFromTap())throw Error('音声を開始できません');const resume=ctx.resume();const mix=reviewMixSettings(t,both);both=mix.voice;offset=Math.max(seg?.start||0,Math.min(end-.001,offset));freeReviewVoiceLevel();if(both){audio.currentTime=offset;await Promise.all([resume,audio.play()]);offset=audio.currentTime}else await resume;if(serial!==freePlaySerial)return;
  // Group identical targets, so the waveform has no periodic 200ms envelope dips.
  const runs=[];for(const snap of t.timeline){const signature=JSON.stringify([snap.targets,snap.voice]);if(runs.at(-1)?.signature!==signature)runs.push({...snap,signature})}
- const begin=ctx.currentTime+.03;if(t.key==='scale'&&t.scaleSession){scheduleScaleReview(t,seg?.auto?{...mix,scale:false}:mix,offset,begin,end);if(seg?.auto&&mix.scale)scheduleInferredReview(seg,mix.scaleVol,offset,begin,end);else if(!seg&&t.scaleSession.guide==='off'&&mix.scale)scheduleInferredTrack(t,mix.scaleVol,offset,begin,end)}else if(seg?.auto){if(mix.guide)scheduleInferredReview(seg,mix.guideVol,offset,begin,end)}else if(mix.guide&&!t.timeline.some(p=>p.targets.length)&&t.frames.length){scheduleInferredTrack(t,mix.guideVol,offset,begin,end)}else if(mix.guide)for(let i=0;i<runs.length;i++){const r=runs[i],from=Math.max(offset,r.t),duration=Math.min(end,runs[i+1]?.t??t.duration)-from;if(!r.targets.length||duration<=0)continue;
+ const begin=ctx.currentTime+.03;if(t.key==='scale'&&t.scaleSession){scheduleScaleReview(t,seg?.auto?{...mix,scale:false}:mix,offset,begin,end);if(seg?.auto&&mix.scale)scheduleInferredReview(seg,mix.scaleVol,offset,begin,end,audioEngine.levels.reviewScale);else if(!seg&&t.scaleSession.guide==='off'&&mix.scale)scheduleInferredTrack(t,mix.scaleVol,offset,begin,end,audioEngine.levels.reviewScale)}else if(seg?.auto){if(mix.guide)scheduleInferredReview(seg,mix.guideVol,offset,begin,end)}else if(mix.guide&&!t.timeline.some(p=>p.targets.length)&&t.frames.length){scheduleInferredTrack(t,mix.guideVol,offset,begin,end)}else if(mix.guide)for(let i=0;i<runs.length;i++){const r=runs[i],from=Math.max(offset,r.t),duration=Math.min(end,runs[i+1]?.t??t.duration)-from;if(!r.targets.length||duration<=0)continue;
  for(const hz of r.targets){const osc=r.voice?.startsWith('inst:')?instrumentOscillator(ctx,hz,Math.round(69+12*Math.log2(hz/(r.ref||442))),r.voice).source:synthOscillator(ctx,hz,r.voice),g=ctx.createGain(),a=begin+from-offset,z=a+duration,edge=Math.min(.012,duration/3);g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(freeReviewGuideLevel(.34*mix.guideVol/r.targets.length),a+edge);g.gain.setValueAtTime(freeReviewGuideLevel(.34*mix.guideVol/r.targets.length),z-edge);g.gain.linearRampToValueAtTime(0,z);osc.connect(g);g.connect(freeReviewGuideOutput());osc.onended=()=>{osc.disconnect();g.disconnect();freeGuide=freeGuide.filter(n=>n!==osc)};freeGuide.push(osc);osc.start(a);osc.stop(z);}
  }
  freeGuideClock={begin,offset,both};freeStarting=false;msg.textContent='再生中：'+[both?'自分の演奏':'',mix.drone&&t.scaleSession?'持続音':'',mix.scale&&t.scaleSession?'音階':'',mix.click&&t.scaleSession?'クリック':'',mix.guide&&!t.scaleSession?'基準音':''].filter(Boolean).join(' ＋ ');freeCursorTick();}catch(e){if(serial===freePlaySerial){freeStopPlayback();msg.textContent='再生できません：'+e.message}}
@@ -4845,7 +4913,40 @@ setInterval(()=>{if(freeRec&&!freeEligible(freeRec.key))freeEnd();freeSync()},30
 
 function setupReviewMixer(t){const x=t.scaleSession;$('utScaleMix').hidden=!x;$('utGuideChoice').hidden=!!x;$('utReviewVoice').checked=true;$('utReviewGuide').checked=true;$('utReviewDrone').checked=!!x?.drones.length;$('utReviewScale').checked=!!x&&(x.guide!=='off'||t.frames.length>0);$('utReviewClick').checked=false;if(x)droneChoices($('utReviewNotes'),x.root,x.drones.length?x.drones.map(n=>n-x.root):[0]);$('utMixStatus').textContent='';}
 function reviewMixSettings(t,both){return {voice:both,voiceVol:+$('utVoiceVol').value/100,guide:$('utReviewGuide').checked,guideVol:+$('utGuideVol').value/100,drone:$('utReviewDrone').checked,scale:$('utReviewScale').checked,click:$('utReviewClick').checked,droneVol:+$('utDroneVol').value/100,scaleVol:+$('utScaleVol').value/100,clickVol:+$('utClickVol').value/100}}
-function scheduleScaleReview(t,m,offset,begin,end=t.duration){const x=t.scaleSession,origin=x.offset||0,beat=x.beat;function play(hz,a,b,vol,click=false){vol=freeReviewGuideLevel(vol);a=Math.max(a,offset);b=Math.min(b,end);if(b<=a||vol<=0)return;const n=click?ctx.createOscillator():instrumentOscillator(ctx,hz,Math.round(69+12*Math.log2(hz/x.ref)),x.voice).source;if(click)n.frequency.value=hz;const g=ctx.createGain(),st=begin+a-offset,en=begin+b-offset,e=Math.min(.01,(b-a)/3);g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(vol,st+e);g.gain.setValueAtTime(vol,en-e);g.gain.linearRampToValueAtTime(0,en);n.connect(g);g.connect(freeReviewGuideOutput());freeGuide.push(n);n.onended=()=>{n.disconnect();g.disconnect();freeGuide=freeGuide.filter(z=>z!==n)};n.start(st);n.stop(en)}const chosen=droneValues($('utReviewNotes')),notes=chosen.length?chosen:[0];if(m.drone)for(const i of notes)play(scaleHz(x.root+i,x.law,x.root,x.ref),origin,end,.50*m.droneVol/Math.max(1,notes.length));for(let i=Math.max(0,Math.floor((offset-origin)/beat));origin+i*beat<end-1e-6;i++){const a=origin+i*beat,j=i-x.count;if(m.click)play(i===0?1450:1050,a,a+.035,.18*m.clickVol,true);if(m.scale&&x.guide!=='off'&&j>=0&&(x.guide!=='once'||j<x.notes.length)){const midi=x.notes[j%x.notes.length];play(scaleHz(midi,x.law,x.root,x.ref),a,a+beat*.92,.46*m.scaleVol)}}}
+function scheduleScaleReview(t,m,offset,begin,end=t.duration){
+ const x=t.scaleSession,origin=x.offset||0,beat=x.beat;
+ function play(hz,a,b,volume){
+  const level=freeReviewGuideLevel(volume);
+  a=Math.max(a,offset);b=Math.min(b,end);
+  if(b<=a||level<=0)return;
+  const n=instrumentOscillator(ctx,hz,Math.round(69+12*Math.log2(hz/x.ref)),x.voice).source;
+  const g=ctx.createGain(),start=begin+a-offset,stop=begin+b-offset,edge=Math.min(.01,(b-a)/3);
+  g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(level,start+edge);
+  g.gain.setValueAtTime(level,stop-edge);g.gain.linearRampToValueAtTime(0,stop);
+  n.connect(g);g.connect(freeReviewGuideOutput());freeGuide.push(n);
+  n.onended=()=>{n.disconnect();g.disconnect();freeGuide=freeGuide.filter(other=>other!==n)};
+  n.start(start);n.stop(stop);
+ }
+ const chosen=droneValues($('utReviewNotes')),notes=chosen.length?chosen:[0],level=audioEngine.levels;
+ if(m.drone)for(const i of notes)play(scaleHz(x.root+i,x.law,x.root,x.ref),origin,end,level.reviewDrone*m.droneVol/notes.length);
+ for(let i=Math.max(0,Math.floor((offset-origin)/beat));origin+i*beat<end-1e-6;i++){
+  const a=origin+i*beat,j=i-x.count;
+  if(m.click){
+   const from=Math.max(a,offset),to=Math.min(a+.035,end);
+   if(to>from){
+    const voice=scheduleClick(begin+from-offset,{role:i===0?'accent':'beat',duration:.035,
+     offset:from-a,playFor:to-from,volume:freeReviewGuideLevel(level.reviewClick*m.clickVol)});
+    if(voice){
+     freeGuide.push(voice.osc);
+     voice.osc.addEventListener('ended',()=>{freeGuide=freeGuide.filter(other=>other!==voice.osc)},{once:true});
+    }
+   }
+  }
+  if(m.scale&&x.guide!=='off'&&j>=0&&(x.guide!=='once'||j<x.notes.length)){
+   const midi=x.notes[j%x.notes.length];play(scaleHz(midi,x.law,x.root,x.ref),a,a+beat*.92,level.reviewScale*m.scaleVol);
+  }
+ }
+}
 const historyHead=$('historyTitle');if(historyHead){const p=document.createElement('p');p.textContent='Ver.1.2.0 — HOME・操作配置・音色共通化・音階の複数持続音と振り返りミキサー';historyHead.parentElement.after(p);const q=document.createElement('p');q.textContent='Ver.1.2.1 — 振り返りの選択音源再生・持続音の修正';historyHead.parentElement.after(q);const r=document.createElement('p');r.textContent='Ver.1.2.2 — バージョン表示・更新検知、モード切替・音名表示・横画面の改善';historyHead.parentElement.after(r);const t=document.createElement('p');t.textContent='Ver.1.2.3 — HOMEの音階カードの名称・説明表示を修正';historyHead.parentElement.after(t);const u=document.createElement('p');u.textContent='Ver.1.2.4 — HOMEの五線譜・音階を統合、選択音から音階へ連携（単音・和音からは実音基準）';historyHead.parentElement.after(u);const v=document.createElement('p');v.textContent='Ver.1.2.5 — 音階の記譜調を主音と音階の種類による日本語表記に変更';historyHead.parentElement.after(v);const w=document.createElement('p');w.textContent='Ver.1.2.6 — モード間の実音高引き継ぎ・起動画面の表示時間延長・録音判定の初期値を精密に変更（授業は授業用）・授業への名称変更';historyHead.parentElement.after(w);const y=document.createElement("p");y.textContent="Ver.1.2.7 — 音階練習中の演奏位置自動スクロール・視覚カウントダウン";historyHead.parentElement.after(y);const z=document.createElement("p");z.textContent="Ver.1.2.8 — 音階の一音ごとの音程グラフ・詳細分析・部分再生";historyHead.parentElement.after(z);const a129=document.createElement("p");a129.textContent="Ver.1.2.9 — 全録音のサウンドチェック・入力過大警告・振り返り音量50％・再生音割れ対策";historyHead.parentElement.after(a129);const a1210=document.createElement("p");a1210.textContent="Ver.1.2.10 — 自由演奏の音区間自動検出・一音ごとの詳細グラフと基準音比較";historyHead.parentElement.after(a1210);const a1211=document.createElement("p");a1211.textContent="Ver.1.3.0 — 吹奏楽チューニング・録音開始の簡略化・入力レベル表示";historyHead.parentElement.after(a1211);const a131=document.createElement('p');a131.textContent='Ver.1.3.1 — 吹奏楽チューニングのHOME追加・楽器のタッチ選択・実音選択の修正';historyHead.parentElement.after(a131);const a132=document.createElement('p');a132.textContent='Ver.1.3.2 — 吹奏楽チューニングの初期音域調整・楽器選択で自動再生・再生中の音程／オクターブ切替・コントラバスA・マイクの許可設定とLINE内ブラウザへの案内';historyHead.parentElement.after(a132);const a133=document.createElement('p');a133.textContent='Ver.1.3.3 — 吹奏楽チューニングの主要木管楽器にソプラノサックスを追加';historyHead.parentElement.after(a133);const a134=document.createElement('p');a134.textContent='Ver.1.3.4 — 全モードの初期再生音量を80％に統一（メトロノームの未使用リズムはOFF）';historyHead.parentElement.after(a134);const a135=document.createElement('p');a135.textContent='Ver.1.3.5 — 吹奏楽チューニングの録音操作を楽器選択直後に配置・大型化';historyHead.parentElement.after(a135);const a136=document.createElement('p');a136.textContent='Ver.1.3.6 — 録音対応モードすべてで録音・振り返り操作を上部へ配置し、大型化・表示統一';historyHead.parentElement.after(a136);const a137=document.createElement('p');a137.textContent='Ver.1.3.7 — 録音時の基準音切替・対象音の限定・振り返り操作・音階の録音配置改善';historyHead.parentElement.after(a137)}
 const mixer=document.createElement('details');mixer.className='ut-details';mixer.innerHTML=`<summary>再生音源・音量ミキサー</summary><label><input type="checkbox" id="utReviewVoice" checked> 自分の演奏</label><input aria-label="演奏音量" id="utVoiceVol" type="range" min="0" max="100" value="80"><div id="utGuideChoice"><label><input type="checkbox" id="utReviewGuide" checked> 基準音</label><input aria-label="基準音量" id="utGuideVol" type="range" min="0" max="100" value="80"></div><div id="utScaleMix"><label><input type="checkbox" id="utReviewDrone"> 持続音（複数選択可）</label><div id="utReviewNotes" class="ut-notes"></div><input aria-label="持続音量" id="utDroneVol" type="range" min="0" max="100" value="80"><label><input type="checkbox" id="utReviewScale"> 音階の模範音</label><input aria-label="音階音量" id="utScaleVol" type="range" min="0" max="100" value="80"><label><input type="checkbox" id="utReviewClick"> メトロノーム</label><input aria-label="クリック音量" id="utClickVol" type="range" min="0" max="100" value="80"></div><button id="utMixPlay" type="button">▶ 選択した音源で再生</button><p id="utMixStatus" role="status"></p>`;$('freeAudio').after(mixer);for(const id of ['utVoiceVol','utGuideVol','utDroneVol','utScaleVol','utClickVol']){const input=$(id),out=document.createElement('output');out.textContent=input.value+'%';input.after(out);input.addEventListener('input',()=>{out.textContent=input.value+'%'})}$('utVoiceVol').addEventListener('input',freeReviewVoiceLevel);$('utMixPlay').onclick=()=>{const t=freeTakes.get(freeShown);if(!t)return;if(!$('utReviewVoice').checked&&!(t.scaleSession?['utReviewDrone','utReviewScale','utReviewClick'].some(id=>$(id).checked):$('utReviewGuide').checked)){$('utMixStatus').textContent='再生する音源を選択してください。';return}if(t.scaleSession&&$('utReviewDrone').checked&&!droneValues($('utReviewNotes')).length)$('utReviewNotes').querySelector('input').checked=true;freePlay($('utReviewVoice').checked)};
 function foldNodes(nodes,title){nodes=nodes.filter(Boolean);if(!nodes.length)return;const d=document.createElement('details');d.className='ut-details';const sum=document.createElement('summary');sum.textContent=title;d.append(sum);nodes[0].before(d);for(const n of nodes)d.append(n);return d}
@@ -4855,7 +4956,7 @@ for(const id of ['staffPanel','readingPanel','earPanel']){const el=$(id);const c
 foldNodes([$('songTimbre').parentElement,$('songOctave').parentElement],'楽器・音色／音域設定');const songRec=$('songRecordStart').closest('.song-record-row');if(songRec)document.querySelector('#songPanel > .song-toolbar').after(songRec);
 document.querySelector('#homePanel [data-screen="staff"]').onclick=()=>{goToScreen('staff');setScaleMode(false)};
 for(const id of ['staffInstrument','quizInstrument','earInstrument']){const el=$(id);if(!el)continue;const groups=[...el.querySelectorAll('optgroup')],wood=groups.find(g=>g.label==='木管楽器');for(const g of groups)if(/サク|サックス/.test(g.label)&&wood){for(const o of [...g.children])wood.append(o);g.remove()}}
-for(const id of ['timbre','staffTimbre','songTimbre','quizTimbre','earTimbre']){const el=$(id);if(!el)continue;const b=document.createElement('button');b.type='button';b.textContent='試聴';b.className='ut-preview';b.onclick=()=>{if(!initAudioFromTap())return;const voice=id==='timbre'&&songView?songTimbreChoice:el.value==='auto'?instrumentVoiceFor($(id==='earTimbre'?'earInstrument':id==='quizTimbre'?'quizInstrument':'staffInstrument').value):el.value;const n=synthOscillator(ctx,referenceHz,voice),g=ctx.createGain(),a=ctx.currentTime;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.18,a+.025);g.gain.setValueAtTime(.18,a+.55);g.gain.linearRampToValueAtTime(0,a+.65);n.connect(g);g.connect(ctx.destination);n.start(a);n.stop(a+.66);n.onended=()=>{n.disconnect();g.disconnect()}};el.after(b)}
+for(const id of ['timbre','staffTimbre','songTimbre','quizTimbre','earTimbre']){const el=$(id);if(!el)continue;const b=document.createElement('button');b.type='button';b.textContent='試聴';b.className='ut-preview';b.onclick=()=>{if(!initAudioFromTap())return;const voice=id==='timbre'&&songView?songTimbreChoice:el.value==='auto'?instrumentVoiceFor($(id==='earTimbre'?'earInstrument':id==='quizTimbre'?'quizInstrument':'staffInstrument').value):el.value;const n=synthOscillator(ctx,referenceHz,voice),g=ctx.createGain(),a=ctx.currentTime;g.gain.setValueAtTime(0,a);g.gain.linearRampToValueAtTime(.18,a+.025);g.gain.setValueAtTime(.18,a+.55);g.gain.linearRampToValueAtTime(0,a+.65);n.connect(g);g.connect(playbackMix.output);n.start(a);n.stop(a+.66);n.onended=()=>{n.disconnect();g.disconnect()}};el.after(b)}
 
 (function(){
  const nav=document.querySelector('.mode-nav');if(!nav)return;
@@ -5032,9 +5133,9 @@ function recordCountIn(beat,valid,beats=4,accents=[beats]){return new Promise(re
  let timer,done=false,last=0,voice=null,paused=false,start=ctx.currentTime;
  beat=Math.max(.05,Number(beat)||.75);beats=Math.max(1,Math.floor(Number(beats)||4));
  const number=$('utCountNumber'),toggle=$('utCountSkip'),status=$('utCountStatus');
- function stopVoice(){if(voice){try{voice.stop()}catch{}voice=null}}
+ function stopVoice(){if(voice){try{voice.osc.stop()}catch{}voice=null}}
  function finish(ok){if(done)return;done=true;clearInterval(timer);stopVoice();countDialog.oncancel=null;toggle.onclick=null;$('utCountCancel').onclick=null;countDialog.classList.remove('ut-count-accent','ut-count-paused');countDialog.close();resolve(ok)}
- function tick(){if(!valid()){finish(false);return}if(paused)return;const n=countInBeat(ctx.currentTime-start,beat,beats);if(!n){finish(true);return}if(n!==last){last=n;number.textContent=String(n);const accent=accents.includes(beats-n+1);countDialog.classList.toggle('ut-count-accent',accent);try{const now=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();voice=o;o.frequency.value=accent?1450:1050;g.gain.setValueAtTime(.12,now);g.gain.exponentialRampToValueAtTime(.0001,now+.035);o.connect(g);g.connect(ctx.destination);o.onended=()=>{o.disconnect();g.disconnect();if(voice===o)voice=null};o.start(now);o.stop(now+.04)}catch{}}}
+ function tick(){if(!valid()){finish(false);return}if(paused)return;const n=countInBeat(ctx.currentTime-start,beat,beats);if(!n){finish(true);return}if(n!==last){last=n;number.textContent=String(n);const accent=accents.includes(beats-n+1);countDialog.classList.toggle('ut-count-accent',accent);try{voice=scheduleClick(ctx.currentTime,{role:accent?'accent':'beat',duration:.035,volume:.80})}catch{}}}
  function render(){toggle.textContent=paused?'カウント再開':'カウント停止';toggle.setAttribute('aria-pressed',String(paused));status.textContent=paused?'カウント一時停止中':'録音前のカウントイン';countDialog.classList.toggle('ut-count-paused',paused);countDialog.classList.remove('ut-count-accent');if(paused)number.textContent='—'}
  toggle.onclick=()=>{if(done)return;if(!valid()){finish(false);return}paused=!paused;stopVoice();if(!paused){start=ctx.currentTime;last=0}render();if(!paused)tick()};
  $('utCountCancel').onclick=()=>finish(false);countDialog.oncancel=e=>{e.preventDefault();finish(false)};
@@ -5404,7 +5505,12 @@ const rhythm=(()=>{
  }
  function audioVoice(freq,when,length,amp,shape='sine',held=false){const osc=ctx.createOscillator(),g=ctx.createGain();osc.type=shape;osc.frequency.setValueAtTime(freq,when);const edge=Math.min(.006,length*.15);g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(amp,when+edge);if(!held){const end=when+length;g.gain.setValueAtTime(amp,Math.max(when+edge,end-edge));g.gain.linearRampToValueAtTime(0,end);}
   osc.connect(g);g.connect(master);const node={osc,g};nodes.add(node);osc.onended=()=>{nodes.delete(node);try{osc.disconnect();g.disconnect()}catch{}};osc.start(when);if(!held)osc.stop(when+length+.005);return node;}
- function click(when,accent){audioVoice(accent?1320:900,when,.045,accent?.65:.43)}
+ function click(when,accent){
+  const voice=scheduleClick(when,{role:accent?'accent':'beat'});
+  if(!voice)return;
+  const node={osc:voice.osc,g:voice.gain};nodes.add(node);
+  voice.osc.addEventListener('ended',()=>nodes.delete(node),{once:true});
+ }
  function soundInterval(start,end,origin,freq=520,amp=.48){const len=end-start;if(len<=.004)return;audioVoice(freq,origin+start,Math.max(.009,len-Math.min(.008,len*.08)),amp,'triangle')}
  function audioPerfTime(audioTime){try{const t=ctx.getOutputTimestamp?.();if(t&&t.contextTime>0&&t.performanceTime>0&&Math.abs(t.performanceTime-performance.now())<2000)return t.performanceTime+(audioTime-t.contextTime)*1000;}catch{}return performance.now()+(audioTime-ctx.currentTime+(ctx.outputLatency||ctx.baseLatency||0))*1000;}
  function eventTime(e){let t=Number(e.timeStamp);if(t>1e12)t-=performance.timeOrigin;return Number.isFinite(t)&&Math.abs(t-performance.now())<5000?t:performance.now()}
@@ -6126,6 +6232,7 @@ addReleaseHistory("Ver.1.4.24（Build 172） — リズムの譜面に、単体�
 addReleaseHistory("Ver.1.4.25（Build 173） — 音楽教材に「演奏のサイクル」を追加。小学生版・通常版の切替、図の拡大・授業提示、A3横の各版と両面印刷用の原本PDF、版別URL・QR共有に対応。");
 addReleaseHistory("Ver.1.5.0（Build 174） — ULTRA BASICSの基礎合奏練習を追加。全13カテゴリーの通し・範囲練習、キーボードと既存メトロノームの同期、授業提示、端末内録音・課題共有に対応。");
 addReleaseHistory("Ver.1.5.1（Build 175） — ULTRA BASICSに指揮者用スコアを収録。目次・カテゴリー・小節から該当のページへ移動でき、任意の自動ページ送り、スワイプとピンチ操作、原本PDFの保存・印刷に対応。");
+addReleaseHistory("Ver.1.5.2（Build 176） — 全モードのクリック音源と再生出力を共通化。ウッドブロック風とクラベス風を追加し、従来の電子音と基準音・和音を重ねて試聴できる。クリックと基準音の音量を独立させた。");
 // END GENERATED RELEASE HISTORY
 
 function enterMaterialPractice(){
@@ -6192,7 +6299,7 @@ function loadBasics(){
    click(when,tick,measure,count,mix,step){
     const beats=measure.denominator===8&&measure.numerator===6?6:measure.numerator;
     const plan=metroClickPlan(count?tick%(beats*metroTicksPerBeat(beats)):tick,mix,beats);
-    return plan?metroClick(when,plan,step,ctx):null;
+    return plan?metroClick(when,plan,step):null;
    },
    metroMount(host){
     if(!basicsMetroState){

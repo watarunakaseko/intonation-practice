@@ -676,7 +676,7 @@ export function mount(host, score, conductor, api) {
   });
 
   return {
-    capture,describe,restore,leaveTask,leave,render,
+    capture,describe,restore,leaveTask,leave,render,playing,
     tempo(bpm){
       settings.bpm=bpm;playback?.retime(bpm);render();
     },
