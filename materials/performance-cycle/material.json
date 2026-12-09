@@ -1,0 +1,51 @@
+{
+  "title": "演奏のサイクル",
+  "summary": "楽譜の把握、音のイメージ、演奏の準備、演奏、聴いて確かめるという、演奏活動のサイクルを理解するための教材です。",
+  "updated": "2026-12-09",
+  "coverPage": 2,
+  "thumbnail": {
+    "src": "thumbnail.webp",
+    "alt": "演奏のサイクルの図",
+    "width": 600,
+    "height": 424
+  },
+  "defaultEdition": "standard",
+  "pdf": "original.pdf",
+  "duplex": {
+    "label": "両面印刷用",
+    "instructions": "A3・横向き・両面印刷（短辺とじ）。1ページ目は小学生版、2ページ目は通常版です。"
+  },
+  "pages": [
+    {
+      "edition": "elementary",
+      "title": "小学生版",
+      "pdf": "elementary.pdf",
+      "illustrations": [
+        {
+          "src": "elementary.webp",
+          "alt": "演奏のサイクル（小学生版）。楽譜を読み取る、音をイメージする、演奏の準備をする、演奏する、聴いて確かめる。演奏する段階と聴いて確かめる段階、聴いて確かめる段階と楽譜の段階が重なる図。",
+          "width": 3572,
+          "height": 2526
+        }
+      ]
+    },
+    {
+      "edition": "standard",
+      "title": "通常版",
+      "pdf": "standard.pdf",
+      "illustrations": [
+        {
+          "src": "standard.webp",
+          "alt": "演奏のサイクル（通常版）。楽譜を把握する、音をイメージする、演奏の準備をする、演奏する、聴いて確かめる。演奏する段階と聴いて確かめる段階、聴いて確かめる段階と楽譜の段階が重なる図。",
+          "width": 2382,
+          "height": 1684
+        }
+      ]
+    }
+  ],
+  "pdfPageSize": [
+    1190.55,
+    841.89
+  ],
+  "revision": "a3-ruby-fixed"
+}

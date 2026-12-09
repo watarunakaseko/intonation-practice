@@ -24,11 +24,13 @@
   </section>
   <section id="reader" aria-labelledby="page-title" hidden>
    <div class="reader-tools">
+    <div id="edition-switch" role="group" aria-label="教材の版" hidden></div>
     <button id="toc-open" type="button">目次</button>
     <button id="present" type="button" aria-pressed="false">授業提示</button>
     <button id="share-open" type="button">共有</button>
     <a id="pdf-view" target="_blank" rel="noopener">原本PDF・印刷</a>
     <a id="pdf-save" download>PDFを保存</a>
+    <button id="pdf-open" type="button" hidden>PDF保存・印刷</button>
    </div>
    <article id="lesson">
     <header>
@@ -60,15 +62,25 @@
   <ol id="chapter-list"></ol>
  </dialog>
  <dialog id="art-view" aria-label="イラストの拡大表示">
-  <div class="dialog-head"><p>イラスト</p><form method="dialog"><button aria-label="拡大表示を閉じる">閉じる</button></form></div>
-  <img alt="">
+  <div class="dialog-head"><p id="art-title">イラスト</p><form method="dialog"><button aria-label="拡大表示を閉じる">閉じる</button></form></div>
+  <div id="zoom-tools" role="group" aria-label="拡大表示の操作" hidden>
+   <button id="zoom-out" type="button" aria-label="縮小">−</button><button id="zoom-reset" type="button">全体に戻す</button><button id="zoom-in" type="button" aria-label="拡大">＋</button>
+  </div>
+  <div id="art-viewport"><img alt="" draggable="false"></div>
  </dialog>
  <dialog id="share" aria-labelledby="share-title">
   <div class="dialog-head"><h2 id="share-title">このページを共有</h2><form method="dialog"><button aria-label="共有を閉じる">閉じる</button></form></div>
+  <label id="share-target-label" for="share-target" hidden>共有する内容</label><select id="share-target" hidden></select>
   <img id="qr-image" width="185" height="185" alt="この教材ページのQRコード">
   <p id="qr-error" role="status" hidden>QRコードを表示できませんでした。共有URLをご利用ください。</p>
   <label for="share-url">共有URL</label><input id="share-url" type="url" readonly>
   <button id="copy" type="button">URLをコピー</button><p id="copy-status" role="status"></p>
+  <a id="qr-save" class="dialog-link" download>QRコードを保存</a>
+ </dialog>
+ <dialog id="print" aria-labelledby="print-title">
+  <div class="dialog-head"><h2 id="print-title">PDF保存・印刷</h2><form method="dialog"><button aria-label="PDFの選択を閉じる">閉じる</button></form></div>
+  <ul id="pdf-options"></ul>
+  <p id="print-settings"></p>
  </dialog>
 </body>
 </html>

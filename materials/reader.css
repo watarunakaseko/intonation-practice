@@ -7,7 +7,7 @@ h1{font-size:clamp(1.55rem,4vw,2.55rem);line-height:1.33}
 h2{font-size:1.24rem;line-height:1.45}
 button,a{touch-action:manipulation}
 :focus-visible{outline:3px solid #0060cc;outline-offset:3px}
-button,.topbar a:not(.brand),.reader-tools a,.related a,.open-material{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:6px 12px;border:1px solid #809ab5;border-radius:8px;background:white;color:#174575;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
+button,.topbar a:not(.brand),.reader-tools a,.related a,.open-material,.dialog-link{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:6px 12px;border:1px solid #809ab5;border-radius:8px;background:white;color:#174575;font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
 button:disabled{opacity:.48;cursor:default}
 button:hover:not(:disabled),.reader-tools a:hover,.related a:hover{background:#edf5ff}
 .topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:8px max(12px,calc((100vw - 1176px)/2));background:#f9fbfd;border-bottom:1px solid var(--line)}
@@ -62,3 +62,32 @@ dialog::backdrop{background:#132337aa}
 @media print{.topbar,.reader-tools,.pagination,.related,.art-button span,dialog{display:none!important}body{background:white}main{padding:0}#lesson{border:0}}
 
 .lesson-quotes:not(:empty){display:grid;gap:9px;margin-top:12px}
+#edition-switch,#zoom-tools,.pdf-actions{display:flex;flex-wrap:wrap;gap:6px}
+#edition-switch button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
+#edition-switch button[aria-pressed=true]::before{content:'✓';margin-right:6px}
+.edition-view #edition-switch{flex-basis:100%}
+.edition-view .spread{grid-template-columns:minmax(0,1fr)}
+.edition-view #lesson{padding:clamp(9px,2vw,18px);background:white;border-color:var(--line);color:var(--ink)}
+.edition-view :is(#page-kicker,#page-number,.pagination){display:none}
+.edition-view :is(#lesson-text,#page-subtitle,#source-note):empty{display:none}
+.edition-view .art-button{background:white;border-color:var(--line)}
+#art-view.zoom-enabled{width:min(98vw,1440px);max-height:96dvh;padding:10px;overflow:auto}
+#zoom-tools{margin-bottom:7px}
+.zoom-enabled #art-viewport{position:relative;display:flex;overflow:auto;overscroll-behavior:contain;touch-action:none;height:calc(96dvh - 134px);min-height:90px;background:#edf2f7;cursor:grab}
+#art-view.zoom-enabled img{flex:none;max-width:none;max-height:none;user-select:none;pointer-events:none}
+.zoom-enabled #art-viewport:active{cursor:grabbing}
+#share-target{width:100%;padding:6px 8px;margin:3px 0 8px;border:1px solid #809ab5;border-radius:7px;background:white;color:inherit;font:inherit}
+#copy-status:empty{display:none}
+#qr-save{margin:6px 0 0}
+#pdf-options{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:8px}
+#pdf-options li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+#print-settings{color:var(--muted)}
+.edition-view.presentation main{display:flex;width:100%;max-width:none;height:100dvh;padding:5px}
+.edition-view.presentation :is(.topbar,#lesson header,#share-open,#pdf-open,.art-button span,#source-note){display:none}
+.edition-view.presentation #reader{flex:1;min-width:0;display:flex;flex-direction:column}
+.edition-view.presentation .reader-tools{margin-bottom:4px}
+.edition-view.presentation #edition-switch{flex-basis:auto}
+.edition-view.presentation #lesson{flex:1;min-height:0;border:0;padding:0;background:#edf2f7}
+.edition-view.presentation :is(.spread,.illustrations,.art-button){height:100%;min-height:0}
+.edition-view.presentation .art-button{border:0;background:transparent}
+.edition-view.presentation .art-button img{height:100%;object-fit:contain}

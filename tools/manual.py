@@ -185,28 +185,51 @@ def sync_materials(model):
         pages = data["pages"]
         if not pages or not 1 <= data["coverPage"] <= len(pages):
             raise ValueError(f"Invalid material pages or cover: {key}")
+        editions = data.get("defaultEdition")
+        if editions:
+            names = [page.get("edition", "") for page in pages]
+            if (editions not in names or len(names) != len(set(names)) or "material" in names or
+                    any(not isinstance(name, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) for name in names) or
+                    any(len(page.get("illustrations", [])) != 1 for page in pages) or not data.get("thumbnail")):
+                raise ValueError(f"Invalid material editions, thumbnail or illustrations: {key}")
 
         resources = [art["src"] for page in pages for art in page.get("illustrations", [])]
-        if data.get("pdf"):
-            resources.append(data["pdf"])
+        if data.get("thumbnail"):
+            resources.append(data["thumbnail"]["src"])
+        pdfs = {data["pdf"]: len(pages)} if data.get("pdf") else {}
+        if editions:
+            pdfs.update({page["pdf"]: 1 for page in pages if page.get("pdf")})
+        resources.extend(pdfs)
         for resource in resources:
             if (not re.fullmatch(r"(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+", resource)
                     or not (folder / resource).is_file()):
                 raise ValueError(f"Missing or invalid material resource: {key}/{resource}")
-        if data.get("pdf"):
-            doc = PdfReader(folder / data["pdf"])
-            if len(doc.pages) != len(pages):
-                raise ValueError(f"Web and PDF page counts differ for {key}")
+        for file, count in pdfs.items():
+            doc = PdfReader(folder / file)
+            if len(doc.pages) != count:
+                raise ValueError(f"Web and PDF page counts differ for {key}/{file}")
             for page in doc.pages:
+                if "pdfPageSize" in data:
+                    width, height = data["pdfPageSize"]
+                    if (abs(float(page.mediabox.width) - width) > 1 or
+                            abs(float(page.mediabox.height) - height) > 1 or page.rotation != 0):
+                        raise ValueError(f"Incorrect paper size or rotation for {key}/{file}")
                 for entry in page.get("/Annots", []):
                     uri = entry.get_object().get("/A", {}).get("/URI")
                     if uri and not str(uri).startswith(model["appUrl"]):
                         raise ValueError(f"External link in material PDF: {key}")
+        targets = [("material", f"{url}?id={key}", data["title"])] if editions else []
         for number, page in enumerate(pages, 1):
-            if not page["title"].strip() or not page["blocks"]:
+            if not page["title"].strip() or not (editions or page["blocks"]):
                 raise ValueError(f"Material title or text missing: {key}/{number}")
-            svg = qr(f"{url}?id={key}&page={number}", f"{data['title']} {number}ページ")
-            outputs[folder / "qr" / f"{number}.svg"] = svg.replace("<svg ", f'<svg xmlns="{SVG_NAMESPACE}" ', 1).encode()
+            if editions:
+                edition = page["edition"]
+                targets.append((edition, f"{url}?id={key}&edition={edition}", f"{data['title']} {page['title']}"))
+            else:
+                targets.append((number, f"{url}?id={key}&page={number}", f"{data['title']} {number}ページ"))
+        for name, target, label in targets:
+            svg = qr(target, label)
+            outputs[folder / "qr" / f"{name}.svg"] = svg.replace("<svg ", f'<svg xmlns="{SVG_NAMESPACE}" ', 1).encode()
     return outputs
 
 

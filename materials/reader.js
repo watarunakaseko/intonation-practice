@@ -47,25 +47,28 @@ async function load(id) {
   return cache.get(id);
 }
 
-function readerUrl(id, number, base = catalog) {
+function readerUrl(id, selection, base = catalog) {
   const url = new URL(base);
   url.searchParams.set('id', id);
-  if (number) url.searchParams.set('page', String(number));
+  if (selection) url.searchParams.set(typeof selection === 'number' ? 'page' : 'edition', selection);
   return url;
 }
 
-function storage(id, value) {
-  const key = 'ultra-tune:material-page:' + id;
+function storage(id, type, value) {
+  const key = 'ultra-tune:material-' + type + ':' + id;
   try {
     if (value !== undefined) localStorage.setItem(key, String(value));
-    else return Number(localStorage.getItem(key));
+    else return localStorage.getItem(key);
   } catch {}
-  return 0;
+}
+
+function materialAsset(book, path) {
+  return asset(book.id, path, book.revision || book.updated);
 }
 
 function picture(book, art, lazy = false) {
   const image = el('img');
-  image.src = asset(book.id, art.src, book.updated).href;
+  image.src = materialAsset(book, art.src).href;
   image.alt = art.alt;
   image.width = art.width;
   image.height = art.height;
@@ -74,14 +77,92 @@ function picture(book, art, lazy = false) {
   return image;
 }
 
+const artDialog = get('art-view');
+const viewport = get('art-viewport');
+const zoomImage = viewport.querySelector('img');
+const pointers = new Map();
+let zoom = 1, artwork;
+
+function openArtwork(image, art) {
+  const diagram = !!material.defaultEdition;
+  artwork = diagram ? art : undefined;
+  zoom = 1;
+  artDialog.classList.toggle('zoom-enabled', diagram);
+  get('zoom-tools').hidden = !diagram;
+  get('art-title').textContent = diagram ? material.title : 'イラスト';
+  viewport.tabIndex = diagram ? 0 : -1;
+  if (diagram) {
+    viewport.setAttribute('role', 'region');
+    viewport.setAttribute('aria-label', '拡大した教材');
+  } else {
+    viewport.removeAttribute('role');
+    viewport.removeAttribute('aria-label');
+  }
+  zoomImage.src = image.src;
+  zoomImage.alt = image.alt;
+  artDialog.showModal();
+  if (diagram) setZoom(1);
+}
+
+function setZoom(value, anchor = {x:viewport.clientWidth / 2,y:viewport.clientHeight / 2}, destination = anchor) {
+  const x = (viewport.scrollLeft + anchor.x - zoomImage.offsetLeft) / (zoomImage.offsetWidth || 1);
+  const y = (viewport.scrollTop + anchor.y - zoomImage.offsetTop) / (zoomImage.offsetHeight || 1);
+  zoom = Math.max(1, Math.min(5, value));
+  const width = Math.min(viewport.offsetWidth, viewport.offsetHeight * artwork.width / artwork.height) * zoom;
+  zoomImage.style.width = `${width}px`;
+  zoomImage.style.height = `${width * artwork.height / artwork.width}px`;
+  viewport.scrollLeft = x * zoomImage.offsetWidth + zoomImage.offsetLeft - destination.x;
+  viewport.scrollTop = y * zoomImage.offsetHeight + zoomImage.offsetTop - destination.y;
+  get('zoom-out').disabled = zoom === 1;
+  get('zoom-in').disabled = zoom === 5;
+}
+
+function pointerCenter() {
+  const [first, second] = pointers.values();
+  return second ? {x:(first.x + second.x) / 2,y:(first.y + second.y) / 2,
+    distance:Math.hypot(first.x - second.x, first.y - second.y)} : first;
+}
+
+function pointerLocation(event) {
+  const box = viewport.getBoundingClientRect();
+  return {x:event.clientX - box.left,y:event.clientY - box.top};
+}
+
+viewport.addEventListener('pointerdown', event => {
+  if (!artwork || event.button !== 0 || pointers.size === 2) return;
+  pointers.set(event.pointerId, pointerLocation(event));
+  viewport.setPointerCapture(event.pointerId);
+});
+viewport.addEventListener('pointermove', event => {
+  if (!pointers.has(event.pointerId)) return;
+  const before = pointerCenter();
+  pointers.set(event.pointerId, pointerLocation(event));
+  const after = pointerCenter();
+  if (before.distance > 0) setZoom(zoom * after.distance / before.distance, before, after);
+  else viewport.scrollBy(before.x - after.x, before.y - after.y);
+});
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  viewport.addEventListener(name, event => pointers.delete(event.pointerId));
+}
+get('zoom-out').onclick = () => setZoom(zoom / 1.5);
+get('zoom-in').onclick = () => setZoom(zoom * 1.5);
+get('zoom-reset').onclick = () => setZoom(1);
+window.addEventListener('resize', () => { if (artDialog.open && artwork) setZoom(zoom); });
+artDialog.addEventListener('close', () => {
+  pointers.clear();
+  artwork = undefined;
+  zoomImage.removeAttribute('src');
+  zoomImage.removeAttribute('style');
+});
+
 function makeCard(book) {
   const card = el('article', '', 'material-card');
-  const cover = picture(book, book.pages[book.coverPage - 1].illustrations[0], true);
+  const cover = picture(book, book.thumbnail || book.pages[book.coverPage - 1].illustrations[0], true);
   cover.className = 'cover-img';
   const body = el('div', '', 'material-card-body');
-  const meta = [book.englishTitle, book.pages.length + 'ページ'].filter(Boolean).join(' ｜ ');
+  const meta = [book.englishTitle, book.defaultEdition ? book.pages.map(p => p.title).join('・') : book.pages.length + 'ページ'].filter(Boolean).join(' ｜ ');
   body.append(el('p', meta, 'catalog-meta'), el('h2', book.title), el('p', book.summary));
-  const resume = storage(book.id);
+  const resume = Number(storage(book.id, 'page'));
   const button = el('a', resume > 1 && resume <= book.pages.length ? resume + 'ページから読む' : '教材を読む', 'open-material');
   button.href = readerUrl(book.id).href;
   body.append(button);
@@ -100,13 +181,7 @@ function renderIllustrations(current) {
     const image = picture(material, art);
     button.append(image, el('span', '拡大'));
     button.setAttribute('aria-label', art.alt + 'を拡大');
-    button.onclick = () => {
-      const dialog = get('art-view');
-      const large = dialog.querySelector('img');
-      large.src = image.src;
-      large.alt = image.alt;
-      dialog.showModal();
-    };
+    button.onclick = () => openArtwork(image, art);
     return button;
   }));
 }
@@ -138,32 +213,53 @@ function display(number, push = false) {
   if (!material || !Number.isInteger(number) || number < 1 || number > material.pages.length) return;
   page = number;
   const current = material.pages[page - 1];
-  const url = readerUrl(material.id, page);
+  const url = readerUrl(material.id, current.edition || page);
   if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url);
-  storage(material.id, page);
+  if (current.edition) {
+    if (push) storage(material.id, 'edition', current.edition);
+    for (const [i, button] of [...get('edition-switch').children].entries()) {
+      button.setAttribute('aria-pressed', String(i + 1 === page));
+    }
+  } else storage(material.id, 'page', page);
   document.title = current.title + ' | ULTRA TUNE 音楽教材';
   get('page-kicker').textContent = material.kicker || material.title;
   const count = String(page).padStart(2, '0') + ' / ' + material.pages.length;
   get('page-number').textContent = count;
   get('toc-bottom').textContent = count;
-  get('page-title').textContent = current.title;
+  get('page-title').textContent = current.edition ? material.title : current.title;
   get('page-subtitle').textContent = current.subtitle || '';
   get('source-note').textContent = material.footer || '';
   get('previous').disabled = page === 1;
   get('next').disabled = page === material.pages.length;
   renderIllustrations(current);
-  get('lesson-text').replaceChildren(...current.blocks.filter(b=>b.kind!=='quote').map(renderBlock));
-  get('lesson-quotes').replaceChildren(...current.blocks.filter(b=>b.kind==='quote').map(renderBlock));
+  const blocks = current.blocks || [];
+  get('lesson-text').replaceChildren(...blocks.filter(b=>b.kind!=='quote').map(renderBlock));
+  get('lesson-quotes').replaceChildren(...blocks.filter(b=>b.kind==='quote').map(renderBlock));
   renderPractice(current);
-  const pdf = material.pdf ? asset(material.id, material.pdf, material.updated).href : '';
+  const pdf = material.pdf && !current.edition ? materialAsset(material, material.pdf).href : '';
   for (const id of ['pdf-view', 'pdf-save']) {
     get(id).hidden = !pdf;
     if (pdf) get(id).href = pdf;
   }
-  if (push) {
+  if (push && !current.edition) {
     get('page-title').focus({preventScroll:true});
     window.scrollTo(0, 0);
   }
+}
+
+function configureReader(book) {
+  const editions = !!book?.defaultEdition;
+  document.body.classList.toggle('edition-view', editions);
+  get('toc-open').hidden = editions;
+  get('pdf-open').hidden = !editions || !(book.pdf || book.pages.some(p => p.pdf));
+  const switcher = get('edition-switch');
+  switcher.hidden = !editions;
+  switcher.replaceChildren(...(editions ? book.pages.map((p,i) => {
+    const button = el('button', p.title);
+    button.type = 'button';
+    button.onclick = () => display(i + 1, true);
+    return button;
+  }) : []));
 }
 
 function navigate(offset) {
@@ -196,8 +292,14 @@ async function openRoute() {
     if (id && ids.includes(id)) {
       const next = await load(id);
       if (ticket !== request) return;
+      if (material?.id !== next.id) configureReader(next);
       material = next;
-      const number = requestedPage === null ? storage(id) : Number(requestedPage);
+      let number = Number(requestedPage ?? storage(id, 'page'));
+      if (next.defaultEdition) {
+        const choices = [params.get('edition'), next.pages[number - 1]?.edition, storage(id, 'edition'), next.defaultEdition];
+        const edition = choices.find(value => next.pages.some(p => p.edition === value));
+        number = next.pages.findIndex(p => p.edition === edition) + 1;
+      }
       get('reader').hidden = false;
       get('catalog').hidden = true;
       get('catalog-link').hidden = false;
@@ -206,6 +308,7 @@ async function openRoute() {
       const books = await Promise.all(ids.map(load));
       if (ticket !== request) return;
       material = null;
+      configureReader(null);
       get('catalog').hidden = false;
       get('reader').hidden = true;
       get('catalog-link').hidden = true;
@@ -232,16 +335,35 @@ get('present').onclick = () => {
   get('present').setAttribute('aria-pressed', String(on));
   get('present').textContent = on ? '授業提示を終了' : '授業提示';
 };
-get('share-open').onclick = () => {
-  get('share-url').value = readerUrl(material.id, page, publicCatalog).href;
+function showShareTarget(selection) {
+  get('share-url').value = readerUrl(material.id, selection, publicCatalog).href;
   const qr = get('qr-image');
-  qr.hidden = false;
+  const save = get('qr-save');
+  qr.hidden = save.hidden = false;
   get('qr-error').hidden = true;
-  qr.onerror = () => { qr.hidden = true; get('qr-error').hidden = false; };
-  qr.src = asset(material.id, 'qr/' + page + '.svg', material.updated).href;
+  qr.onerror = () => { qr.hidden = save.hidden = true; get('qr-error').hidden = false; };
+  qr.src = save.href = materialAsset(material, 'qr/' + (selection || 'material') + '.svg').href;
+  save.download = `${material.id}-${selection || 'material'}-qr.svg`;
   get('copy-status').textContent = '';
+}
+get('share-open').onclick = () => {
+  const edition = material.pages[page - 1].edition;
+  const target = get('share-target');
+  get('share-title').textContent = edition ? '教材を共有' : 'このページを共有';
+  get('share-target-label').hidden = target.hidden = !edition;
+  if (edition) {
+    target.replaceChildren(new Option('教材URL', ''), ...material.pages.map(p => new Option(p.title, p.edition)));
+    target.value = edition;
+  }
+  showShareTarget(edition || page);
   get('share').showModal();
 };
+get('share-target').onchange = event => showShareTarget(event.target.value);
+get('share').addEventListener('close', () => {
+  const qr = get('qr-image');
+  qr.onerror = null;
+  qr.removeAttribute('src');
+});
 get('copy').onclick = async () => {
   const input = get('share-url');
   try {
@@ -253,9 +375,26 @@ get('copy').onclick = async () => {
     get('copy-status').textContent = '選択中のURLをコピーしてください。';
   }
 };
-get('art-view').addEventListener('close', () => get('art-view').querySelector('img').removeAttribute('src'));
+get('pdf-open').onclick = () => {
+  const options = material.pages.map(p => [p.title, p.pdf]);
+  options.push([material.duplex?.label || '原本', material.pdf]);
+  get('pdf-options').replaceChildren(...options.filter(([,file]) => file).map(([label,file]) => {
+    const row = el('li'), actions = el('div', '', 'pdf-actions');
+    const open = el('a', '開く・印刷', 'dialog-link'), save = el('a', '保存', 'dialog-link');
+    open.href = save.href = materialAsset(material, file).href;
+    open.target = '_blank'; open.rel = 'noopener';
+    open.setAttribute('aria-label', label + ' PDFを開く・印刷');
+    save.setAttribute('aria-label', label + ' PDFを保存');
+    save.download = `${material.title}_${label}.pdf`;
+    actions.append(open, save);
+    row.append(el('strong', label + '（PDF）'), actions);
+    return row;
+  }));
+  get('print-settings').textContent = material.duplex?.instructions || '';
+  get('print').showModal();
+};
 document.addEventListener('keydown', event => {
-  if (!material || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ||
+  if (!material || material.defaultEdition || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing ||
       event.target.closest('input,textarea,select,[contenteditable]') || document.querySelector('dialog[open]')) return;
   if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
@@ -266,7 +405,7 @@ let gesture;
 const lesson = get('lesson');
 lesson.addEventListener('touchstart', event => {
   gesture = undefined;
-  if (event.touches.length !== 1 || event.target.closest('button,a')) return;
+  if (material?.defaultEdition || event.touches.length !== 1 || event.target.closest('button,a')) return;
   const {clientX,clientY} = event.touches[0];
   gesture = {clientX,clientY};
 }, {passive:true});
