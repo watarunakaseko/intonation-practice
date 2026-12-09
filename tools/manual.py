@@ -541,12 +541,67 @@ def checksum(content):
     return sha256(content).hexdigest()
 
 
+def validate_conductor(model):
+    folder = ROOT / "basics"
+    score = json.loads((folder / "score.json").read_text(encoding="utf-8"))
+    manifest = json.loads((folder / "conductor.json").read_text(encoding="utf-8"))
+    if manifest["file"] != "conductor.pdf" or manifest["playbackRevision"] != score["revision"]:
+        raise ValueError("Conductor metadata does not match the keyboard data")
+    path = folder / manifest["file"]
+    original = path.read_bytes()
+    if len(original) != manifest["bytes"] or checksum(original) != manifest["sha256"]:
+        raise ValueError("Conductor PDF changed. Regenerate the page mapping from the formal PDF.")
+    pdf = PdfReader(path)
+    if len(pdf.pages) != manifest["pageCount"]:
+        raise ValueError("Conductor PDF page count differs from the page mapping")
+    pages = manifest["pages"]
+    measures = [entry["first"] for entry in pages]
+    physical = [entry["page"] for entry in pages]
+    if (not pages or measures[0] != 1 or measures != sorted(set(measures)) or measures[-1] > len(score["measures"])
+            or [entry["number"] for entry in pages] != list(range(1, len(pages)+1))
+            or physical != sorted(set(physical)) or not 1 <= manifest["contents"] < physical[0]
+            or physical[-1] > len(pdf.pages)):
+        raise ValueError("Invalid printed page or measure order in the conductor mapping")
+    page_refs = {page.indirect_reference.idnum: i for i, page in enumerate(pdf.pages, 1)}
+    toc_targets = set()
+    for i, page in enumerate(pdf.pages, 1):
+        for reference in page.get("/Annots", []):
+            annotation = reference.get_object()
+            action = annotation.get("/A", {})
+            if action.get("/S") == "/URI":
+                if str(action.get("/URI")) != model["appUrl"]:
+                    raise ValueError("Conductor PDF contains a link outside ULTRA TUNE")
+                continue
+            if not action and not annotation.get("/Dest"):
+                continue
+            target = action.get("/D") if action.get("/S") == "/GoTo" else annotation.get("/Dest")
+            if isinstance(target, str):
+                destination = pdf.named_destinations.get(target)
+                number = pdf.get_destination_page_number(destination)+1 if destination else None
+            elif target:
+                number = page_refs.get(getattr(target[0], "idnum", None))
+            else:
+                number = None
+            if number is None or not 1 <= number <= len(pdf.pages):
+                raise ValueError("Unsupported or broken link in the conductor PDF")
+            if i == manifest["contents"]:
+                toc_targets.add(number)
+    category_pages = {
+        next(entry["page"] for entry in reversed(pages) if entry["first"] <= category["first"])
+        for category in score["categories"]
+    }
+    if not category_pages.issubset(toc_targets):
+        raise ValueError("Conductor contents links differ from the category page mapping")
+    print(f"Conductor PDF checksum and contents checked ({len(pdf.pages)} pages).")
+
+
 def runtime_fingerprint(model):
     sources = {
         "index.html": sync_app((ROOT / "index.html").read_text(encoding="utf-8"), model, normalize=True),
         "sw.js": sync_worker((ROOT / "sw.js").read_text(encoding="utf-8"), model, normalize=True),
         "song-capture.js": (ROOT / "song-capture.js").read_text(encoding="utf-8"),
         "songs/catalog.json": (ROOT / "songs/catalog.json").read_text(encoding="utf-8"),
+        "materials/pdf-viewer.mjs": (MATERIALS / "pdf-viewer.mjs").read_text(encoding="utf-8"),
         "materials/pdf-links.mjs": (MATERIALS / "pdf-links.mjs").read_text(encoding="utf-8"),
         "materials/reader.js": (MATERIALS / "reader.js").read_text(encoding="utf-8"),
     }
@@ -672,6 +727,7 @@ def main():
         parser.error("--record-review requires --write")
     model = json.loads(MODEL.read_text(encoding="utf-8"))
     validate_model(model)
+    validate_conductor(model)
     fingerprint = runtime_fingerprint(model)
     if args.record_review:
         model["review"]["fingerprint"] = fingerprint

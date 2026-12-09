@@ -1,0 +1,290 @@
+{
+  "file": "conductor.pdf",
+  "sha256": "4441c1030d170c1a5b740a3c2bcdd7fb1cde76217ee1fb70de36270fcfacee45",
+  "bytes": 5626583,
+  "pageCount": 64,
+  "contents": 4,
+  "playbackRevision": "b3e11f5a9faf",
+  "pages": [
+    {
+      "number": 1,
+      "page": 6,
+      "first": 1
+    },
+    {
+      "number": 2,
+      "page": 7,
+      "first": 17
+    },
+    {
+      "number": 3,
+      "page": 8,
+      "first": 33
+    },
+    {
+      "number": 4,
+      "page": 9,
+      "first": 49
+    },
+    {
+      "number": 5,
+      "page": 10,
+      "first": 61
+    },
+    {
+      "number": 6,
+      "page": 11,
+      "first": 73
+    },
+    {
+      "number": 7,
+      "page": 12,
+      "first": 85
+    },
+    {
+      "number": 8,
+      "page": 13,
+      "first": 97
+    },
+    {
+      "number": 9,
+      "page": 14,
+      "first": 109
+    },
+    {
+      "number": 10,
+      "page": 15,
+      "first": 121
+    },
+    {
+      "number": 11,
+      "page": 16,
+      "first": 133
+    },
+    {
+      "number": 12,
+      "page": 17,
+      "first": 145
+    },
+    {
+      "number": 13,
+      "page": 18,
+      "first": 152
+    },
+    {
+      "number": 14,
+      "page": 19,
+      "first": 157
+    },
+    {
+      "number": 15,
+      "page": 20,
+      "first": 169
+    },
+    {
+      "number": 16,
+      "page": 21,
+      "first": 181
+    },
+    {
+      "number": 17,
+      "page": 22,
+      "first": 193
+    },
+    {
+      "number": 18,
+      "page": 23,
+      "first": 205
+    },
+    {
+      "number": 19,
+      "page": 24,
+      "first": 217
+    },
+    {
+      "number": 20,
+      "page": 25,
+      "first": 229
+    },
+    {
+      "number": 21,
+      "page": 26,
+      "first": 241
+    },
+    {
+      "number": 22,
+      "page": 27,
+      "first": 253
+    },
+    {
+      "number": 23,
+      "page": 28,
+      "first": 265
+    },
+    {
+      "number": 24,
+      "page": 29,
+      "first": 280
+    },
+    {
+      "number": 25,
+      "page": 30,
+      "first": 295
+    },
+    {
+      "number": 26,
+      "page": 31,
+      "first": 310
+    },
+    {
+      "number": 27,
+      "page": 32,
+      "first": 325
+    },
+    {
+      "number": 28,
+      "page": 33,
+      "first": 337
+    },
+    {
+      "number": 29,
+      "page": 34,
+      "first": 349
+    },
+    {
+      "number": 30,
+      "page": 35,
+      "first": 361
+    },
+    {
+      "number": 31,
+      "page": 36,
+      "first": 373
+    },
+    {
+      "number": 32,
+      "page": 37,
+      "first": 385
+    },
+    {
+      "number": 33,
+      "page": 38,
+      "first": 397
+    },
+    {
+      "number": 34,
+      "page": 39,
+      "first": 409
+    },
+    {
+      "number": 35,
+      "page": 40,
+      "first": 421
+    },
+    {
+      "number": 36,
+      "page": 41,
+      "first": 433
+    },
+    {
+      "number": 37,
+      "page": 42,
+      "first": 445
+    },
+    {
+      "number": 38,
+      "page": 43,
+      "first": 457
+    },
+    {
+      "number": 39,
+      "page": 44,
+      "first": 469
+    },
+    {
+      "number": 40,
+      "page": 45,
+      "first": 481
+    },
+    {
+      "number": 41,
+      "page": 46,
+      "first": 493
+    },
+    {
+      "number": 42,
+      "page": 47,
+      "first": 505
+    },
+    {
+      "number": 43,
+      "page": 48,
+      "first": 517
+    },
+    {
+      "number": 44,
+      "page": 49,
+      "first": 529
+    },
+    {
+      "number": 45,
+      "page": 50,
+      "first": 541
+    },
+    {
+      "number": 46,
+      "page": 51,
+      "first": 549
+    },
+    {
+      "number": 47,
+      "page": 52,
+      "first": 557
+    },
+    {
+      "number": 48,
+      "page": 53,
+      "first": 565
+    },
+    {
+      "number": 49,
+      "page": 54,
+      "first": 573
+    },
+    {
+      "number": 50,
+      "page": 55,
+      "first": 581
+    },
+    {
+      "number": 51,
+      "page": 56,
+      "first": 589
+    },
+    {
+      "number": 52,
+      "page": 57,
+      "first": 597
+    },
+    {
+      "number": 53,
+      "page": 58,
+      "first": 605
+    },
+    {
+      "number": 54,
+      "page": 59,
+      "first": 613
+    },
+    {
+      "number": 55,
+      "page": 60,
+      "first": 621
+    },
+    {
+      "number": 56,
+      "page": 61,
+      "first": 629
+    }
+  ]
+}
