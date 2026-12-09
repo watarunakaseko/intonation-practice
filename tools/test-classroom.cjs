@@ -12,7 +12,7 @@ fs.mkdirSync(out,{recursive:true});
  async function page(width=390,height=844,url=base){
   let p=await browser.newPage({viewport:{width,height},acceptDownloads:true});
   p.setDefaultTimeout(7000);p.on('pageerror',e=>{errors.push(e.message);console.error(e)});
-  await p.goto(url);const splash=p.locator('#utSplash');if(await splash.isVisible()&&!await p.locator('.learning-dialog[open]').count())await splash.click();
+  await p.goto(url);await p.locator('#utSplash').waitFor({state:'hidden'});
   return p;
  }
  async function homeTo(p,id){await p.locator('[data-screen=solfege]').click();await p.locator('#study'+id).click()}

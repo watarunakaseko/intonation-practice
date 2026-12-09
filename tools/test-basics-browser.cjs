@@ -38,7 +38,7 @@ fs.mkdirSync(out,{recursive:true});
  }
  try {
   await p.goto(base);
-  if (await p.locator('#utSplash').isVisible()) await p.locator('#utSplash').click();
+  await p.locator('#utSplash').waitFor({state:'hidden'});
   assert(!requests.some(u=>u.includes('/basics/')));
   await p.evaluate(()=>window.initialMetro=document.querySelector('.metro-inline'));
   await p.locator('[data-screen=basics]').click();
