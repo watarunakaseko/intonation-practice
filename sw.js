@@ -1,7 +1,8 @@
-/* ULTRA TUNE 1.6.2 (build 183): resilient network-first navigation and score assets; rhythm training revision. */
-const CACHE_NAME = 'intonation-nav-v183';
+/* ULTRA TUNE 1.6.3 (build 184): resilient network-first navigation and score assets; rhythm training revision. */
+const CACHE_NAME = 'intonation-nav-v184';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
+const BASICS_HOME_ICON = 'basics/home-icon.png';
 const cacheVersion = name => Number(name.slice('intonation-nav-v'.length));
 const isAppCache = name => /^intonation-nav-v\d+$/.test(name);
 
@@ -19,7 +20,7 @@ self.addEventListener('install', event => {
     try {
       const response = await fetch(SHELL, {cache:'reload'});
       if (response.ok) await saveResponse(SHELL, response);
-      await Promise.all(['staff/treble.png','staff/bass.png'].map(async name=>{try{const url=new URL(name,SCOPE).href;const r=await fetch(url,{cache:'reload'});if(r.ok)await saveResponse(url,r)}catch{}}));
+      await Promise.all(['staff/treble.png','staff/bass.png',BASICS_HOME_ICON].map(async name=>{try{const url=new URL(name,SCOPE).href;const r=await fetch(url,{cache:'reload'});if(r.ok)await saveResponse(url,r)}catch{}}));
       await Promise.all(['audio/engine.js','audio/spoken-count.js','learning/core.js','learning/steps.js','learning/learning.css'].map(async name=>{
         try { const url=new URL(name,SCOPE).href,response=await fetch(url,{cache:'reload'});if(response.ok)await saveResponse(url,response); } catch (_) {}
       }));
@@ -83,7 +84,7 @@ self.addEventListener('fetch', event => {
   const learningAsset = /^learning\/(?:core\.js|steps\.js|results\.js|learning\.css|vendor\/qrcode\.js)$/.test(relative);
   const audioAsset = /^audio\/(?:engine\.js|spoken-count\.js|count-(?:ja|en)\.wav)$/.test(relative);
   const sightAsset = /^solfege\/sight-(?:ui|score|analysis|notation)\.mjs$/.test(relative) || relative === 'solfege/sight.css';
-  if (!navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset) return;
+  if (!navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset && relative !== BASICS_HOME_ICON) return;
   event.respondWith((async () => {
     let network = null;
     try {

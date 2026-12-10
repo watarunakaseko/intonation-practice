@@ -42,7 +42,10 @@ fs.mkdirSync(out,{recursive:true});
  try {
   await p.goto(base);
   await p.locator('#utSplash').waitFor({state:'hidden'});
-  assert(!requests.some(u=>u.includes('/basics/')));
+  const homeIcon=p.locator('[data-screen=basics] .home-icon img');
+  await homeIcon.evaluate(img=>img.decode());
+  assert.equal(await homeIcon.getAttribute('src'),'./basics/home-icon.png');
+  assert(!requests.some(u=>u.includes('/basics/')&&!u.endsWith('/basics/home-icon.png')));
   await p.evaluate(()=>window.initialMetro=document.querySelector('.metro-inline'));
   await p.locator('[data-screen=basics]').click();
   await e('all').waitFor();assert.match(await e('all').textContent(),/37:48/);

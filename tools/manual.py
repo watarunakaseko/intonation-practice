@@ -630,6 +630,7 @@ def runtime_fingerprint(model):
                     for pattern in ("*.js", "*.css", "vendor/*.js") for path in (ROOT / "learning").glob(pattern)})
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for pattern in ("*.mjs", "*.css", "*.json") for path in (ROOT / "basics").glob(pattern)})
+    sources["basics/home-icon.png"] = checksum((ROOT / "basics" / "home-icon.png").read_bytes())
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for path in (ROOT / "solfege").glob("sight*") if path.suffix in (".mjs", ".css")})
     sources["audio/spoken-count.js"] = (ROOT / "audio/spoken-count.js").read_text(encoding="utf-8")
