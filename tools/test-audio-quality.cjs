@@ -40,7 +40,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
   const chord=(root,kind,_law,indices)=>indices.map(i=>root*[1,kind==='minor'?6/5:5/4,3/2][i]);
   const basicsChord=biggest.map(note=>tuningFrequency(note,equal,chord));
   const measures=await page.evaluate(async basicsChord=>{
-   const {mixer,scheduleClick,songLevels,levels,presets,setClickVolume,setBasicsLevel,maxClickVolume,previousMaxClickVolume}=window.UTAudio;
+   const {mixer,scheduleClick,songLevels,levels,presets,setClickVolume,setBasicsLevel,setBasicsMaster,maxClickVolume,previousMaxClickVolume}=window.UTAudio;
    const app=[...document.scripts].find(script=>script.text.includes('const SYNTH_PROFILES=')).text;
    const profiles=JSON.parse(app.match(/const SYNTH_PROFILES=(\{[^\n]+\});/)[1]);
    const instruments=JSON.parse(app.match(/const INSTRUMENT_VOICES=(\[[^\n]+\]);/)[1]);
@@ -222,6 +222,36 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
      await take({notes,guideLevel,...options}));
    }
    results.basicsPolyphony=basicsChord.length;
+   async function mixWithMaster(level){
+    const c=context(), graph=mixer(c), keyboardGate=c.createGain(), reference=c.createGain();
+    reference.gain.value=levels.reference;reference.connect(graph.output);
+    setClickVolume(c,maxClickVolume);setBasicsLevel(c,1,'organ');
+    if(level===null){
+     graph.basicsClick.disconnect();
+     graph.basicsClick.connect(graph.output);
+    }else{
+     keyboardGate.connect(reference);
+     setBasicsMaster(c,keyboardGate,level,true);
+    }
+    keyboard.forEach(note=>pitched(c,level===null?reference:keyboardGate,...note));
+    for(const {time,role} of linked)scheduleClick(c,time,{role,output:graph.basicsClick});
+    return rendered(c);
+   }
+   const previousMaster=await mixWithMaster(null);
+   for(const level of [0,.01,.5,1]){
+    const samples=await mixWithMaster(level);
+    require(samples.every((sample,i)=>Math.abs(sample-previousMaster[i]*level)<.000002),'MASTER changed the mix ratio at '+level);
+   }
+   const live=context(), gate=live.createGain();
+   gate.connect(mixer(live).output);
+   pitched(live,gate,442,.3);
+   const muteAt=.4,restoreAt=.8;
+   const mute=live.suspend(muteAt).then(()=>{setBasicsMaster(live,gate,0);return live.resume()});
+   const restore=live.suspend(restoreAt).then(()=>{setBasicsMaster(live,gate,1);return live.resume()});
+   const output=await rendered(live);
+   await Promise.all([mute,restore]);
+   require(peak(slice(output,.49,.79))<1e-7&&peak(slice(output,.85,1.00))>.29,'MASTER mute or recovery failed during sustained playback');
+   results.masterChecks=5;
    const preMaster=await take({notes:keyboard,route:'direct'});
    results.oldBasicsPeakBeforeMaster=peak(preMaster);
    let oldColoration=0;

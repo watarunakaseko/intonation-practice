@@ -563,6 +563,23 @@ def validate_conductor(model):
             or physical != sorted(set(physical)) or not 1 <= manifest["contents"] < physical[0]
             or physical[-1] > len(pdf.pages)):
         raise ValueError("Invalid printed page or measure order in the conductor mapping")
+    guide = json.loads((folder / "conductor-guides.json").read_text(encoding="utf-8"))
+    if (guide["schema"] != 1 or guide["pdfSha256"] != manifest["sha256"]
+            or guide["playbackRevision"] != score["revision"]
+            or set(guide["measures"]) != {str(i) for i in range(1, len(score["measures"])+1)}):
+        raise ValueError("Conductor guide revision or measure coverage differs from the score")
+    for number, measure in enumerate(score["measures"], 1):
+        entry = guide["measures"][str(number)]
+        expected_page = next(page["page"] for page in reversed(pages) if page["first"] <= number)
+        x0, y0, x1, y1 = entry["box"]
+        left, top, right, bottom = entry["crop"]
+        points = entry["points"]
+        if (entry["page"] != expected_page or entry["system"] < 1
+                or not 0 <= left <= x0 < x1 <= right <= 1 or not 0 <= top <= y0 < y1 <= bottom <= 1
+                or (points and (len(points) < 2 or points[-1] != [measure[1], x1]
+                                or any(not (0 <= t <= measure[1] and x0 <= x <= x1) for t, x in points)
+                                or any(a[0] >= b[0] or a[1] >= b[1] for a, b in zip(points, points[1:]))))):
+            raise ValueError(f"Invalid conductor guide geometry at measure {number}")
     page_refs = {page.indirect_reference.idnum: i for i, page in enumerate(pdf.pages, 1)}
     toc_targets = set()
     for i, page in enumerate(pdf.pages, 1):

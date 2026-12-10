@@ -3,9 +3,12 @@ import {AnnotationType, getDocument, GlobalWorkerOptions} from './vendor/pdfjs/p
 const assets = new URL('./vendor/pdfjs/', import.meta.url);
 GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', assets).href;
 
-export function createPdfViewer({viewport, url, pages, labelPage, selectPage, changeZoom, setInteracting, status, allowLink}) {
+export function createPdfViewer({viewport, url, pages, labelPage, selectPage, changeZoom, setInteracting, status,
+  allowLink, verifyDocument, onPage, widthLimit=()=>880}) {
   let documentRequest, renderTask, generation=0, requestedPage, displayedPage;
   let zoom=1, fitHeight=false, width=0, height=0, frame, deferredPage;
+  const fullPage=[0,0,1,1];
+  let region=fullPage, shownRegion=fullPage, verification;
   const pointers=new Map();
   let gesture, swallowClick=false;
 
@@ -18,17 +21,20 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
     return documentRequest.promise;
   }
 
-  async function addLinks(stage, doc, page, view) {
+  async function addLinks(stage, doc, page, view, [left,top,right,bottom]) {
     const links=await page.getAnnotations({intent:'display'});
     for (const {annotationType, rect, dest, url} of links) {
       if (annotationType!==AnnotationType.LINK || (!dest && (!url || !allowLink(url)))) continue;
       const [x1,y1]=view.convertToViewportPoint(rect[0],rect[1]);
       const [x2,y2]=view.convertToViewportPoint(rect[2],rect[3]);
       const link=document.createElement('a');
-      link.style.left=Math.min(x1,x2)/view.width*100+'%';
-      link.style.top=Math.min(y1,y2)/view.height*100+'%';
-      link.style.width=Math.abs(x2-x1)/view.width*100+'%';
-      link.style.height=Math.abs(y2-y1)/view.height*100+'%';
+      const x0=Math.max(left,Math.min(x1,x2)/view.width), xEnd=Math.min(right,Math.max(x1,x2)/view.width);
+      const y0=Math.max(top,Math.min(y1,y2)/view.height), yEnd=Math.min(bottom,Math.max(y1,y2)/view.height);
+      if (xEnd<=x0 || yEnd<=y0) continue;
+      link.style.left=(x0-left)/(right-left)*100+'%';
+      link.style.top=(y0-top)/(bottom-top)*100+'%';
+      link.style.width=(xEnd-x0)/(right-left)*100+'%';
+      link.style.height=(yEnd-y0)/(bottom-top)*100+'%';
       if (dest) {
         const target=typeof dest==='string'?await doc.getDestination(dest):dest;
         const reference=target?.[0];
@@ -66,7 +72,8 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
     if (!viewport.clientWidth) return;
     cancelAnimationFrame(frame);
     const id=++generation;
-    const saved=pageNumber===displayedPage && (!fitHeight || zoom>1)?position(viewport.firstElementChild):null;
+    const area=region;
+    const saved=pageNumber===displayedPage && area===shownRegion && (!fitHeight || zoom>1)?position(viewport.firstElementChild):null;
     requestedPage=pageNumber;
     deferredPage=null;
     renderTask?.cancel();
@@ -76,24 +83,27 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
     try {
       const doc=await openDocument();
       if (doc.numPages!==pages) throw Error('PDF page count differs from score metadata');
+      if(verifyDocument) verification??=verifyDocument(doc);
       const page=await doc.getPage(pageNumber);
       if (id!==generation) return;
       const base=page.getViewport({scale:1});
-      const fitWidth=Math.min(width,880)/base.width;
-      const scale=fitHeight?Math.min(fitWidth,height/base.height):fitWidth;
+      const [left,top,right,bottom]=area;
+      const fitWidth=Math.min(width,widthLimit())/(base.width*(right-left));
+      const scale=fitHeight?Math.min(fitWidth,height/(base.height*(bottom-top))):fitWidth;
       const view=page.getViewport({scale:scale*zoom});
-      const ratio=Math.min(window.devicePixelRatio||1, 4096/Math.max(view.width,view.height),
-        Math.sqrt(8e6/(view.width*view.height)));
+      const croppedWidth=view.width*(right-left),croppedHeight=view.height*(bottom-top);
+      const ratio=Math.min(window.devicePixelRatio||1, 4096/Math.max(croppedWidth,croppedHeight),
+        Math.sqrt(8e6/(croppedWidth*croppedHeight)));
       const stage=document.createElement('div'), canvas=document.createElement('canvas');
       stage.className='pdf-viewer-page';
-      stage.style.width=view.width+'px';stage.style.height=view.height+'px';
-      canvas.width=Math.ceil(view.width*ratio);canvas.height=Math.ceil(view.height*ratio);
+      stage.style.width=croppedWidth+'px';stage.style.height=croppedHeight+'px';
+      canvas.width=Math.ceil(croppedWidth*ratio);canvas.height=Math.ceil(croppedHeight*ratio);
       canvas.setAttribute('role','img');
       canvas.setAttribute('aria-label',labelPage(pageNumber)+'の楽譜');
       stage.append(canvas);
-      const render=page.render({canvas,viewport:view,transform:[ratio,0,0,ratio,0,0]});
+      const render=page.render({canvas,viewport:view,transform:[ratio,0,0,ratio,-ratio*left*view.width,-ratio*top*view.height]});
       renderTask=render;
-      await Promise.all([render.promise,addLinks(stage,doc,page,view)]);
+      await Promise.all([render.promise,addLinks(stage,doc,page,view,area)]);
       if (id!==generation) return;
       renderTask=null;
       if (pointers.size && pageNumber!==displayedPage) {
@@ -102,16 +112,19 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
         return;
       }
       displayedPage=pageNumber;
+      shownRegion=area;
       viewport.replaceChildren(stage);
       viewport.dataset.page=String(pageNumber);
       if (saved) align(stage,saved);
       else viewport.scrollTo(0,0);
       status('');
+      onPage?.(stage,pageNumber,area);
     } catch {
       if (id!==generation) return;
       renderTask=null;
       documentRequest?.destroy().catch(()=>{});
       documentRequest=null;
+      verification=null;
       status('楽譜を表示できませんでした。「再読み込み」または「PDFを開く・印刷」を使ってください。',true);
     }
   }
@@ -213,7 +226,10 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
   observer.observe(viewport);
 
   return {
-    show:draw,
+    show(page,area=fullPage) {
+      if (region.some((value,i)=>value!==area[i])) region=area;
+      return draw(page);
+    },
     zoom(scale,wholePage=false) {
       zoom=scale;fitHeight=wholePage;
       if (requestedPage) draw(requestedPage);
@@ -223,6 +239,7 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
       cancelAnimationFrame(frame);
       renderTask?.cancel();
       renderTask=null;requestedPage=null;displayedPage=null;
+      region=shownRegion=fullPage;
       viewport.replaceChildren();
       pointers.clear();gesture=null;deferredPage=null;swallowClick=false;
       setInteracting(false);
