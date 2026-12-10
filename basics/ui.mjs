@@ -348,7 +348,7 @@ export function mount(host, score, conductor, api) {
     const cat=measure?.category, before=playing()&&raw+1e-6<playback.playFrom;
     const meter=loadMeter(measure);
     const beat=measure?Math.min(meter,Math.floor((target-measure.start)/(4/measure.denominator)+1e-6)+1):1;
-    const count=before?api.countIn(api.clock()-playback.timeAt(playback.playFrom-playback.countSpan),60/playback.bpm*4/measure.denominator,settings.count):0;
+    const count=before?api.countIn(api.clock()-playback.timeAt(playback.countFrom),60/playback.bpm*4/measure.denominator,settings.count):0;
     if (playing() && !before) track(raw);
     put('mode',settings.mode==='all'?'全通し練習':'練習内容を選択');
     put('categoryIndex',cat ? (catalog.indexOf(cat)+1)+' / '+catalog.length+' カテゴリー' : '');
@@ -421,7 +421,7 @@ export function mount(host, score, conductor, api) {
     playback.tick();render();
     if (record && api.clock()-record.start >= recordLimit) finishRecord();
   }
-  async function start(position, withCount) {
+  async function start(position) {
     const token=++startSerial;
     if (!showing || !plan.total) return;
     settingBusy=true;playError='';render();
@@ -432,7 +432,7 @@ export function mount(host, score, conductor, api) {
       updateKeyboard();
       api.masterVolume(preferences.master/100,true);
       lastSeen=-Infinity;
-      playback.start(position,settings,withCount);
+      playback.start(position,settings);
       if (!animation) animation=setInterval(update,24);
       requestWake();
     } catch (error){if(token===startSerial) playError=error.message}
@@ -445,11 +445,11 @@ export function mount(host, score, conductor, api) {
     if (reset) playback.position=0;
     render();
   }
-  function jump(m, explicit=false){
+  function jump(m){
     if (!m) return;
-    const active=playing() || explicit;
+    const active=playing();
     halt('paused',false);playback.position=m.start;lastSeen=-Infinity;
-    if (active) start(m.start,explicit);
+    if (active) start(m.start);
     else render();
   }
   function play(){
@@ -457,7 +457,7 @@ export function mount(host, score, conductor, api) {
     const state=playback.state;
     if (state==='done'){playback.seconds=0;ranges=[]}
     const position=state==='done' ? 0 : (settings.loop ? playback.position : startAt());
-    start(position,state!=='paused');
+    start(position);
   }
   function leave(){
     halt();
@@ -473,7 +473,7 @@ export function mount(host, score, conductor, api) {
 
   act('all',()=>choose('all'));act('select',()=>choose('select'));
   act('back',()=>{api.learning?.exit();leave();get('all').focus()});
-  act('play',play);act('stop',()=>halt());act('resetPosition',()=>{halt();playback.seconds=0;ranges=[];start(0,true)});
+  act('play',play);act('stop',()=>halt());act('resetPosition',()=>{halt();playback.seconds=0;ranges=[];start(0)});
   const navigationButtons=[['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]];
   for (const [name,group,dir] of navigationButtons) act(name,()=>jump(navigation(group,dir,atMeasure(plan,playback.local(playback.activeBeat())))));
   get('jumpCat').onchange=event=>jump(plan.measures.find(m=>m.category.id===event.target.value));
@@ -687,7 +687,7 @@ export function mount(host, score, conductor, api) {
   act('present',()=>preferences.presentation==='score'&&conductor?projectScore():api.learning?.present('basics'));
   act('pdfPresent',projectScore);
   act('pdfPlay',play);act('pdfStop',()=>halt());
-  act('pdfReset',()=>{halt();playback.seconds=0;ranges=[];start(0,true)});
+  act('pdfReset',()=>{halt();playback.seconds=0;ranges=[];start(0)});
   get('pdfTempo').onchange=event=>setTempo(Number(event.target.value));
   act('pdfPrev',()=>manualPdfPage(pdfPage-1));
   act('pdfNext',()=>manualPdfPage(pdfPage+1));
@@ -823,7 +823,7 @@ export function mount(host, score, conductor, api) {
     const audio=get('take');if(sliceEnd!==null&&audio.currentTime>=sliceEnd){audio.pause();sliceEnd=null}
   });
   get('reviewDialog').addEventListener('close',()=>{get('take').pause();sliceEnd=null});
-  act('rehearse',()=>{get('reviewDialog').close();halt();start(0,true)});
+  act('rehearse',()=>{get('reviewDialog').close();halt();start(0)});
 
   const capture=()=>({s:{...settings,volume:65,mix:[80,0,0,0],material:score.id,revision:score.revision},p:score.revision});
   function describe(s){
