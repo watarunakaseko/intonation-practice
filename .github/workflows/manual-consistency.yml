@@ -25,3 +25,5 @@ jobs:
         run: python tools/manual.py --check
       - name: ステップ学習の拍子・音価・連桁を照合
         run: node tools/check-learning-steps.cjs
+      - name: 視唱の出題・共有データと判定を照合
+        run: node tools/test-sight-score.mjs
