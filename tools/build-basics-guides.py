@@ -121,6 +121,7 @@ def page_geometry(page, systems, notation, measures, staff_count):
     heads.sort()
     norm_x = lambda x: round(x/page.rect.width, 6)
     norm_y = lambda y: round(y/page.rect.height, 6)
+    words = page.get_text('words')
     result = {}
     for system, numbers in enumerate(systems):
         start = system*staff_count*5
@@ -155,9 +156,17 @@ def page_geometry(page, systems, notation, measures, staff_count):
                 confirmed.append((measures[number-1][1], norm_x(right)))
             else:
                 confirmed = []
-            result[str(number)] = {'page': page.number+1, 'system': system+1,
-                                   'box': [norm_x(left), norm_y(top), norm_x(right), norm_y(bottom)],
-                                   'crop': crop, 'points': confirmed}
+            geometry = {'page': page.number+1, 'system': system+1,
+                        'box': [norm_x(left), norm_y(top), norm_x(right), norm_y(bottom)],
+                        'crop': crop, 'points': confirmed}
+            # Reuse the printed number, when Dorico placed one just above this barline.
+            labels = [word for word in words if word[4] == str(number)
+                      and abs(word[0]-left) < 3 and word[2] < right
+                      and 0 < top-word[3] < 10 and norm_y(word[1]) >= crop[1]]
+            if len(labels) == 1:
+                a, b, c, d = labels[0][:4]
+                geometry['numberBox'] = [norm_x(a), norm_y(b), norm_x(c), norm_y(d)]
+            result[str(number)] = geometry
             left = right
     return result
 
@@ -183,7 +192,7 @@ def main():
             coords.update(page_geometry(pdf[entry['page']-1], numbered, notation, score['measures'], staff_count))
     if list(coords) != [str(i) for i in range(1, len(score['measures'])+1)]:
         raise ValueError('Guide data does not cover the complete score in printed order')
-    data = {'schema': 1, 'pdfSha256': digest, 'playbackRevision': score['revision'], 'measures': coords}
+    data = {'schema': 2, 'pdfSha256': digest, 'playbackRevision': score['revision'], 'measures': coords}
     target = ROOT / 'conductor-guides.json'
     content = json.dumps(data, ensure_ascii=False, separators=(',', ':'))+'\n'
     if args.check:
