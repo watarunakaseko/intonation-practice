@@ -117,12 +117,12 @@ fs.mkdirSync(out,{recursive:true});
    await p.setViewportSize({width,height});
    assert(await p.locator('#basicsContent').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Overflow '+width);
    assert(await p.locator('#metroInlineSettings').isVisible());
-   const faders=e('mixer').locator('.basics-fader input');
+   const faders=e('mixer').locator('.pa-fader input');
    assert.equal(await faders.count(),6);
    const rails=await faders.evaluateAll(nodes=>nodes.map(node=>({x:node.offsetLeft,top:node.getBoundingClientRect().top,
     width:node.getBoundingClientRect().width,orientation:getComputedStyle(node).writingMode})));
    assert(rails.every(rail=>rail.orientation.startsWith('vertical')&&Math.abs(rail.top-rails[0].top)<1&&rail.width>=39),
-    'Faders do not fit on a single accessible row at '+width);
+    'Faders do not fit on a single accessible row at '+width+': '+JSON.stringify(rails));
    if(width===390){
     const master=e('master');
     await master.scrollIntoViewIfNeeded();

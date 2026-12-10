@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ULTRA TUNE｜音程練習アプリ</title>
-<meta name="app-version" content="185">
-<meta name="app-release" content="1.6.4">
-<!-- PROTOTYPE v185: legacy update detection marker (internal build) -->
+<meta name="app-version" content="186">
+<meta name="app-release" content="1.6.5">
+<!-- PROTOTYPE v186: legacy update detection marker (internal build) -->
 <meta name="application-name" content="ULTRA TUNE">
 <meta name="apple-mobile-web-app-title" content="ULTRA TUNE">
 <meta name="theme-color" content="#f3f5f8">
@@ -163,7 +163,7 @@ body.judging .judge-mode-row{display:flex}
 #countVoice~button,#countVoiceTry,#countVoiceStop,#countVoiceReset{min-height:39px}
 #countVoiceVolume{width:min(70%,14rem);vertical-align:middle}
 #countVoiceValue{display:inline-block;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
-#metroDialog{width:min(400px,calc(100vw - 28px));max-height:85dvh;overflow:auto;background:#1b2432;color:#f3f6fc;border:1px solid #52647c;border-radius:16px;padding:18px}#metroDialog::backdrop{background:#0009}
+#metroDialog{width:min(470px,calc(100vw - 20px));max-height:85dvh;overflow:auto;background:#1b2432;color:#f3f6fc;border:1px solid #52647c;border-radius:16px;padding:18px}#metroDialog::backdrop{background:#0009}
 .metro-row{display:flex;align-items:center;justify-content:center;gap:10px;margin:15px 0}.metro-row input{width:105px;min-width:0;font-size:24px;text-align:center;background:#101b2a;color:white;border:1px solid #60718b;border-radius:8px;padding:8px}.metro-row button,.metro-controls button{background:#273b50;color:white;border:1px solid #52647c;border-radius:10px;min-height:44px;min-width:48px;font-size:18px}.metro-row label{font-size:13px;color:#c7d5e5}.metro-settings{display:flex;align-items:center;gap:10px;justify-content:center}.metro-settings select{font-size:17px;padding:8px;background:#101b2a;color:white;border:1px solid #60718b;border-radius:8px}.metro-dots{display:flex;gap:10px;justify-content:center;margin:16px 0}.metro-dot{height:15px;width:15px;border-radius:50%;background:#536075}.metro-dot.active{background:#0049d5;box-shadow:0 0 0 3px #0049d533}.metro-dot.accent{background:#ffd88b}.metro-controls{display:flex;justify-content:center}.metro-controls button{min-width:160px;font-weight:700}.metro-hint{text-align:center;color:#a9b6c9;font-size:12px;margin:12px 0 0}
 
 /* v42: landscape-only controls occupying the two unused note-grid cells. */
@@ -194,12 +194,8 @@ body.note-it .note small{font-size:9px}
 .metro-mixer{margin-top:14px;padding-top:11px;border-top:1px solid #354358}
 .metro-mixer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:14px}
 #metroMixReset{background:#273b50;color:white;border:1px solid #52647c;border-radius:7px;font-size:11px;padding:5px 8px}
-.metro-mix-row{display:grid;grid-template-columns:5.7em minmax(0,1fr) 3.5em;align-items:center;gap:8px;min-height:34px;font-size:13px}
-.metro-mix-row input{width:100%;min-width:0;margin:0;accent-color:var(--accent)}
-.metro-mix-row output{font-variant-numeric:tabular-nums;text-align:right;color:#b4c3d6}
-.metro-mix-row output.off{color:#8390a3}
 .metro-mixer-note{margin:6px 0 0;color:#a9b6c9;font-size:11px;line-height:1.5}
-@media(orientation:landscape) and (max-height:500px){#metroDialog{padding:10px;max-height:94dvh}.metro-row{margin:6px 0}.metro-dots{margin:8px 0}.metro-mixer{margin-top:8px;padding-top:6px}.metro-mix-row{min-height:27px}.metro-controls button{min-height:34px}.metro-hint{margin-top:6px}}
+@media(orientation:landscape) and (max-height:500px){#metroDialog{padding:10px;max-height:94dvh}.metro-row{margin:6px 0}.metro-dots{margin:8px 0}.metro-mixer{margin-top:8px;padding-top:6px}.metro-controls button{min-height:34px}.metro-hint{margin-top:6px}}
 /* v56: brand fits the existing top bar, including compact landscape. */
 .brand{display:flex;align-items:center;gap:6px;flex:1;min-width:0;overflow:hidden}
 .brand svg{display:block;width:auto;height:25px;max-width:100%;flex:none}
@@ -558,8 +554,7 @@ input[type=range],input[type=checkbox]{accent-color:var(--accent)}
 .judge-meter.is-waiting .judge-zero{opacity:.75}
 /* Metronome: beat is a filled circle; accented beat adds a double ring. */
 .metro-inline{background:#e8eef5}
-.metro-row label,.metro-hint,.metro-mix-row output,.metro-mixer-note{color:var(--muted)}
-.metro-mix-row output.off{color:#596b7d}
+.metro-row label,.metro-hint,.metro-mixer-note{color:var(--muted)}
 .metro-dot{background:#fff;border:2px solid #76889c;box-shadow:none}
 .metro-dot.active{background:#234c78;border-color:#17334e;box-shadow:0 0 0 2px #234c78}
 .metro-dot.active.accent{background:#172b40;border:2px solid #fff;box-shadow:0 0 0 3px #172b40}
@@ -1424,8 +1419,8 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
 #rhythmNotePopoverGroup strong{color:#925000}
 #rhythmNotePopoverGroup p{margin:3px 0 0}
 #rhythmPanel.rhythm-reviewing #rhythmResult{margin-top:8px;padding-top:8px}
-</style><link rel="stylesheet" href="./learning/learning.css"></head>
-<body class="home-view"><div id="utSplash" role="button" tabindex="0" aria-label="起動画面をスキップ"><div class="utSplashBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#8edaff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#f4f8ff" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#f4f8ff" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#f4f8ff" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#f4f8ff" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#f4f8ff" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#8edaff" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#8edaff" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#8edaff" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#8edaff" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><div class="utSplashTag">Beyond Tuning.</div><p class="utSplashJp">音を聴く。音を知る。音を磨く。</p></div><div class="utSplashVersion">Ver.1.6.4</div></div><script>(()=>{const splash=document.getElementById('utSplash');let timer;let done=false;function close(){if(done)return;done=true;clearTimeout(timer);splash.classList.add('off');splash.inert=true;setTimeout(()=>splash.remove(),400)}splash.addEventListener('click',close);splash.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();close()}});timer=setTimeout(close,3500)})();</script><main class="app"><div class="topbar"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#24558a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#172b40" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#172b40" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#172b40" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#172b40" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#172b40" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#24558a" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#24558a" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#24558a" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#24558a" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><span class="brand-version">1.6.4</span></div><nav class="mode-nav" aria-label="練習画面"><button type="button" id="homeToggle" class="nav-btn" aria-pressed="false" aria-label="ホーム" title="ホーム"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 22 24 6l19 16M10 20v22h28V20M20 42V29h8v13"/></svg><span class="nav-label">ホーム</span></button><button type="button" id="toneToggle" class="nav-btn" aria-pressed="false" aria-label="単音・和音" title="単音・和音"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg><span class="nav-label">単音・和音</span></button><button type="button" id="keyboardToggle" class="nav-btn" aria-pressed="false" aria-label="鍵盤" title="鍵盤"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg><span class="nav-label">鍵盤</span></button><button type="button" id="songToggle" class="nav-btn" aria-pressed="false" aria-label="授業" title="授業"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4h23l7 7v33H10zM33 4v8h7M15 18h20M15 24h20M15 30h20M15 36h20"/><path d="M27 33V16l8 2"/><ellipse cx="23" cy="33" rx="4.5" ry="3" transform="rotate(-20 23 33)" fill="currentColor" stroke="none"/></svg><span class="nav-label">授業</span></button><button type="button" id="staffToggle" class="nav-btn" aria-pressed="false" aria-label="五線譜" title="五線譜"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 12h40M4 18h40M4 24h40M4 30h40M4 36h40"/><ellipse cx="28" cy="27" rx="7" ry="4.5" fill="white" stroke="currentColor" stroke-width="3"/></svg><span class="nav-label">五線譜</span></button><button type="button" id="solfegeToggle" class="nav-btn" aria-pressed="false" aria-label="ソルフェージュ" title="ソルフェージュ"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="36" height="34" rx="4"/><path d="M13 16h22M13 22h22M13 28h22M27 28V13"/><ellipse cx="23" cy="29" rx="4.5" ry="3" fill="currentColor"/><path d="m28 35 4 4 8-8"/></svg><span class="nav-label">ソルフェージュ</span></button><button type="button" id="basicsToggle" class="nav-btn" aria-pressed="false">ULTRA BASICS</button></nav><div class="top-actions" role="group" aria-label="補助機能"><button type="button" id="metroOpen" class="tool-btn" aria-label="メトロノーム" title="メトロノーム" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 5h16l10 37H6zM8 35h32M24 34 35 10M20 24l8 4"/></svg><span class="nav-label">メトロノーム</span></button><button type="button" id="refreshBtn" class="tool-btn" aria-label="アプリを更新" title="アプリを更新"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M40 19A17 17 0 1 0 41 30M40 8v12H28"/></svg><span class="nav-label">更新</span></button><button type="button" id="helpOpen" class="tool-btn" aria-label="使い方を開く" title="使い方" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M24 12C17 6 10 6 4 9v30c7-3 14-2 20 3 6-5 13-6 20-3V9c-6-3-13-3-20 3ZM24 12v30M10 16l8 2M10 23l8 2M30 18l8-2M30 25l8-2"/></svg><span class="nav-label">使い方</span></button><button type="button" id="copyShareLink" class="tool-btn" aria-label="共有リンクをコピー" title="共有リンクをコピー"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.2 2.2m1.9 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.2-2.2"/></svg><span class="nav-label">リンク</span></button><span id="shareLinkStatus" role="status"></span></div></div><section id="homePanel" aria-labelledby="homeTitle"><div class="home-wrap"><div class="home-heading"><span class="home-kicker">ULTRA TUNE</span><h1 id="homeTitle" tabindex="-1">練習メニュー</h1><p>目的に合わせて練習を選んでください。</p></div><div class="home-grid">
+</style><link rel="stylesheet" href="./learning/learning.css"><link rel="stylesheet" href="./audio/pa-mixer.css"></head>
+<body class="home-view"><div id="utSplash" role="button" tabindex="0" aria-label="起動画面をスキップ"><div class="utSplashBrand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#8edaff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#f4f8ff" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#f4f8ff" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#f4f8ff" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#f4f8ff" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#f4f8ff" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#8edaff" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#8edaff" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#8edaff" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#8edaff" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><div class="utSplashTag">Beyond Tuning.</div><p class="utSplashJp">音を聴く。音を知る。音を磨く。</p></div><div class="utSplashVersion">Ver.1.6.5</div></div><script>(()=>{const splash=document.getElementById('utSplash');let timer;let done=false;function close(){if(done)return;done=true;clearTimeout(timer);splash.classList.add('off');splash.inert=true;setTimeout(()=>splash.remove(),400)}splash.addEventListener('click',close);splash.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();close()}});timer=setTimeout(close,3500)})();</script><main class="app"><div class="topbar"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.72 60" role="img" aria-label="ULTRA TUNE"><title>ULTRA TUNE</title><path d="M15 10v19a13 13 0 0 0 26 0V10M28 42v10" fill="none" stroke="#24558a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#172b40" transform="translate(66.0000 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V291H1249V0H188Z" fill="#172b40" transform="translate(92.3224 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#172b40" transform="translate(113.2258 40) scale(0.01513672 -0.01513672)"/><path d="M735 831Q856 831 908.5 876.0Q961 921 961 1024Q961 1126 908.5 1170.0Q856 1214 735 1214H573V831ZM573 565V0H188V1493H776Q1071 1493 1208.5 1394.0Q1346 1295 1346 1081Q1346 933 1274.5 838.0Q1203 743 1059 698Q1138 680 1200.5 616.5Q1263 553 1327 424L1536 0H1126L944 371Q889 483 832.5 524.0Q776 565 682 565Z" fill="#172b40" transform="translate(135.5218 40) scale(0.01513672 -0.01513672)"/><path d="M1094 272H492L397 0H10L563 1493H1022L1575 0H1188ZM588 549H997L793 1143Z" fill="#172b40" transform="translate(160.5424 40) scale(0.01513672 -0.01513672)"/><path d="M10 1493H1386V1202H891V0H506V1202H10Z" fill="#24558a" transform="translate(197.6841 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H573V598Q573 413 633.5 333.5Q694 254 831 254Q969 254 1029.5 333.5Q1090 413 1090 598V1493H1475V598Q1475 281 1316.0 126.0Q1157 -29 831 -29Q506 -29 347.0 126.0Q188 281 188 598Z" fill="#24558a" transform="translate(219.9801 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H618L1161 469V1493H1526V0H1096L553 1024V0H188Z" fill="#24558a" transform="translate(246.3024 40) scale(0.01513672 -0.01513672)"/><path d="M188 1493H1227V1202H573V924H1188V633H573V291H1249V0H188Z" fill="#24558a" transform="translate(273.3968 40) scale(0.01513672 -0.01513672)"/></svg><span class="brand-version">1.6.5</span></div><nav class="mode-nav" aria-label="練習画面"><button type="button" id="homeToggle" class="nav-btn" aria-pressed="false" aria-label="ホーム" title="ホーム"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 22 24 6l19 16M10 20v22h28V20M20 42V29h8v13"/></svg><span class="nav-label">ホーム</span></button><button type="button" id="toneToggle" class="nav-btn" aria-pressed="false" aria-label="単音・和音" title="単音・和音"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg><span class="nav-label">単音・和音</span></button><button type="button" id="keyboardToggle" class="nav-btn" aria-pressed="false" aria-label="鍵盤" title="鍵盤"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg><span class="nav-label">鍵盤</span></button><button type="button" id="songToggle" class="nav-btn" aria-pressed="false" aria-label="授業" title="授業"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4h23l7 7v33H10zM33 4v8h7M15 18h20M15 24h20M15 30h20M15 36h20"/><path d="M27 33V16l8 2"/><ellipse cx="23" cy="33" rx="4.5" ry="3" transform="rotate(-20 23 33)" fill="currentColor" stroke="none"/></svg><span class="nav-label">授業</span></button><button type="button" id="staffToggle" class="nav-btn" aria-pressed="false" aria-label="五線譜" title="五線譜"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M4 12h40M4 18h40M4 24h40M4 30h40M4 36h40"/><ellipse cx="28" cy="27" rx="7" ry="4.5" fill="white" stroke="currentColor" stroke-width="3"/></svg><span class="nav-label">五線譜</span></button><button type="button" id="solfegeToggle" class="nav-btn" aria-pressed="false" aria-label="ソルフェージュ" title="ソルフェージュ"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="7" width="36" height="34" rx="4"/><path d="M13 16h22M13 22h22M13 28h22M27 28V13"/><ellipse cx="23" cy="29" rx="4.5" ry="3" fill="currentColor"/><path d="m28 35 4 4 8-8"/></svg><span class="nav-label">ソルフェージュ</span></button><button type="button" id="basicsToggle" class="nav-btn" aria-pressed="false">ULTRA BASICS</button></nav><div class="top-actions" role="group" aria-label="補助機能"><button type="button" id="metroOpen" class="tool-btn" aria-label="メトロノーム" title="メトロノーム" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 5h16l10 37H6zM8 35h32M24 34 35 10M20 24l8 4"/></svg><span class="nav-label">メトロノーム</span></button><button type="button" id="refreshBtn" class="tool-btn" aria-label="アプリを更新" title="アプリを更新"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M40 19A17 17 0 1 0 41 30M40 8v12H28"/></svg><span class="nav-label">更新</span></button><button type="button" id="helpOpen" class="tool-btn" aria-label="使い方を開く" title="使い方" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M24 12C17 6 10 6 4 9v30c7-3 14-2 20 3 6-5 13-6 20-3V9c-6-3-13-3-20 3ZM24 12v30M10 16l8 2M10 23l8 2M30 18l8-2M30 25l8-2"/></svg><span class="nav-label">使い方</span></button><button type="button" id="copyShareLink" class="tool-btn" aria-label="共有リンクをコピー" title="共有リンクをコピー"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 13a4 4 0 0 0 6 .5l4-4a4 4 0 0 0-5.7-5.7l-2.2 2.2m1.9 5a4 4 0 0 0-6-.5l-4 4a4 4 0 0 0 5.7 5.7l2.2-2.2"/></svg><span class="nav-label">リンク</span></button><span id="shareLinkStatus" role="status"></span></div></div><section id="homePanel" aria-labelledby="homeTitle"><div class="home-wrap"><div class="home-heading"><span class="home-kicker">ULTRA TUNE</span><h1 id="homeTitle" tabindex="-1">練習メニュー</h1><p>目的に合わせて練習を選んでください。</p></div><div class="home-grid">
  <h2 class="ut-home-heading">音程・ハーモニー</h2>
  <button type="button" class="home-card" data-screen="tone"><span class="home-icon"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 24 H8 L15 8 L25 40 L34 13 L40 24 H45" stroke-width="3.3" stroke-linejoin="miter" stroke-linecap="square"/></svg></span><span class="home-copy"><strong>単音・和音</strong><span>音程と和音の響きを整える</span><small>基準音・平均律／純正律・音程判定</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
  <button type="button" class="home-card" data-screen="keyboard"><span class="home-icon"><svg class="ui-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="6" width="38" height="36" rx="2.5"/><path d="M17.667 6v36M30.333 6v36"/><rect x="13.5" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/><rect x="26.2" y="6" width="8.3" height="22" rx="1" fill="currentColor" stroke="none"/></svg></span><span class="home-copy"><strong>鍵盤</strong><span>自由に音を重ねて確かめる</span><small>88鍵・音律・音程判定</small></span><span class="home-arrow" aria-hidden="true">›</span></button>
@@ -1694,12 +1689,14 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
  <div id="songPaper" class="song-paper" aria-label="楽譜"><h2 id="songTitle">Santa Lucia</h2><p id="songMeta" class="song-meta"></p><div id="songStaff"></div></div>
  <p class="song-hint">タップで持続発音・再タップで停止。判定ON時は無音で目標音を選択。歌唱練習はアカペラ／旋律ありを選択。旋律・クリック音ありはイヤホン推奨（再生音の誤検出防止）。平均律・音色選択可</p>
 </section>
-<details class="footer"><summary>ULTRA TUNEについて</summary><p>ULTRA TUNEは基礎合奏・個人練習のための音程・リズム練習アプリです。単音・長三和音・短三和音・構成音・88鍵盤・楽曲の基準音を、独自のリアルタイム合成音源（Brass／Clarinet／Flute）で再生します。HD-300由来の録音音源は使用しません。純正律／平均律、基準ピッチA＝438〜446 Hzに対応し、選択した周波数を直接合成します。音名の①②③は音域を示します。音が鳴らない場合はOneDriveのプレビューではなくSafariで開いてください。iPhoneの消音モードや音量もご確認ください。</p></details></main><dialog id="metroDialog" aria-labelledby="metroTitle"><div class="dialog-head"><strong id="metroTitle">メトロノーム</strong><button id="metroClose" type="button" aria-label="閉じる">×</button></div><div class="metro-row"><button type="button" id="metroMinus" aria-label="テンポを1下げる">−</button><label>BPM<br><input type="number" id="metroBpm" min="40" max="240" step="1" value="60" inputmode="numeric"></label><button type="button" id="metroPlus" aria-label="テンポを1上げる">＋</button></div><div class="metro-settings"><label for="metroMeter">拍子</label><select id="metroMeter"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select></div><div id="metroDots" class="metro-dots" aria-hidden="true"></div><div class="metro-controls"><button type="button" id="metroToggle" aria-pressed="false">▶ 開始</button></div>
+<details class="footer"><summary>ULTRA TUNEについて</summary><p>ULTRA TUNEは基礎合奏・個人練習のための音程・リズム練習アプリです。単音・長三和音・短三和音・構成音・88鍵盤・楽曲の基準音を、独自のリアルタイム合成音源（Brass／Clarinet／Flute）で再生します。HD-300由来の録音音源は使用しません。純正律／平均律、基準ピッチA＝438〜446 Hzに対応し、選択した周波数を直接合成します。音名の①②③は音域を示します。音が鳴らない場合はOneDriveのプレビューではなくSafariで開いてください。iPhoneの消音モードや音量もご確認ください。</p></details></main><dialog id="metroDialog" aria-labelledby="metroTitle"><div class="dialog-head"><strong id="metroTitle">メトロノーム</strong><button id="metroClose" type="button" aria-label="閉じる">×</button></div><div class="metro-row"><button type="button" id="metroMinus" aria-label="テンポを1下げる">−</button><label>BPM<br><input type="number" id="metroBpm" min="40" max="240" step="1" value="60" inputmode="numeric"></label><button type="button" id="metroPlus" aria-label="テンポを1上げる">＋</button></div><div class="metro-settings"><label for="metroMeter">拍子</label><select id="metroMeter"><option value="2">2/4</option><option value="3">3/4</option><option value="4" selected>4/4</option><option value="6">6/8</option></select><span>拍 <output id="metroBeatNumber">—</output></span></div><div id="metroDots" class="metro-dots" aria-hidden="true"></div><div class="metro-controls"><button type="button" id="metroToggle" aria-pressed="false">▶ 開始</button></div>
 <div class="metro-audio">
  <label for="clickTimbre">クリック音色（全モード共通）</label>
  <select id="clickTimbre"><option value="electronic">従来の電子音</option><option value="wood">ウッドブロック風</option><option value="claves">クラベス風</option></select>
- <div class="metro-mix-row"><label for="clickVolume">全体音量</label><input id="clickVolume" type="range" min="0" step="1" value="100" aria-describedby="clickVolumeHint"><output id="clickVolumeValue" for="clickVolume">100%</output></div>
- <p id="clickVolumeHint" class="metro-mixer-note">200%が前の版の上限です。合奏では最大300%まで試せます。</p>
+ <section class="metro-mixer" aria-label="クリック音量"><div class="metro-mixer-head"><strong>クリック音量</strong><button type="button" id="metroMixReset">分割音量を標準に戻す</button></div>
+  <div class="pa-faders metro-pa-faders" id="metroFaders"></div>
+  <p class="metro-mixer-note">クリック全体音量は全モード共通です。分割音量の0%は消音です。重なるクリックは四分・八分・三連符・十六分の順で優先します。</p>
+ </section>
  <details><summary>クリック音を聴き比べる</summary>
   <label>同時に鳴らす音 <select id="clickSampleWith"><option value="none">クリックのみ</option><option value="single">基準音</option><option value="chord">純正律の長三和音</option></select></label>
   <div class="click-samples" role="group" aria-label="試聴するクリック音">
@@ -1721,12 +1718,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
   <small>日本語 VOICEVOX Nemo ／ 英語 Kokoro</small>
  </fieldset>
 </div>
-<section class="metro-mixer" aria-label="リズム別音量"><div class="metro-mixer-head"><strong>リズム別音量</strong><button type="button" id="metroMixReset">標準に戻す</button></div>
-<div class="metro-mix-row"><label for="metroMix0">4分音符</label><input id="metroMix0" type="range" min="0" max="100" step="1" value="80"><output id="metroMixVal0" for="metroMix0">80%</output></div>
-<div class="metro-mix-row"><label for="metroMix1">8分音符</label><input id="metroMix1" type="range" min="0" max="100" step="1" value="0"><output id="metroMixVal1" for="metroMix1">OFF</output></div>
-<div class="metro-mix-row"><label for="metroMix2">3連符</label><input id="metroMix2" type="range" min="0" max="100" step="1" value="0"><output id="metroMixVal2" for="metroMix2">OFF</output></div>
-<div class="metro-mix-row"><label for="metroMix3">16分音符</label><input id="metroMix3" type="range" min="0" max="100" step="1" value="0"><output id="metroMixVal3" for="metroMix3">OFF</output></div>
-<p class="metro-mixer-note">0%で消音。重なるクリックは二重に鳴らさず、4分→8分→3連符→16分の順に優先します。</p></section><p class="metro-hint">音程練習と同時に再生できます。パネルを閉じても継続します。<br>6/8のBPMは8分音符基準。3連符は8分音符の3連符です。</p></dialog><dialog id="songReviewDialog" aria-labelledby="reviewTitle"><div class="dialog-head"><strong id="reviewTitle">授業 · 録音・振り返り</strong><button id="reviewClose" type="button" aria-label="閉じる">×</button></div>
+<p class="metro-hint">音程練習と同時に再生できます。パネルを閉じても継続します。<br>6/8のBPMは8分音符基準。3連符は8分音符の3連符です。</p></dialog><dialog id="songReviewDialog" aria-labelledby="reviewTitle"><div class="dialog-head"><strong id="reviewTitle">授業 · 録音・振り返り</strong><button id="reviewClose" type="button" aria-label="閉じる">×</button></div>
 <p id="reviewTitleInfo"></p><p id="reviewSummary"></p><p id="reviewWarning"></p><div class="review-controls"><button id="reviewFull" type="button" hidden>全体に戻る</button><strong id="reviewSegment" tabindex="-1"></strong></div>
 <section id="reviewNoteFocus" aria-label="この音の分析" hidden><div class="review-focus-header"><span>この音の分析</span><span class="review-focus-status"><span id="reviewNoteRatio"></span><span id="reviewNoteState" class="review-tag"></span></span></div><div id="reviewNoteMain"></div><ul id="reviewNotePoints"></ul></section>
 <div class="review-controls"><button id="reviewGuide" type="button">▶ 基準音</button><button id="reviewVoice" type="button">▶ 自分の演奏・歌声</button><button id="reviewBoth" type="button">▶ 同時再生</button><button id="reviewStop" type="button" disabled>■ 停止</button></div>
@@ -1775,7 +1767,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
   </section>
   <section data-help-panel="metro" hidden>
    <h3>メトロノーム</h3><p class="help-lead">拍を保つだけでなく、リズムを細かく分けて練習できます。</p>
-   <ol class="help-steps"><li><strong>上部の「メトロノーム」を押す</strong><p>テンポをBPM40～240の範囲で設定。2/4・3/4・4/4・6/8拍子から選択します。</p></li><li><strong>リズム別音量を調整する</strong><p>四分音符・八分音符・三連符・十六分音符の音量をそれぞれ0～100%で設定。0%で消音します。</p></li><li><strong>「開始」を押す</strong><p>現在の拍は青い塗りつぶし、1拍目は朱色と二重の輪で示します。設定画面を閉じてもクリックは継続します。停止ボタンで停止します。</p></li></ol>
+   <ol class="help-steps"><li><strong>上部の「メトロノーム」を押す</strong><p>テンポをBPM40～240の範囲で設定。2/4・3/4・4/4・6/8拍子から選択します。</p></li><li><strong>リズム別音量を調整する</strong><p>縦フェーダーで四分音符・八分音符・三連符・十六分音符をそれぞれ0～100%、クリック全体を0～300%で調整します。0%で消音します。</p></li><li><strong>「開始」を押す</strong><p>現在の拍は青い塗りつぶし、1拍目は朱色と二重の輪で示します。設定画面を閉じてもクリックは継続します。停止ボタンで停止します。</p></li></ol>
    <div class="help-note"><strong>音声カウントイン</strong><p>演奏前の予備拍に、クリックと声を重ねます。メトロノームの設定から日本語（初期設定）、英語、OFFを選び、声の音量を別に調整できます。音声を準備中のときや速いテンポで数字が収まらないときは、その回はクリックだけになります。</p></div>
    <div class="help-note"><strong>クリック音色と試聴</strong><p>電子音、ウッドブロック風、クラベス風から選べます。音色とクリック全体音量は全モード共通で、この端末に保存します。全体音量は0〜300%を1%刻みで調整できます。200%が前の版の上限です。200%を超えると合奏向けの音量になり、基準音などと重ねる場面ではクリックの上限を調整します。各モードのクリック音量やリズム別音量も使えます。「クリック音を聴き比べる」では、単独、基準音、純正律の長三和音と重ねた場合を試せます。試聴中も練習用に選んだ音色は切り替わりません。</p></div>
    <div class="help-note"><strong>練習例</strong><p>最初は四分音符と八分音符を鳴らし、慣れてきたら八分音符の音量を少しずつ下げると、細かい拍を自分で感じながら演奏できます。</p><p>6/8拍子のBPMは八分音符基準です。授業モードのクリックは楽譜に同期する別の機能です。</p></div>
@@ -1793,7 +1785,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
     <li><strong>練習方法を選ぶ</strong><p>「全通し練習」は全13カテゴリーを教材順で再生し、標準テンポで37分48秒です。「練習内容を選択」ではカテゴリー・調・小節範囲を指定できます。「楽譜を見る」から指揮者用スコアを開けます。目次やカテゴリーからページを選べます。練習画面から開くと現在の小節のページを表示し、「自動ページ送り」で演奏位置に追従します。左右のスワイプでページをめくり、ピンチで拡大・縮小できます。拡大中はドラッグで表示位置を移動します。PDFの保存や端末のPDFビューアでの印刷もできます。</p></li>
     <li><strong>テンポと音量を調整する</strong><p>開始・再開時は、途中の小節からでも設定した予備拍を1から数えます。予備拍数は練習設定、テンポはメトロノームで変えられます。縦型フェーダーで鍵盤と各分割拍の音量を調整できます。MASTERは個別の設定を保ったまま両方の音量を変え、0%でも練習は進みます。クリック全体音量（0〜300%）は全モード共通です。</p></li>
     <li><strong>楽譜から練習を始める</strong><p>楽譜の小節や印刷された小節番号をタップするか、カテゴリー・調・小節の前後ボタンで開始位置を指定し、「スタート」を押します。演奏中に位置を指定すると待機します。範囲練習では設定した範囲の中で指定できます。ページめくりや目次は閲覧用です。</p><p>予備拍の間はガイド線が開始位置に留まり、演奏が始まると進みます。ガイド線と自動ページ送りは個別に切り替えられます。手動でページをめくると自動送りが一時停止し、「練習位置のページへ」で復帰します。</p></li>
-    <li><strong>授業で提示し、練習を振り返る</strong><p>授業提示では進行表示とスコア表示を選べます。スコア表示はページ全体・演奏中の段・全画面に対応し、音量ミキサーも開けます。録音は端末内に最大10分を記録し、区間再生とWAV保存ができます。課題共有と、実際に進んだ範囲の画像・PDF出力も利用できます。</p></li>
+    <li><strong>授業で提示し、練習を振り返る</strong><p>授業提示では進行表示とスコア表示を選べます。スコア表示はページ全体・演奏中の段・全画面に対応し、音量ミキサーも開けます。スコアの「メトロノーム単独」は選択小節を保ったままクリックだけを鳴らします。クリック・音量ミキサーはスコア内で開けます。合奏をスタートすると単独クリックが停止し、設定済みの予備拍から始まります。録音は端末内に最大10分を記録し、区間再生とWAV保存ができます。課題共有と、実際に進んだ範囲の画像・PDF出力も利用できます。</p></li>
    </ol>
   </section>
   <section data-help-panel="review" hidden>
@@ -1806,7 +1798,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
    <p class="help-caution">音程分析は学習の参考です。発音・リズム・表現を含めた歌唱全体の評価や成績判定を自動で行うものではありません。再生音の混入や端末の遅延により分析結果が変わる場合があります。</p>
   </section>
   <!-- BEGIN GENERATED DEVELOPMENT GUIDE -->
-<section data-help-panel="development" hidden><h3>ULTRA TUNE 開発説明書</h3><p>確認基準 Ver.1.6.4（Build 185）</p><p><a href="./development-guide/">開発説明書を開く</a>（PDF・QRコード）</p><details><summary>機能と仕様</summary><dl><dt>単音・和音</dt><dd>25音の持続発音、長・短三和音、構成音の個別操作。平均律・純正律、移調、異名同音、音色切り替え。</dd><dt>88鍵盤</dt><dd>A0〜C8、複数音の持続発音、個別・全音停止。38種類の合成音色と移調表示。初期音色はB♭クラリネットで、保存済みの選択を引き継ぐ。純正律では根音を自動推定または手動指定。</dd><dt>五線譜・音階</dt><dd>ト音記号・ヘ音記号、楽器別移調、臨時記号、記譜音・実音表示。長音階、自然的・和声的・旋律的短音階、上行・下行・往復、1〜2オクターブ。持続音・音階・クリックを個別設定。予備拍は1から表示。反復再生に対応。</dd><dt>チューナー・音程判定</dt><dd>マイクで最寄りの平均律音、指定音、和音構成音、鍵盤の選択音、五線譜で選んだ音とのセント差を表示。基準の扱いはモードによって異なる。</dd><dt>吹奏楽チューニング</dt><dd>楽器、実音、基本のBを選択。半音・オクターブの変更、基準音、録音、対象音抽出と原音の切り替えに対応。</dd><dt>ソルフェージュ</dt><dd>読譜・単音／音程／和音聴音・リズム。リズムは音符・休符を選んで振り返る。新曲視唱は楽譜の表示方法を見直すため準備中。</dd><dt>ULTRA BASICS</dt><dd>全通し・範囲練習、スコアで開始小節指定、カウントイン、授業提示、音量調整、録音。</dd><dt>授業・楽曲</dt><dd>「Santa Lucia」「荒城の月（山田耕筰 補作編曲）」。授業を開くたびに男声用（記譜の1オクターブ下）または女声用（記譜音）を選んで開始。開始後は設定で自動音域も選べる。初期音色は歌唱用ガイド（中性）。別モードでは授業前の音色設定を引き継ぐ。譜面、音符タップ、旋律再生、小節範囲、テンポ、ループ、クリック、アカペラ・旋律付き練習に対応。歌唱と録音の振り返りは、選択音域で授業用（±25 cent 以内）または精密（±5 cent 以内）を判定する。</dd><dt>録音・振り返り</dt><dd>授業・自由練習の録音、音程グラフ、基準音と録音の比較再生、WAV 保存・削除。授業では音符別分析、自由練習では単音分析または合奏・複数音の聴き比べが可能。自由練習は最大5分。「同じ設定でもう一度録音」は前回の録音開始時の基準音ON・OFFを引き継ぐ。録音はブラウザ内で処理し、保存操作を除きページ内に保持する。</dd><dt>メトロノーム</dt><dd>BPM 40〜240、2/4・3/4・4/4・6/8。クリック3音色、四分・八分・三連符・十六分、全体音量0〜300%。音声カウントは日本語が初期値。英語・OFFと独立した音声音量も選べる。</dd><dt>音楽教材</dt><dd>目次、拡大、授業提示、原本PDF、URL・QR共有。関連練習から教材へ戻れる。「演奏のサイクル」は版切替と両面PDFに対応。</dd><dt>共通</dt><dd>A＝438〜446 Hz、設定の端末内保存、使い方、更新確認。課題をURL・QRで共有し、結果は端末内で画像・PDFに出力。授業提示では問題・楽譜を拡大。画面上部の「リンク」で公開URLをコピーできる。</dd></dl></details><details><summary>開発と公開</summary><ul><li><strong>音楽科教員（開発者）</strong>　スマートフォンで相談・開発指示。動作確認と公開の最終判断を行います。</li><li><strong>発案</strong>　やりたいことを自然な言葉で伝える。</li><li><strong>相談・設計</strong>　対話を重ねながら、具体的な機能や操作方法を検討する。</li><li><strong>教員が開発指示文をつなぐ</strong>　ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</li><li><strong>試作・テスト</strong>　開発指示文を基に、Codexがプログラムを作成し、テストする。</li><li><strong>動作確認・改善</strong>　実際に操作し、気になる点や新たな要望を伝えて改善する。</li><li><strong>試作と改善の繰り返し</strong>　必要に応じて、試作・動作確認・改善を繰り返します。</li><li><strong>保存・公開</strong>　動作確認後、「実装」と伝えて正式公開を指示する。</li><li><strong>公開の承認</strong>　改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。</li></ul></details><details><summary>利用サービス</summary><ul><li><strong>ChatGPT</strong>　開発時の相談・企画・設計</li><li><strong>Codex</strong>　プログラムの実装・修正・テスト</li><li><strong>GitHub</strong>　プログラム、仕様、変更履歴の管理</li><li><strong>GitHub Pages</strong>　アプリと開発説明書の静的Web公開</li><li><strong>開発時と利用時</strong>　ULTRA TUNEの利用に生成AIサービスの操作は必要ありません。</li></ul></details><details><summary>データの取扱い</summary><ul><li><strong>登録・ログイン</strong>　アプリと開発説明書の閲覧にアカウント登録・ログインは不要です。アプリにはアカウント管理や認証機能を設けていません。</li><li><strong>マイク入力</strong>　音程判定や録音を開始するときに許可を取得。</li><li><strong>音程分析・録音</strong>　音程分析と録音処理は利用端末のブラウザ内で実行。</li><li><strong>結果・保存</strong>　比較再生と、結果の画像・PDF、録音のWAV保存。</li><li><strong>録音・設定・個人情報</strong>　録音・結果はページ内に保持し、端末で画像・PDF・WAVを保存できます。音量、カウント言語、教材の閲覧位置は端末内に保存します。課題URLに含まれるのは出題条件や共有する楽譜データです。氏名などの入力や、録音・結果をサーバーへ送る処理はありません。端末標準の共有は利用者が操作します。</li><li><strong>通信・アクセス記録</strong>　画面・楽譜・同梱カウント音声などの取得、更新確認、開発説明書・PDFの閲覧には配信元との通信を使用します。アプリからOpenAIのAPIを呼ぶ処理は見当たりません。GitHub Pagesは公式資料によれば訪問者のIPアドレスを記録・保存します。</li><li><strong>学校導入前の確認事項</strong>　マイク許可、共有端末の録音管理、端末・ブラウザでの動作、アクセス制限、学校の情報セキュリティ方針を確認してください。この説明書は安全性の認証や学校・教育委員会による承認を示すものではありません。</li></ul></details><details><summary>確認したこと・未確認のこと</summary><ul><li><strong>確認済み</strong>　現行コードでマイク・録音・公開URL・通信処理を確認。 Chromiumで説明書の表示とURLコピーを確認し、A4 PDF全ページのリンク注釈とQRコードを検証。</li><li><strong>未確認</strong>　学校の実機・共有端末・通信環境での網羅的な動作、実マイクでの音質、全利用経路のネットワーク通信は未確認。</li></ul></details><details><summary>リズムトレーニングの開発例</summary><ol><li><strong>発案</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>音符の長さを練習できる機能を作りたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>音符に合わせてボタンを長押しする練習にしてはどうでしょうか。</dd></div></dl></li><li><strong>相談・設計</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>四分音符は１拍、二分音符は２拍、長押しする仕組みにしたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>押し始めるタイミングと、押している長さを判定する設計にしましょう。Codexへの開発指示文を作成します。</dd></div></dl><p>ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</p></li><li><strong>試作・テスト</strong><dl class="cycle-dialogue"><div class="cycle-turn code"><dt>Codex</dt><dd>試作版を作成しました。プレビューで動作を確認できます。</dd></div></dl></li><li><strong>動作確認・改善</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>お手本と自分の演奏を聴き比べられるようにしたいです。</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>個別再生と同時再生の機能を追加しました。</dd></div></dl></li><li><strong>保存・公開</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>実装</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>最終テスト、バージョン更新、資料更新、GitHubへの反映、公開処理を行いました。</dd></div></dl></li></ol><p>※ 掲載しているやり取りは、開発の流れを分かりやすく示した例です。実際の開発では、内容に応じてより詳細なやり取りを行う場合があります。</p></details><details><summary>ULTRA TUNEへのアクセス</summary><ul><li><a href="https://watarunakaseko.github.io/intonation-practice/">ULTRA TUNE｜Webアプリ</a></li><li><a href="https://watarunakaseko.github.io/intonation-practice/development-guide/">ULTRA TUNE｜開発説明書</a></li></ul></details></section>
+<section data-help-panel="development" hidden><h3>ULTRA TUNE 開発説明書</h3><p>確認基準 Ver.1.6.5（Build 186）</p><p><a href="./development-guide/">開発説明書を開く</a>（PDF・QRコード）</p><details><summary>機能と仕様</summary><dl><dt>単音・和音</dt><dd>25音の持続発音、長・短三和音、構成音の個別操作。平均律・純正律、移調、異名同音、音色切り替え。</dd><dt>88鍵盤</dt><dd>A0〜C8、複数音の持続発音、個別・全音停止。38種類の合成音色と移調表示。初期音色はB♭クラリネットで、保存済みの選択を引き継ぐ。純正律では根音を自動推定または手動指定。</dd><dt>五線譜・音階</dt><dd>ト音記号・ヘ音記号、楽器別移調、臨時記号、記譜音・実音表示。長音階、自然的・和声的・旋律的短音階、上行・下行・往復、1〜2オクターブ。持続音・音階・クリックを個別設定。予備拍は1から表示。反復再生に対応。</dd><dt>チューナー・音程判定</dt><dd>マイクで最寄りの平均律音、指定音、和音構成音、鍵盤の選択音、五線譜で選んだ音とのセント差を表示。基準の扱いはモードによって異なる。</dd><dt>吹奏楽チューニング</dt><dd>楽器、実音、基本のBを選択。半音・オクターブの変更、基準音、録音、対象音抽出と原音の切り替えに対応。</dd><dt>ソルフェージュ</dt><dd>読譜・単音／音程／和音聴音・リズム。リズムは音符・休符を選んで振り返る。新曲視唱は楽譜の表示方法を見直すため準備中。</dd><dt>ULTRA BASICS</dt><dd>全通し・範囲練習、開始小節指定、スコアで単独クリック、授業提示、音量調整、録音。</dd><dt>授業・楽曲</dt><dd>「Santa Lucia」「荒城の月（山田耕筰 補作編曲）」。授業を開くたびに男声用（記譜の1オクターブ下）または女声用（記譜音）を選んで開始。開始後は設定で自動音域も選べる。初期音色は歌唱用ガイド（中性）。別モードでは授業前の音色設定を引き継ぐ。譜面、音符タップ、旋律再生、小節範囲、テンポ、ループ、クリック、アカペラ・旋律付き練習に対応。歌唱と録音の振り返りは、選択音域で授業用（±25 cent 以内）または精密（±5 cent 以内）を判定する。</dd><dt>録音・振り返り</dt><dd>授業・自由練習の録音、音程グラフ、基準音と録音の比較再生、WAV 保存・削除。授業では音符別分析、自由練習では単音分析または合奏・複数音の聴き比べが可能。自由練習は最大5分。「同じ設定でもう一度録音」は前回の録音開始時の基準音ON・OFFを引き継ぐ。録音はブラウザ内で処理し、保存操作を除きページ内に保持する。</dd><dt>メトロノーム</dt><dd>BPM 40〜240、4種類の拍子とクリック3音色。共通の縦フェーダーで全体0〜300%と四分・八分・三連符・十六分を調整。音声カウントは日本語・英語・OFF。</dd><dt>音楽教材</dt><dd>目次、拡大、授業提示、原本PDF、URL・QR共有。関連練習から教材へ戻れる。「演奏のサイクル」は版切替と両面PDFに対応。</dd><dt>共通</dt><dd>A＝438〜446 Hz、設定の端末内保存、使い方、更新確認。課題をURL・QRで共有し、結果は端末内で画像・PDFに出力。授業提示では問題・楽譜を拡大。画面上部の「リンク」で公開URLをコピーできる。</dd></dl></details><details><summary>開発と公開</summary><ul><li><strong>音楽科教員（開発者）</strong>　スマートフォンで相談・開発指示。動作確認と公開の最終判断を行います。</li><li><strong>発案</strong>　やりたいことを自然な言葉で伝える。</li><li><strong>相談・設計</strong>　対話を重ねながら、具体的な機能や操作方法を検討する。</li><li><strong>教員が開発指示文をつなぐ</strong>　ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</li><li><strong>試作・テスト</strong>　開発指示文を基に、Codexがプログラムを作成し、テストする。</li><li><strong>動作確認・改善</strong>　実際に操作し、気になる点や新たな要望を伝えて改善する。</li><li><strong>試作と改善の繰り返し</strong>　必要に応じて、試作・動作確認・改善を繰り返します。</li><li><strong>保存・公開</strong>　動作確認後、「実装」と伝えて正式公開を指示する。</li><li><strong>公開の承認</strong>　改善中はプレビューで確認し、「実装」の指示を正式公開の承認として扱います。</li></ul></details><details><summary>利用サービス</summary><ul><li><strong>ChatGPT</strong>　開発時の相談・企画・設計</li><li><strong>Codex</strong>　プログラムの実装・修正・テスト</li><li><strong>GitHub</strong>　プログラム、仕様、変更履歴の管理</li><li><strong>GitHub Pages</strong>　アプリと開発説明書の静的Web公開</li><li><strong>開発時と利用時</strong>　ULTRA TUNEの利用に生成AIサービスの操作は必要ありません。</li></ul></details><details><summary>データの取扱い</summary><ul><li><strong>登録・ログイン</strong>　アプリと開発説明書の閲覧にアカウント登録・ログインは不要です。アプリにはアカウント管理や認証機能を設けていません。</li><li><strong>マイク入力</strong>　音程判定や録音を開始するときに許可を取得。</li><li><strong>音程分析・録音</strong>　音程分析と録音処理は利用端末のブラウザ内で実行。</li><li><strong>結果・保存</strong>　比較再生と、結果の画像・PDF、録音のWAV保存。</li><li><strong>録音・設定・個人情報</strong>　録音・結果はページ内に保持し、端末で画像・PDF・WAVを保存できます。音量、カウント言語、教材の閲覧位置は端末内に保存します。課題URLに含まれるのは出題条件や共有する楽譜データです。氏名などの入力や、録音・結果をサーバーへ送る処理はありません。端末標準の共有は利用者が操作します。</li><li><strong>通信・アクセス記録</strong>　画面・楽譜・同梱カウント音声などの取得、更新確認、開発説明書・PDFの閲覧には配信元との通信を使用します。アプリからOpenAIのAPIを呼ぶ処理は見当たりません。GitHub Pagesは公式資料によれば訪問者のIPアドレスを記録・保存します。</li><li><strong>学校導入前の確認事項</strong>　マイク許可、共有端末の録音管理、端末・ブラウザでの動作、アクセス制限、学校の情報セキュリティ方針を確認してください。この説明書は安全性の認証や学校・教育委員会による承認を示すものではありません。</li></ul></details><details><summary>確認したこと・未確認のこと</summary><ul><li><strong>確認済み</strong>　現行コードでマイク・録音・公開URL・通信処理を確認。 Chromiumで説明書の表示とURLコピーを確認し、A4 PDF全ページのリンク注釈とQRコードを検証。</li><li><strong>未確認</strong>　学校の実機・共有端末・通信環境での網羅的な動作、実マイクでの音質、全利用経路のネットワーク通信は未確認。</li></ul></details><details><summary>リズムトレーニングの開発例</summary><ol><li><strong>発案</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>音符の長さを練習できる機能を作りたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>音符に合わせてボタンを長押しする練習にしてはどうでしょうか。</dd></div></dl></li><li><strong>相談・設計</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>四分音符は１拍、二分音符は２拍、長押しする仕組みにしたいです。</dd></div><div class="cycle-turn chat"><dt>ChatGPT</dt><dd>押し始めるタイミングと、押している長さを判定する設計にしましょう。Codexへの開発指示文を作成します。</dd></div></dl><p>ChatGPTが作成した開発指示文（プロンプト）を、教員がコピーしてCodexに送信します。</p></li><li><strong>試作・テスト</strong><dl class="cycle-dialogue"><div class="cycle-turn code"><dt>Codex</dt><dd>試作版を作成しました。プレビューで動作を確認できます。</dd></div></dl></li><li><strong>動作確認・改善</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>お手本と自分の演奏を聴き比べられるようにしたいです。</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>個別再生と同時再生の機能を追加しました。</dd></div></dl></li><li><strong>保存・公開</strong><dl class="cycle-dialogue"><div class="cycle-turn teacher"><dt>教員</dt><dd>実装</dd></div><div class="cycle-turn code"><dt>Codex</dt><dd>最終テスト、バージョン更新、資料更新、GitHubへの反映、公開処理を行いました。</dd></div></dl></li></ol><p>※ 掲載しているやり取りは、開発の流れを分かりやすく示した例です。実際の開発では、内容に応じてより詳細なやり取りを行う場合があります。</p></details><details><summary>ULTRA TUNEへのアクセス</summary><ul><li><a href="https://watarunakaseko.github.io/intonation-practice/">ULTRA TUNE｜Webアプリ</a></li><li><a href="https://watarunakaseko.github.io/intonation-practice/development-guide/">ULTRA TUNE｜開発説明書</a></li></ul></details></section>
 <!-- END GENERATED DEVELOPMENT GUIDE -->
   <section data-help-panel="trouble" hidden>
    <h3>困ったとき</h3>
@@ -1816,7 +1808,7 @@ body:not(.rhythm-running):not(.learning-present) #rhythmPanel.rhythm-reviewing .
    <details class="help-faq"><summary>古いバージョンが表示される／読み込めない</summary><p>通信状況を確認して、上部の「↻」で再読み込みしてください。録音・分析結果は再読み込みすると消えるため、必要な歌声は先にWAV保存してください。</p></details>
   </section>
  </div>
- <footer class="help-footer"><span>ULTRA TUNE · Ver.1.6.4</span><button id="infoBtn" type="button" aria-haspopup="dialog">ⓘ 更新履歴</button></footer>
+ <footer class="help-footer"><span>ULTRA TUNE · Ver.1.6.5</span><button id="infoBtn" type="button" aria-haspopup="dialog">ⓘ 更新履歴</button></footer>
 </dialog>
 <dialog id="shareLinkDialog" aria-labelledby="shareLinkTitle">
  <div class="dialog-head"><strong id="shareLinkTitle">ULTRA TUNE の共有リンク</strong><button id="shareLinkClose" type="button" aria-label="閉じる">×</button></div>
@@ -2031,6 +2023,13 @@ let judgeOn=false,micStream=null,micCtx=null,micSource=null,analyser=null,micBuf
 function currentName(i){return spellings[i%12]||sequence[i].german}
 function rootLetter(name){return name==='B'||name==='Bes'?'H':name.startsWith('H')?'H':name[0]}
 const $=id=>document.getElementById(id);
+const metroChannels=[['四分音符','4分'],['八分音符','8分'],['三連符','3連'],['十六分音符','16分']];
+function paFader({name,label,short,max=100,value=0,master=false,scope='id',output=name+'Value'}){
+ return `<label class="pa-fader${master?' pa-fader-master':''}"><span title="${label}">${short}</span><span class="pa-fader-track"><input ${scope}="${name}" aria-label="${label}" type="range" min="0" max="${max}" value="${value}" step="1"></span><output ${scope}="${output}">${value}%</output></label>`;
+}
+const clickTimbreOptions=$('clickTimbre').innerHTML;
+$('metroFaders').innerHTML=paFader({name:'clickVolume',label:'クリック全体音量',short:'全体',max:audioEngine.maxClickVolume,value:100,master:true})+
+ metroChannels.map(([label,short],i)=>paFader({name:'metroMix'+i,output:'metroMixVal'+i,label,short,value:i===0?80:0})).join('');
 const metroInlinePanel=document.createElement('div');
 metroInlinePanel.className='metro-inline';
 metroInlinePanel.setAttribute('aria-label','メトロノームの簡易操作');
@@ -2044,8 +2043,8 @@ const persist=(key,val)=>{if(learning?.active()&&['tone-reference-hz','song-accu
 const AudioContextClass=window.AudioContext||window.webkitAudioContext;
 let requestId=0;
 // Keep the public release separate from the monotonically increasing update build.
-const APP_RELEASE='1.6.4';
-const APP_BUILD=185;
+const APP_RELEASE='1.6.5';
+const APP_BUILD=186;
 const SIGHT_SINGING_PUBLIC=false;
 const sightSingingEnabled=SIGHT_SINGING_PUBLIC||
  (['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&new URLSearchParams(location.search).get('dev')==='sight');
@@ -2791,6 +2790,7 @@ function clampMetroBpm(value){
 }
 const initialMeter=Number(saved('metro-meter','4'));
 const metro={running:false,bpm:clampMetroBpm(saved('metro-bpm','60')),beats:[2,3,4,6].includes(initialMeter)?initialMeter:4,measureTick:0,nextTime:0,timer:null,visualTimers:new Set(),voices:new Set(),generation:0,mix:loadMetroMix()};
+const basicsClickVoices=new Set();
 const metroBpm=$('metroBpm'),metroMeter=$('metroMeter'),metroToggle=$('metroToggle');
 function metroTicksPerBeat(beats){return beats===6?6:12}
 function metroTickSeconds(bpm,beats){return 60/bpm/metroTicksPerBeat(beats)}
@@ -2806,7 +2806,10 @@ function metroRenderDots(){
  for(let i=0;i<metro.beats;i++){const dot=document.createElement('span');dot.className='metro-dot';box.append(dot)}
 }
 function metroPaintBeat(beat){
+ const number=$('metroBeatNumber'),label=beat<0?'—':String(beat+1);
+ if(number.textContent!==label)number.textContent=label;
  [...$('metroDots').children].forEach((dot,i)=>{dot.className='metro-dot'+(i===beat?' active'+(beat===0?' accent':''):'')});
+ if(basicsMetroState)basicsController?.showMetroBeat(beat);
 }
 function metroFlash(beat,generation){
  if(metro.running&&generation===metro.generation)metroPaintBeat(beat);
@@ -2820,18 +2823,18 @@ function metroSetBpm(value){
 function metroRenderMix(){
  metro.mix.forEach((value,i)=>{
   const slider=$('metroMix'+i),output=$('metroMixVal'+i);
-  slider.value=value;output.textContent=value===0?'OFF':value+'%';output.classList.toggle('off',value===0);
+  slider.value=value;output.textContent=value+'%';
  });
 }
 function metroSetMix(i,value){
  metro.mix[i]=clampMetroVolume(value);metroRenderMix();
  if(basicsMetroState)basicsController.mix(metro.mix);else persist('metro-mix',JSON.stringify(metro.mix));
 }
-function metroClick(when,plan,tickLength,tick,mix,output,coexist=false){
+function metroClick(when,plan,tickLength,tick,mix,output,coexist=false,voices=metro.voices){
  const next=Math.min(...METRO_DIVISIONS.map((step,i)=>mix[i]>0?step-tick%step:Infinity));
  return scheduleClick(when,{role:plan.accent?'accent':plan.onBeat?'beat':'subdivision',
   volume:plan.volume/100,duration:tickLength*.82,room:Math.min(.075,tickLength*next*.82),
-  output,coexist,stream:metro.voices},metro.voices);
+  output,coexist,stream:voices},voices);
 }
 function metroSchedule(){
  if(!metro.running||!ctx)return;
@@ -2847,7 +2850,7 @@ function metroSchedule(){
   const plan=metroClickPlan(tick,metro.mix,metro.beats);
   if(plan){
    const coexist=freeDialog.open;
-   const output=coexist?playbackMix.concurrentClick:staffView?playbackMix.scaleClick:playbackMix.click;
+   const output=basicsMetroState?playbackMix.basicsClick:coexist?playbackMix.concurrentClick:staffView?playbackMix.scaleClick:playbackMix.click;
    metroClick(when,plan,step,tick,metro.mix,output,coexist);
   }
   if(tick%ticksPerBeat===0){
@@ -2865,28 +2868,45 @@ function metroStop(){
  // Cancel queued clicks immediately, including the scheduling lookahead.
  for(const voice of metro.voices){try{voice.osc.stop()}catch{}try{voice.gain.disconnect()}catch{}}
  metro.voices.clear();
- [...$('metroDots').children].forEach(dot=>dot.className='metro-dot');
- $('metroInlineToggle').textContent='▶';$('metroInlineToggle').setAttribute('aria-label','メトロノーム開始');$('metroInlineToggle').setAttribute('aria-pressed','false');metroToggle.textContent='▶ 開始';metroToggle.setAttribute('aria-pressed','false');$('metroOpen').classList.remove('running');
+ metroPaintBeat(-1);
+ if(basicsMetroState){basicsController?.showMetroSolo(false);$('metroOpen').classList.remove('running')}
+ else metroPaintTransport(false);
 }
-function metroStart(){
- if(recordPaused())return;
+function metroPaintTransport(on){
+ const label=basicsMetroState?'同期クリック '+(on?'ON':'OFF'):'メトロノーム'+(on?'停止':'開始');
+ $('metroInlineToggle').textContent=on?'■':'▶';$('metroInlineToggle').setAttribute('aria-label',label);
+ metroToggle.textContent=basicsMetroState?label:on?'■ 停止':'▶ 開始';
+ for(const button of [metroToggle,$('metroInlineToggle')])button.setAttribute('aria-pressed',String(on));
+ if(!basicsMetroState)$('metroOpen').classList.toggle('running',on);
+}
+function metroStart(prepare){
+ if(metro.running||recordPaused()||basicsMetroState&&basicsController?.transportBusy())return;
  stopClickSample();
  if(solfegeView&&studyMode==='sight'&&sightController?.active()){alert('視唱画面のクリック音をご利用ください。');return}
  if(solfegeView&&studyMode==='rhythm'&&rhythm.busy()){alert('リズム練習中はリズム画面のクリック音をご利用ください。');return}
  if(songView&&(songPlaying||songPractice||songHeldId!==null)){alert('授業の楽曲再生中は授業画面のクリック音をご利用ください。');return}
+ if(scaleRunning&&($('scaleClick').value==='on'||scaleSession.count&&ctx.currentTime<scaleSession.begin+scaleSession.count*scaleSession.beat)){
+  alert('音階のクリックが鳴っている間は、音階画面の設定をご利用ください。');return;
+ }
  try{
   if(ctx?.state!=='running'&&!initAudioFromTap())throw Error('Web Audio unavailable');
-  if(ctx.state!=='running')ctx.resume().catch(()=>{if(metro.running)metroStop()});
+  prepare?.();
   metro.running=true;metro.generation++;metro.measureTick=0;metro.nextTime=ctx.currentTime+.06;
-  $('metroInlineToggle').textContent='■';$('metroInlineToggle').setAttribute('aria-label','メトロノーム停止');$('metroInlineToggle').setAttribute('aria-pressed','true');metroToggle.textContent='■ 停止';metroToggle.setAttribute('aria-pressed','true');$('metroOpen').classList.add('running');
+  const generation=metro.generation;
+  if(ctx.state!=='running')ctx.resume().catch(()=>{if(metro.generation===generation)metroStop()});
+  if(basicsMetroState){basicsController?.showMetroSolo(true);$('metroOpen').classList.add('running')}
+  else metroPaintTransport(true);
   metroSchedule();metro.timer=setInterval(metroSchedule,25);
  }catch(err){metroStop();alert('メトロノームを開始できません。ブラウザの音声設定をご確認ください。')}
 }
 $('clickTimbre').value=clickTimbre;
-$('clickTimbre').onchange=event=>{
- clickTimbre=event.target.value;
+function setClickTimbre(value){
+ clickTimbre=value;
+ $('clickTimbre').value=value;
  persist('click-timbre',clickTimbre);
-};
+ basicsController?.showClickTimbre(clickTimbre);
+}
+$('clickTimbre').onchange=event=>setClickTimbre(event.target.value);
 $('clickVolume').max=audioEngine.maxClickVolume;
 $('clickVolume').value=clickVolume;
 $('clickVolumeValue').textContent=clickVolume+'%';
@@ -4293,6 +4313,7 @@ function scaleTarget(i){scaleIndex=i;staffSelection=scaleNotes[i];if(judgeOn||ju
 function scaleSelect(i){if(!scaleNotes[i])return;const same=scaleIndex===i&&staffPlaying&&!scaleRunning;staffStop();scaleTarget(i);if(!same&&!judgeOn&&!judgeStarting){staffPlaying=staffStartSound(staffSelection,$('staffInstrument').value,$('staffTimbre').value);staffRefresh()}}
 function scaleRun(recording=false){
  if(!scaleNotes.length||!initAudioFromTap())return;
+ if(metro.running&&($('scaleClick').value==='on'||!recording&&Number($('scaleCount').value)>0))metroStop();
  staffStop();scaleRunning=true;const tempo=Math.max(30,Math.min(240,Number($('scaleTempo').value)||80));$('scaleTempo').value=tempo;
  const root=scaleRoot(),dr=droneValues($('scaleDrone')),beat=60/tempo,guide=$('scaleGuide').value,count=recording?0:Number($('scaleCount').value),begin=ctx.currentTime+.08;
  const x=scaleSession={root,law:$('scaleLaw').value,ref:referenceHz,drones:dr.map(i=>root+i),voice:$('staffTimbre').value==='auto'?instrumentVoiceFor($('staffInstrument').value):$('staffTimbre').value,beat,guide,count,begin,notes:scaleNotes.map(n=>n.midi+scaleSettings().shift),labels:scaleNotes.map(n=>({written:n.italian+n.oct,concert:n.scaleConcert?.label||staffConcertLabel(n.midi+scaleSettings().shift),descending:n.descending})),score:recording?$('scaleScore').innerHTML:null,title:$('scaleTitle').textContent,recording};
@@ -4726,7 +4747,7 @@ function freeTargets(key){
  if(['single','parts','chord'].includes(key)&&selected!==null){const indices=mode==='single'?[0]:component?[...parts]:[0,1,2];return chordFrequencies(frequency(sequence[selected].midi),mode,tuning,indices)}return [];
 }
 const freeBox=document.createElement('section');freeBox.id='freeBox';freeBox.className='free-record-row';freeBox.setAttribute('aria-label','録音・振り返り');freeBox.innerHTML='<button type="button" id="freeStart">● 録音開始</button><button type="button" id="freeOpen" disabled>振り返り結果</button><label class="free-choice"><select id="freeAnalysis" aria-label="分析方式"><option value="mono">単音演奏（音程分析）</option><option value="multi">合奏・複数音（聴き比べ）</option></select></label><label class="free-choice">判定<select id="freeAccuracy" aria-label="音程の許容範囲"><option value="classroom">授業用 ±50 cent</option><option value="precise" selected>精密 ±5 cent</option></select></label><p id="freeStatus" role="status">録音は端末内のみ・最大5分</p><div class="free-meter"><label for="freeLevel">入力レベル</label><meter id="freeLevel" min="-60" max="0" value="-60"></meter><span id="freePeak">—</span></div>';document.querySelector('.judge-controls').before(freeBox);
-const freeMetro=freeBox.cloneNode(true);freeMetro.id='freeBoxMetro';for(const el of freeMetro.querySelectorAll('[id]'))el.id+='Metro';for(const label of freeMetro.querySelectorAll('label[for]'))label.htmlFor+='Metro';$('metroDialog').querySelector('.dialog-head').after(freeMetro);$('freeAccuracy').value='precise';$('freeAccuracyMetro').value='precise';
+const freeMetro=freeBox.cloneNode(true);freeMetro.id='freeBoxMetro';for(const el of freeMetro.querySelectorAll('[id]'))el.id+='Metro';for(const label of freeMetro.querySelectorAll('label[for]'))label.htmlFor+='Metro';$('metroDialog').querySelector('.metro-audio').after(freeMetro);$('freeAccuracy').value='precise';$('freeAccuracyMetro').value='precise';
 for(const suffix of ['', 'Metro']){
  const start=$('freeStart'+suffix),box=start.parentElement;
  const b=document.createElement('button');b.id='freeStartWith'+suffix;b.className='ut-record-with';b.type='button';b.textContent='🔊 録音開始（基準音あり）';start.before(b);
@@ -6366,6 +6387,7 @@ addReleaseHistory("Ver.1.6.1（Build 182） — 新曲視唱を準備中に変�
 addReleaseHistory("Ver.1.6.2（Build 183） — ULTRA BASICSの途中開始・再開・手動移動後の再生にも、設定したカウントインを適用。");
 addReleaseHistory("Ver.1.6.3（Build 184） — ホームのULTRA BASICSに、指揮者用スコアの表紙を使った専用アイコンを採用。");
 addReleaseHistory("Ver.1.6.4（Build 185） — ULTRA BASICSの指揮者用スコアで、小節のタップや前後移動から練習開始位置を指定。");
+addReleaseHistory("Ver.1.6.5（Build 186） — 共通メトロノームを縦フェーダーに統一。ULTRA BASICSの指揮者用スコアに単独メトロノームを追加。");
 // END GENERATED RELEASE HISTORY
 
 function enterMaterialPractice(){
@@ -6459,7 +6481,8 @@ function loadBasics(){
   let basicsKeyboardMaster;
   const css=document.createElement('link');css.rel='stylesheet';css.href='./basics/basics.css';document.head.append(css);
   basicsController=module.mount(content,score,conductor?.playbackRevision===score.revision?conductor:null,{
-   learning,appUrl:publicAppURL,reference:()=>referenceHz, setReference:setReferencePitch, chordFrequencies, frequency,
+   learning,appUrl:publicAppURL,reference:()=>referenceHz, setReference:setReferencePitch, chordFrequencies, frequency,paFader,metroChannels,
+   clickTimbreOptions,clickTimbre:()=>clickTimbre,setClickTimbre,
    clock:()=>ctx?.currentTime||0,countIn:countInBeat,
    async enable(duplex){
     if(!initAudioFromTap())throw Error('音声を開始できません。');
@@ -6497,7 +6520,7 @@ function loadBasics(){
    click(when,tick,measure,count,mix,step){
     const beats=measure.denominator===8&&measure.numerator===6?6:measure.numerator;
     const plan=metroClickPlan(count?tick%(beats*metroTicksPerBeat(beats)):tick,mix,beats);
-    return plan?metroClick(when,plan,step,tick,mix,playbackMix.basicsClick):null;
+    return plan?metroClick(when,plan,step,tick,mix,playbackMix.basicsClick,false,basicsClickVoices):null;
    },
    metroMount(host){
     if(!basicsMetroState){
@@ -6508,20 +6531,27 @@ function loadBasics(){
    },
    metroPaint(bpm,mix,on,beat,beats){
     if(!basicsMetroState)return;
-    if(metro.beats!==beats){metro.beats=beats;metroRenderDots();metroMeter.value=beats}
+    if(!metro.running&&metro.beats!==beats){metro.beats=beats;metroRenderDots();metroMeter.value=beats}
     metro.bpm=bpm;
     if(document.activeElement!==metroBpm)metroBpm.value=bpm;
     $('metroInlineBpm').textContent=bpm;
     if(metro.mix.some((v,i)=>v!==mix[i])){metro.mix=[...mix];metroRenderMix()}
-    metroPaintBeat(beat);
-    for(const button of [metroToggle,$('metroInlineToggle')])button.setAttribute('aria-pressed',String(on));
-    metroToggle.textContent=on?'■ 停止':'▶ 開始';
-    $('metroInlineToggle').textContent=on?'■':'▶';
-    $('metroInlineToggle').setAttribute('aria-label',on?'メトロノーム停止':'メトロノーム開始');
-    $('metroOpen').classList.toggle('running',on&&beat>=0);
+    if(!metro.running)metroPaintBeat(beat);
+    metroPaintTransport(on);
+    $('metroOpen').classList.toggle('running',metro.running||on&&beat>=0);
+   },
+   metroSoloStart(beats,prepare){
+    if(!basicsMetroState || basicsController.transportBusy())return;
+    if(metro.running)metroStop();
+    metro.beats=beats;metroMeter.value=beats;metroRenderDots();
+    metroStart(prepare);
+   },
+   metroSoloStop(){
+    if(basicsMetroState&&metro.running)metroStop();
    },
    metroRestore(){
     if(!basicsMetroState)return;
+    metroStop();
     Object.assign(metro,basicsMetroState);basicsMetroState=null;
     $('notes').append(metroInlinePanel);metroMeter.disabled=false;
     metroMeter.value=metro.beats;metroBpm.value=metro.bpm;$('metroInlineBpm').textContent=metro.bpm;
