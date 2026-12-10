@@ -82,7 +82,7 @@ export class Playback {
   current() { return this.state === 'playing' ? Math.max(this.originBeat,this.beatAt(this.audio.now())) : this.position; }
   activeBeat() { return Math.max(this.playFrom ?? 0, this.current()); }
 
-  start(position, options, withCount) {
+  start(position, options) {
     this.cancel();
     this.position = position;
     this.playFrom = position;
@@ -90,15 +90,17 @@ export class Playback {
     this.loop = options.loop;
     this.wait = options.wait;
     const location = atMeasure(this.plan,this.local(position));
-    this.countSpan = withCount ? options.count * 4/location.denominator : 0;
-    this.originBeat = position-this.countSpan;
+    this.countSpan = options.count * 4/location.denominator;
+    this.countFrom = position-this.countSpan;
+    this.originBeat = this.countFrom;
     this.spokenCount = this.countSpan ? this.audio.prepareCount?.(60/this.bpm*4/location.denominator,options.count) : null;
     this.originTime = this.audio.now()+.10;
     this.lastTime = this.timeAt(position);
     this.limit = this.stopAt(position);
     this.state = 'playing';
     this.resetCursors(position);
-    this.nextClick = Math.ceil(this.originBeat*12-epsilon);
+    this.nextCountTick = 0;
+    this.nextClick = Math.ceil(position*12-epsilon);
     this.tick();
   }
 
@@ -138,6 +140,17 @@ export class Playback {
     this.voices.set(id,{voice,start,to,end});
   }
 
+  scheduleClick(quarter, tick, measure, count, now) {
+    const when = Math.max(now+.002,this.timeAt(quarter));
+    const node = this.audio.click(when,tick,measure,count,60/this.bpm/12);
+    if (node) this.clicks.add({node,when});
+    const beatTicks = 48/measure.denominator;
+    if (count && this.spokenCount && tick%beatTicks===0) {
+      const voice = this.audio.spoken(this.spokenCount,when,tick/beatTicks+1,60/this.bpm*4/measure.denominator);
+      if (voice) this.clicks.add({node:voice,when});
+    }
+  }
+
   tick() {
     if (this.state !== 'playing') return;
     const now = this.audio.now(), beat = this.beatAt(now);
@@ -165,21 +178,23 @@ export class Playback {
       if (attack >= horizon-epsilon) break;
       this.scheduleNote(note,this.noteIndex++,this.noteCycle,beat);
     }
+    // A paused position can fall between subdivision ticks. Anchor the lead-in
+    // to the exact resume position, then return to the score's click grid.
+    if (this.countSpan && this.nextCountTick < this.countSpan*12) {
+      const measure = atMeasure(this.plan,this.local(this.playFrom));
+      this.nextCountTick = Math.max(this.nextCountTick,Math.ceil((this.beatAt(now-.004)-this.countFrom)*12-epsilon));
+      const end = Math.min(this.playFrom,horizon);
+      for (;this.countFrom+this.nextCountTick/12 < end-epsilon;this.nextCountTick++) {
+        this.scheduleClick(this.countFrom+this.nextCountTick/12,this.nextCountTick,measure,true,now);
+      }
+    }
     // Do not replay queued historical clicks if a tab was throttled.
     this.nextClick = Math.max(this.nextClick,Math.ceil(this.beatAt(now-.004)*12-epsilon));
     for (;this.nextClick/12 < horizon-epsilon;this.nextClick++) {
       const quarter = this.nextClick/12;
-      const count = quarter < this.playFrom-epsilon;
-      const measure = atMeasure(this.plan,this.local(Math.max(quarter,this.playFrom)));
-      const within = count ? quarter-(this.playFrom-this.countSpan) : this.local(quarter)-measure.start;
-      const when = Math.max(now+.002,this.timeAt(quarter));
-      const node = this.audio.click(when,Math.round(within*12),measure,count,60/this.bpm/12);
-      if (node) this.clicks.add({node,when});
-      const beatTicks = 48/measure.denominator, ticks = Math.round(within*12);
-      if (count && this.spokenCount && ticks%beatTicks===0) {
-        const voice=this.audio.spoken(this.spokenCount,when,ticks/beatTicks+1,60/this.bpm*4/measure.denominator);
-        if (voice) this.clicks.add({node:voice,when});
-      }
+      const local = this.local(quarter);
+      const measure = atMeasure(this.plan,local);
+      this.scheduleClick(quarter,Math.round((local-measure.start)*12),measure,false,now);
     }
   }
 
@@ -216,7 +231,11 @@ export class Playback {
       this.audio.cancel(entry.node);
       this.clicks.delete(entry);
     }
-    if (this.state === 'playing') this.nextClick = Math.ceil(this.beatAt(now+.003)*12-epsilon);
+    if (this.state === 'playing') {
+      const from = this.beatAt(now+.003);
+      this.nextCountTick = Math.max(0,Math.ceil((from-this.countFrom)*12-epsilon));
+      this.nextClick = Math.ceil(Math.max(this.playFrom,from)*12-epsilon);
+    }
   }
 
   halt(state) {
