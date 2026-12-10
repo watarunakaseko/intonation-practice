@@ -16,15 +16,19 @@ dev.searchParams.set('dev','sight');
   document.addEventListener('click',()=>{window.measureCount.tap=performance.now()},true);
   const start=AudioBufferSourceNode.prototype.start, stop=AudioBufferSourceNode.prototype.stop;
   const tone=OscillatorNode.prototype.start;
+  const scheduled=new WeakMap();
   AudioBufferSourceNode.prototype.start=function(at,offset,length){
    if(this.buffer && this.context instanceof AudioContext && at!==undefined){
     const clip=this.buffer.duration;
-    window.measureCount.nodes.push({at,offset,length,clip,fromTap:performance.now()-window.measureCount.tap,
-     ahead:(at-this.context.currentTime)*1000,rate:this.playbackRate.value,output:this.context.outputLatency??null});
+    const event={at,offset,length,clip,fromTap:performance.now()-window.measureCount.tap,
+     ahead:(at-this.context.currentTime)*1000,rate:this.playbackRate.value,output:this.context.outputLatency??null};
+    scheduled.set(this,event);window.measureCount.nodes.push(event);
    }
    return start.apply(this,arguments);
   };
-  AudioBufferSourceNode.prototype.stop=function(){
+  AudioBufferSourceNode.prototype.stop=function(at){
+   const event=scheduled.get(this);
+   if(event&&Math.max(this.context.currentTime,at??0)<event.at)event.cancelled=true;
    if(this.buffer?.duration>5)window.measureCount.stops.push(this.buffer.duration);
    return stop.apply(this,arguments);
   };
@@ -76,7 +80,15 @@ dev.searchParams.set('dev','sight');
  await $('#homeToggle').click();await open('staff');
  await $('#staffScaleMode').click();await clear();await $('#scalePlay').click();await waitVoice();await assertSync(1);
  await $('#scaleStop').click();
+ // The score has its own four recording beats, even if standalone clicks are running.
+ await $('#metroOpen').click();await $('#metroBpm').fill('180');await $('#metroBpm').press('Tab');
+ await $('#metroToggle').click();
+ await $('#metroClose').click();
  await clear();await $('#freeStart').click();await $('#utRecordCount[open]').waitFor();await waitVoice();await assertSync(1);
+ await page.waitForTimeout(770);
+ const rehearsal=(await data()).nodes;
+ const firstCount=rehearsal.find(n=>n.clip>5).at;
+ assert.equal(rehearsal.filter(n=>n.clip<=.081&&n.at>=firstCount&&!n.cancelled).length,4,'Standalone metronome doubled the recording count-in');
  await $('#utCountCancel').click();await $('#homeToggle').click();await open('song');
  await $('#songSetup [data-song-range=written]').click();
  await clear();await $('#songSing:enabled').click();await waitVoice();await assertSync(1);

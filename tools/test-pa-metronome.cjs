@@ -84,6 +84,11 @@ const url=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
 
   await e('soloToggle').click();
   await beat();
+  await page.waitForFunction(()=>{
+   const [context]=window.metroEvents.contexts;
+   const graph=window.UTAudio.mixer(context);
+   return Math.abs(graph.basicsSoloClick.gain.value-3.15)<.00001;
+  });
   assert.equal(await e('soloToggle').getAttribute('aria-pressed'),'true');
   assert.equal(await e('measure').textContent(),'49');
   assert.equal(await e('pdfViewport').getAttribute('data-page'),'9');
