@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {atMeasure, keyId, planScore, Playback, tuningFrequency} from '../basics/engine.mjs';
+import {measureAtPoint, measureOccurrence, moveMeasure} from '../basics/score-position.mjs';
 
 const score = JSON.parse(readFileSync(new URL('../basics/score.json',import.meta.url)));
 const settings = {mode:'all',categories:[],keys:[],first:1,last:636,repeats:0,law:'auto'};
@@ -60,6 +61,54 @@ function simulation(plan) {
   }
   return {synth,voices,clicks,spoken,prepared,advance};
 }
+
+const guide=JSON.parse(readFileSync(new URL('../basics/conductor-guides.json',import.meta.url)));
+const pageMeasures=new Map();
+for (const [number,entry] of Object.entries(guide.measures)) {
+  if(!pageMeasures.has(entry.page))pageMeasures.set(entry.page,[]);
+  pageMeasures.get(entry.page).push({number:+number,...entry});
+}
+let checked=0, printedNumbers=0;
+for (const page of pageMeasures.values()) {
+  assert.equal(measureAtPoint(page,0,0),null);
+  for (const entry of page) {
+    const {number,box:[left,top,right,bottom],numberBox}=entry;
+    // Top, middle and bottom parts share each bar's horizontal bounds.
+    for (const x of [left,(left+right)/2,right-1e-7]) for (const y of [top,(top+bottom)/2,bottom-1e-7])
+      assert.equal(measureAtPoint(page,x,y),number);
+    if (numberBox) {
+      const [x0,y0,x1,y1]=numberBox;
+      assert.equal(measureAtPoint(page,(x0+x1)/2,(y0+y1)/2),number);
+      printedNumbers++;
+    }
+    const start=measureOccurrence(all,number);
+    assert.equal(start.number,number);
+    assert.equal(start.iteration,1);
+    const {synth,clicks,spoken,advance}=simulation(all);
+    synth.start(start.start,options);
+    advance(synth.timeAt(start.start)+.006);
+    assert.equal(atMeasure(all,synth.activeBeat()),start);
+    assert.equal(clicks.find(x=>!x.count)?.measure,start);
+    assert.deepEqual(spoken.map(x=>x.when),clicks.filter(x=>x.count).map(x=>x.when));
+    near(clicks.find(x=>!x.count).when,spoken.at(-1).when+.75,.007);
+    checked++;
+  }
+}
+assert.equal(checked,636);
+assert.equal(printedNumbers,55);
+assert.equal(moveMeasure(all,all.measures[0],'measure',-1),undefined);
+assert.equal(moveMeasure(all,all.measures.at(-1),'measure',1),undefined);
+assert.equal(moveMeasure(all,all.measures[0],'key',1),undefined);
+assert.equal(moveMeasure(all,all.measures[0],'category',1).number,49);
+const repeated=all.measures.find(m=>m.number===269&&m.iteration===2);
+assert.equal(moveMeasure(all,repeated,'measure',1).iteration,3);
+assert.equal(moveMeasure(all,repeated,'measure',1).number,265);
+assert.equal(moveMeasure(all,repeated,'key',1).number,270);
+assert.equal(measureOccurrence(all,267,repeated).iteration,2);
+assert.equal(measureOccurrence(all,271,repeated).iteration,1);
+assert.equal(measureOccurrence(selection,284),undefined);
+assert.equal(moveMeasure(selection,selection.measures[2],'category',1).number,285);
+console.log(`PASS ${checked} score measures, ${printedNumbers} printed numbers, count-in to selected bar, boundaries, repeats and range navigation`);
 
 const full=simulation(all);
 full.synth.start(0,options);

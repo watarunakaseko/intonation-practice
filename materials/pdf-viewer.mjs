@@ -4,13 +4,21 @@ const assets = new URL('./vendor/pdfjs/', import.meta.url);
 GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.mjs', assets).href;
 
 export function createPdfViewer({viewport, url, pages, labelPage, selectPage, changeZoom, setInteracting, status,
-  allowLink, verifyDocument, onPage, widthLimit=()=>880}) {
+  allowLink, verifyDocument, onPage, onTap, widthLimit=()=>880}) {
   let documentRequest, renderTask, generation=0, requestedPage, displayedPage;
   let zoom=1, fitHeight=false, width=0, height=0, frame, deferredPage;
   const fullPage=[0,0,1,1];
   let region=fullPage, shownRegion=fullPage, verification;
   const pointers=new Map();
   let gesture, swallowClick=false;
+  let pendingTap, tapTimer;
+  const doubleTapDelay=320;
+  const distance=(first,second)=>Math.hypot(first.x-second.x,first.y-second.y);
+
+  function clearTap() {
+    clearTimeout(tapTimer);
+    pendingTap=null;
+  }
 
   function openDocument() {
     documentRequest ??= getDocument({
@@ -140,11 +148,15 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
   viewport.addEventListener('pointerdown',event=>{
     const stage=viewport.firstElementChild;
     if (!pointers.size) swallowClick=false;
-    if (!stage || event.button!==0 || (event.pointerType==='mouse' && zoom<=1) || pointers.size>=2) return;
+    if (!stage || event.button!==0 || (!onTap && event.pointerType==='mouse' && zoom<=1) || pointers.size>=2) return;
     const point={x:event.clientX,y:event.clientY};
     pointers.set(event.pointerId,point);
     if (pointers.size===1) {
-      gesture={kind:'pending',start:point,last:point};
+      const tap=Boolean(onTap && stage.contains(event.target) && !event.target.closest('a'));
+      const doubleTap=tap && event.pointerType==='touch' && pendingTap?.stage===stage && distance(point,pendingTap.point)<22;
+      clearTap();
+      gesture={kind:'pending',start:point,last:point,stage,tap,doubleTap,
+        scrollLeft:viewport.scrollLeft,scrollTop:viewport.scrollTop};
       setInteracting(true);
     } else {
       const pinch=pinchPoints(),box=stage.getBoundingClientRect();
@@ -171,7 +183,8 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
     if (gesture.kind==='pending') {
       const dx=point.x-gesture.start.x,dy=point.y-gesture.start.y;
       if (Math.hypot(dx,dy)<10) return;
-      gesture.kind=zoom===1 && Math.abs(dx)>Math.abs(dy)*1.3?'swipe':'pan';
+      if (event.pointerType==='mouse' && zoom===1) gesture.kind='drag';
+      else gesture.kind=zoom===1 && Math.abs(dx)>Math.abs(dy)*1.3?'swipe':'pan';
       swallowClick=true;
       viewport.setPointerCapture(event.pointerId);
     }
@@ -184,7 +197,7 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
 
   function finishGesture(event){
     if (!pointers.delete(event.pointerId) || pointers.size) return;
-    const {kind,start,scale}=gesture;
+    const {kind,start,scale,stage,tap,doubleTap,scrollLeft,scrollTop}=gesture;
     gesture=null;
     const dx=event.clientX-(start?.x??event.clientX),dy=event.clientY-(start?.y??event.clientY);
     if (event.type==='pointerup' && kind==='swipe' && Math.abs(dx)>=56 && Math.abs(dx)>Math.abs(dy)*1.3) {
@@ -196,6 +209,26 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
     } else if (kind==='pinch') {
       deferredPage=null;
       changeZoom(scale,fitHeight);
+    } else if (event.type==='pointerup' && kind==='pending' && tap && Math.hypot(dx,dy)<10 &&
+               stage===viewport.firstElementChild && viewport.scrollLeft===scrollLeft && viewport.scrollTop===scrollTop) {
+      const point={x:event.clientX,y:event.clientY};
+      if (doubleTap) {
+        deferredPage=null;
+        changeZoom(zoom>1?1:2,fitHeight);
+      } else {
+        const page=displayedPage, area=shownRegion;
+        const select=()=>{
+          if (stage!==viewport.firstElementChild || viewport.scrollLeft!==scrollLeft || viewport.scrollTop!==scrollTop) return;
+          const target=document.elementFromPoint(point.x,point.y);
+          if(!stage.contains(target)||target?.closest('a'))return;
+          const p=position(stage,point), [left,top,right,bottom]=area;
+          if(p.x>=0 && p.x<1 && p.y>=0 && p.y<1) onTap(page,left+p.x*(right-left),top+p.y*(bottom-top));
+        };
+        if(event.pointerType==='touch') {
+          pendingTap={stage,point};
+          tapTimer=setTimeout(()=>{clearTap();select()},doubleTapDelay);
+        } else select();
+      }
     }
     if (deferredPage) {
       const page=deferredPage;
@@ -207,6 +240,7 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
   }
   viewport.addEventListener('pointerup',finishGesture);
   viewport.addEventListener('pointercancel',finishGesture);
+  viewport.addEventListener('wheel',()=>{clearTap();if(gesture)gesture.tap=false},{passive:true});
   viewport.addEventListener('pointerleave',event=>{
     if (event.pointerType==='mouse' && !viewport.hasPointerCapture(event.pointerId)) finishGesture(event);
   });
@@ -242,6 +276,7 @@ export function createPdfViewer({viewport, url, pages, labelPage, selectPage, ch
       region=shownRegion=fullPage;
       viewport.replaceChildren();
       pointers.clear();gesture=null;deferredPage=null;swallowClick=false;
+      clearTap();
       setInteracting(false);
       delete viewport.dataset.page;
     }

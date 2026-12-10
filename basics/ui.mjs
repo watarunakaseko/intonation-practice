@@ -1,4 +1,5 @@
 import {atMeasure, keyId, planScore, Playback, tuningFrequency} from './engine.mjs';
+import {measureAtPoint, measureOccurrence, moveMeasure} from './score-position.mjs';
 import {setPdfLinks} from '../materials/pdf-links.mjs';
 
 const clockText = seconds => {
@@ -15,6 +16,7 @@ const faders = [
 ];
 const storageKey='ut-basics-controls';
 const percent=value=>Number.isInteger(value)&&value>=0&&value<=100;
+const movements=[['Cat','category','カテゴリー'],['Key','key','調'],['Measure','measure','小節']];
 function loadControls(){
   try {return JSON.parse(localStorage.getItem(storageKey))||{}} catch {return {}}
 }
@@ -31,8 +33,9 @@ export function mount(host, score, conductor, api) {
   let record, recording, take, recordSerial = 0, recordSections = [];
   let ranges = [], lastSeen = -Infinity, lastLocation, playState = '', metroStamp = '';
   let wakeLock, wakePending = false;
-  let pdfViewer, pdfOpen=0, pdfPage, pdfScale=1, pdfWhole=false, pdfInPractice=false, currentPdfPage, pdfInteracting=false;
+  let pdfViewer, pdfOpen=0, pdfPage, pdfScale=1, pdfWhole=false, pdfFromMenu=false, currentPdfPage, pdfInteracting=false;
   let pdfProjection=false,pdfFullscreen=false,pdfGuideData,pdfGuideRequest,pdfVerified,guidePosition=null,pdfRegion='',drawnPage;
+  let scoreStart, measuresByPage, revealMeasure;
   const stored=loadControls(), preferences={
     master:percent(stored.master)?stored.master:100,
     guide:stored.guide!==false,follow:typeof stored.follow==='boolean'?stored.follow:null,view:stored.view==='system'?'system':'page',
@@ -147,6 +150,13 @@ export function mount(host, score, conductor, api) {
           <label><input type="checkbox" data-b="pdfGuide"> ガイド線</label>
           <button type="button" class="study-btn" data-b="pdfPresent">スコアで授業提示</button>
         </div>
+        <div class="basics-score-jumps" role="group" aria-label="演奏の開始位置">
+          ${movements.map(([id,,label])=>`<div role="group" aria-label="${label}">
+            <button type="button" class="study-btn" data-b="pdfPrev${id}" aria-label="前の${label}">‹</button>
+            <span>${label}</span><button type="button" class="study-btn" data-b="pdfNext${id}" aria-label="次の${label}">›</button>
+          </div>`).join('')}
+        </div>
+        <p class="basics-hint basics-score-selection" data-b="pdfSelectionStatus" role="status" hidden></p>
       </div>
       <div class="basics-score-tools basics-actions" data-b="scoreTools" hidden>
         <label>表示範囲 <select data-b="scoreView"><option value="page">ページ全体</option><option value="system">演奏中の段</option></select></label>
@@ -181,7 +191,7 @@ export function mount(host, score, conductor, api) {
       <p class="basics-hint" data-b="pdfStatus" role="status"></p>
       <p class="basics-hint" data-b="guideStatus" hidden></p>
       <button type="button" class="study-btn" data-b="pdfRetry" hidden>再読み込み</button>
-      <div class="basics-pdf-viewport" data-b="pdfViewport" tabindex="0" role="region" aria-label="楽譜表示。左右でページを移動し、ピンチで拡大・縮小します。拡大中はドラッグで表示位置を移動できます"></div>
+      <div class="basics-pdf-viewport" data-b="pdfViewport" tabindex="0" role="region" aria-label="楽譜表示。小節を押すと演奏の開始位置を指定します。左右でページを移動し、ピンチで拡大・縮小します。拡大中はドラッグで表示位置を移動できます"></div>
     </dialog>
     <dialog class="basics-review" data-b="reviewDialog" aria-label="録音の振り返り">
       <header><h2>録音の振り返り</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
@@ -199,6 +209,7 @@ export function mount(host, score, conductor, api) {
   const put = (name,value) => {const node=get(name); if (node.textContent !== String(value)) node.textContent=value;};
   const act = (name,callback) => get(name).addEventListener('click',callback);
   const playing = () => playback?.state === 'playing';
+  const positionMeasure = () => atMeasure(plan,playback.local(playing()?playback.activeBeat():playback.position));
   const startAt = () => Math.min(plan.total-1e-6, playback.position);
   const categoryLabel = category => category.title;
   const loadMeter = measure => measure?.numerator ?? 4;
@@ -279,7 +290,7 @@ export function mount(host, score, conductor, api) {
   }
   function recalc(){
     playback?.halt('ready'); plan=planScore(score,settings); playback=new Playback(plan,sound);
-    ranges=[];lastSeen=-Infinity;playState='';playError='';
+    ranges=[];lastSeen=-Infinity;playState='';playError='';scoreStart=null;
     get('jumpCat').replaceChildren(...[...new Set(plan.measures.map(m=>m.category))]
       .map(cat=>option(cat.id,cat.title)));
     get('jumpMeasure').replaceChildren(...[...new Set(plan.measures.map(m=>m.number))].map(n=>option(n,n+' 小節')));
@@ -316,11 +327,13 @@ export function mount(host, score, conductor, api) {
   function changePlan(rebuildKeys=false) {
     recalc();fields(rebuildKeys);
   }
-  function choose(mode){
+  function choose(mode,browsingScore=false){
     settings={...settings,mode,categories:mode==='select'?[catalog[0].id]:[],keys:[],first:1,last:score.measures.length};
     if (!api.learning?.active()) settings.reference=api.reference();
-    get('menu').hidden=true;get('practice').hidden=false;get('settings').open=mode==='select';
-    showing=true;metroStamp='';api.metroMount(get('metro'));changePlan(true);
+    get('menu').hidden=!browsingScore;get('practice').hidden=browsingScore;get('settings').open=mode==='select';
+    showing=true;metroStamp='';
+    if(!browsingScore)api.metroMount(get('metro'));
+    changePlan(true);
   }
 
   function track(beat){
@@ -387,7 +400,7 @@ export function mount(host, score, conductor, api) {
     get('resetPosition').disabled=!plan.total;
     get('jumpCat').disabled=!plan.total;get('jumpMeasure').disabled=!plan.total;
     for (const [name,group,dir] of [['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]]) {
-      get(name).disabled=!navigation(group,dir,measure);
+      get(name).disabled=!moveMeasure(plan,measure,group,dir);
     }
     get('export').disabled=!ranges.length && !take;
     const flash=playing() && (count || !before) ? ((count||beat)-1)%meter : -1;
@@ -399,14 +412,6 @@ export function mount(host, score, conductor, api) {
     if (!playing() && animation) {clearInterval(animation);animation=0;dropWake()}
   }
 
-  function navigation(group,dir,measure) {
-    if (!measure || !measure[group]) return;
-    const sections=plan.measures.filter((m,i,all)=>m[group]&&(i===0||m[group]!==all[i-1][group]));
-    const i=sections.findIndex(m=>m[group]===measure[group]);
-    const next=sections[i+dir];
-    if (group==='key' && next?.category!==measure.category) return;
-    return next;
-  }
   async function requestWake(){
     if (wakeLock || wakePending || !navigator.wakeLock) return;
     wakePending=true;
@@ -442,12 +447,13 @@ export function mount(host, score, conductor, api) {
     if (!playback) return;
     startSerial++;settingBusy=false;playError='';
     playback.halt(state);
-    if (reset) playback.position=0;
+    if (reset) playback.position=scoreStart?.start ?? 0;
     render();
   }
   function jump(m){
     if (!m) return;
     const active=playing();
+    scoreStart=null;
     halt('paused',false);playback.position=m.start;lastSeen=-Infinity;
     if (active) start(m.start);
     else render();
@@ -456,7 +462,7 @@ export function mount(host, score, conductor, api) {
     if (playing()) {halt('paused',false);return}
     const state=playback.state;
     if (state==='done'){playback.seconds=0;ranges=[]}
-    const position=state==='done' ? 0 : (settings.loop ? playback.position : startAt());
+    const position=state==='done' ? scoreStart?.start ?? 0 : (settings.loop ? playback.position : startAt());
     start(position);
   }
   function leave(){
@@ -473,9 +479,10 @@ export function mount(host, score, conductor, api) {
 
   act('all',()=>choose('all'));act('select',()=>choose('select'));
   act('back',()=>{api.learning?.exit();leave();get('all').focus()});
-  act('play',play);act('stop',()=>halt());act('resetPosition',()=>{halt();playback.seconds=0;ranges=[];start(0)});
+  function restartFromBeginning(){scoreStart=null;halt();playback.seconds=0;ranges=[];start(0)}
+  act('play',play);act('stop',()=>halt());act('resetPosition',restartFromBeginning);
   const navigationButtons=[['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]];
-  for (const [name,group,dir] of navigationButtons) act(name,()=>jump(navigation(group,dir,atMeasure(plan,playback.local(playback.activeBeat())))));
+  for (const [name,group,dir] of navigationButtons) act(name,()=>jump(moveMeasure(plan,positionMeasure(),group,dir)));
   get('jumpCat').onchange=event=>jump(plan.measures.find(m=>m.category.id===event.target.value));
   get('jumpMeasure').onchange=event=>jump(plan.measures.find(m=>m.number===Number(event.target.value)));
   get('categories').onchange=()=>{
@@ -519,10 +526,9 @@ export function mount(host, score, conductor, api) {
     put('pdfStatus',message);get('pdfRetry').hidden=!error;
   }
 
-  function showPdfPage(page,force=false){
+  function showPdfPage(page,force=false,coordinates=null){
     if (!conductor || page<1 || page>conductor.pageCount) return;
-    const crop=pdfProjection && preferences.view==='system' && guidePosition?.coordinates?.page===page
-      ? guidePosition.coordinates.crop : undefined;
+    const crop=pdfProjection && preferences.view==='system' && coordinates?.page===page ? coordinates.crop : undefined;
     const region=crop?.join(',')??'';
     if(!force && page===pdfPage && region===pdfRegion)return;
     pdfPage=page;
@@ -537,6 +543,8 @@ export function mount(host, score, conductor, api) {
   }
 
   function manualPdfPage(page){
+    setScoreSelectionStatus('');
+    revealMeasure=null;
     get('pdfFollow').checked=false;
     get('pdfPage').value=page;
     showPdfPage(page,page===pdfPage && get('pdfViewport').dataset.page!==String(page));
@@ -546,19 +554,21 @@ export function mount(host, score, conductor, api) {
     if(!drawnPage)return;
     const {page,region,line,highlight}=drawnPage;
     const coordinates=guidePosition?.coordinates;
-    const visible=Boolean(pdfVerified&&get('pdfGuide').checked&&coordinates?.page===page);
-    const x=visible?guideX(coordinates,guidePosition.offset):null;
+    const visible=Boolean(pdfVerified&&get('pdfGuide').checked&&coordinates?.page===page&&
+      coordinates.box[1]>=region[1]&&coordinates.box[3]<=region[3]);
+    const x=visible?guidePosition.atSelectedStart?coordinates.box[0]:guideX(coordinates,guidePosition.offset):null;
     line.hidden=x===null;
-    highlight.hidden=!visible||x!==null;
+    highlight.hidden=!visible||(!guidePosition.atSelectedStart&&x!==null);
     if(!visible)return;
     const [left,top,right,bottom]=region,box=coordinates.box;
     const px=value=>(value-left)/(right-left)*100+'%';
     const py=value=>(value-top)/(bottom-top)*100+'%';
-    const indicator=x===null?highlight:line;
-    indicator.style.top=py(box[1]);
-    indicator.style.height=py(box[3]+top-box[1]);
-    indicator.style.left=px(x??box[0]);
-    if(x===null)highlight.style.width=px(box[2]+left-box[0]);
+    for(const indicator of [line,highlight]) {
+      indicator.style.top=py(box[1]);
+      indicator.style.height=py(box[3]+top-box[1]);
+    }
+    if(x!==null)line.style.left=px(x);
+    if(!highlight.hidden){highlight.style.left=px(box[0]);highlight.style.width=px(box[2]+left-box[0])}
   }
 
   function guideX(coordinates,offset){
@@ -571,12 +581,13 @@ export function mount(host, score, conductor, api) {
   }
 
   function updatePdfPractice(measure,printed,beat,count,target){
-    if (!get('pdfDialog').open || !pdfInPractice) return;
+    if (!get('pdfDialog').open) return;
     currentPdfPage=printed?.page;
     const coordinates=pdfVerified&&measure?pdfGuideData?.measures[String(measure.number)]:null;
-    guidePosition=measure?{coordinates,offset:Math.max(0,target-measure.start)}:null;
+    guidePosition=measure?{coordinates,offset:Math.max(0,target-measure.start),atSelectedStart:measure===scoreStart&&target-measure.start<1e-5}:null;
     put('pdfPosition',measure ? [measure.category.title,measure.key?.name,
-      measure.number+'小節',count?'カウント '+count:beat+'拍',
+      (!playing()&&measure===scoreStart?'開始位置 ':'')+measure.number+'小節',
+      measure.repeats>1?`${measure.iteration} / ${measure.repeats} 回目`:'',count?'カウント '+count:beat+'拍',
       '♩ = '+settings.bpm,printed?pdfLabel(printed.page):''].filter(Boolean).join(' ／ ') : '練習範囲を選んでください');
     get('pdfCountIn').hidden=!count;put('pdfCountIn',count||'');
     if(document.activeElement!==get('pdfTempo'))get('pdfTempo').value=settings.bpm;
@@ -586,15 +597,60 @@ export function mount(host, score, conductor, api) {
     get('pdfStop').disabled=get('stop').disabled;
     get('pdfReset').disabled=get('resetPosition').disabled;
     get('pdfCurrent').disabled=get('pdfFollow').disabled=!currentPdfPage;
-    if (!pdfInteracting) {
-      if(get('pdfFollow').checked && currentPdfPage)showPdfPage(currentPdfPage);
-      else if(pdfPage)showPdfPage(pdfPage);
+    for(const [id,group] of movements) {
+      get('pdfPrev'+id).disabled=!moveMeasure(plan,measure,group,-1);
+      get('pdfNext'+id).disabled=!moveMeasure(plan,measure,group,1);
     }
-    const noCoordinates=pdfVerified&&coordinates&&coordinates.page===pdfPage&&guideX(coordinates,guidePosition.offset)===null;
+    if (!pdfInteracting && get('pdfFollow').checked && currentPdfPage) showPdfPage(currentPdfPage,false,coordinates);
+    const noCoordinates=pdfVerified&&coordinates&&coordinates.page===pdfPage&&!guidePosition.atSelectedStart&&guideX(coordinates,guidePosition.offset)===null;
     const unavailable=pdfVerified===false||noCoordinates;
-    get('guideStatus').hidden=!get('pdfGuide').checked||!unavailable;
-    if(unavailable)put('guideStatus',noCoordinates?'この位置は小節・拍の表示で確認できます。':'ガイド座標を照合できません。小節・拍の表示で確認できます。');
+    get('guideStatus').hidden=!(pdfVerified===false||(unavailable&&get('pdfGuide').checked));
+    if(unavailable)put('guideStatus',noCoordinates?'この位置は小節・拍の表示で確認できます。':'楽譜座標を照合できません。開始位置は移動ボタンで指定できます。');
     paintGuide();
+  }
+
+  function setScoreSelectionStatus(message){
+    get('pdfSelectionStatus').hidden=!message;
+    put('pdfSelectionStatus',message);
+  }
+
+  function useScorePractice(){
+    if(!pdfFromMenu)return;
+    pdfFromMenu=false;
+    get('menu').hidden=true;get('practice').hidden=false;
+    api.metroMount(get('metro'));metroStamp='';
+  }
+
+  function revealScoreMeasure(){
+    if (!drawnPage || !revealMeasure || revealMeasure.page!==drawnPage.page) return;
+    const {stage,region:[left,,right]}=drawnPage, viewport=get('pdfViewport');
+    const center=(revealMeasure.box[0]+revealMeasure.box[2])/2;
+    const x=stage.getBoundingClientRect().left+stage.clientWidth*(center-left)/(right-left);
+    const port=viewport.getBoundingClientRect();
+    if (x<port.left || x>port.left+viewport.clientWidth) viewport.scrollLeft+=x-port.left-viewport.clientWidth/2;
+    revealMeasure=null;
+  }
+
+  function selectScoreStart(measure, reveal=false){
+    if (!measure) return;
+    useScorePractice();
+    scoreStart=measure;
+    lastSeen=-Infinity;
+    halt();
+    const coordinates=guidePosition?.coordinates;
+    revealMeasure=reveal?coordinates:null;
+    if(currentPdfPage)showPdfPage(currentPdfPage,false,coordinates);
+    if(drawnPage?.region.join(',')===(pdfRegion||'0,0,1,1'))revealScoreMeasure();
+    setScoreSelectionStatus('');
+  }
+
+  function selectFromScore(page,x,y){
+    if (!pdfVerified || page!==pdfPage || !showing) return;
+    const number=measureAtPoint(measuresByPage.get(page)??[],x,y);
+    if (number===null) return;
+    const measure=measureOccurrence(plan,number,positionMeasure());
+    if(measure)selectScoreStart(measure);
+    else setScoreSelectionStatus(`${number}小節は現在の練習範囲外です。`);
   }
 
   async function verifyPdf(doc){
@@ -604,11 +660,17 @@ export function mount(host, score, conductor, api) {
       const [data,bytes]=await Promise.all([pdfGuideRequest,doc.getData()]);
       const digest=await crypto.subtle.digest('SHA-256',bytes);
       const hash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
-      if(data.schema!==1||data.pdfSha256!==conductor.sha256||hash!==conductor.sha256||
+      if(data.schema!==2||data.pdfSha256!==conductor.sha256||hash!==conductor.sha256||
         data.playbackRevision!==score.revision||Object.keys(data.measures).length!==score.measures.length)throw Error('Guide version mismatch');
+      measuresByPage=new Map();
+      for(const [number,entry] of Object.entries(data.measures)){
+        if(!measuresByPage.has(entry.page))measuresByPage.set(entry.page,[]);
+        measuresByPage.get(entry.page).push({number:Number(number),...entry});
+      }
       pdfGuideData=data;pdfVerified=true;
     }catch{pdfVerified=false;pdfGuideRequest=null}
     render();
+    if(pdfProjection && get('pdfDialog').open) showPdfPage(pdfPage,false,guidePosition?.coordinates);
   }
 
   async function loadPdfViewer(){
@@ -620,17 +682,17 @@ export function mount(host, score, conductor, api) {
       pdfViewer ??= createPdfViewer({
         viewport:get('pdfViewport'),url:scoreUrl,pages:conductor.pageCount,labelPage:pdfLabel,
         selectPage:manualPdfPage,changeZoom:zoomPdf,status:pdfStatus,allowLink:url=>url===api.appUrl,
-        verifyDocument:verifyPdf,widthLimit:()=>pdfProjection?Infinity:880,
+        verifyDocument:verifyPdf,onTap:selectFromScore,widthLimit:()=>pdfProjection?Infinity:880,
         onPage(stage,page,region){
           const line=document.createElement('div'),highlight=document.createElement('div');
           line.className='basics-score-guide';highlight.className='basics-score-highlight';
           line.setAttribute('aria-hidden','true');highlight.setAttribute('aria-hidden','true');
-          stage.append(highlight,line);drawnPage={page,region,line,highlight};paintGuide();
+          stage.append(highlight,line);drawnPage={page,region,line,highlight,stage};paintGuide();revealScoreMeasure();
         },
         setInteracting(active){pdfInteracting=active;if (!active) render()}
       });
       pdfViewer.zoom(pdfScale,pdfWhole);
-      showPdfPage(pdfPage,true);
+      showPdfPage(pdfPage,true,guidePosition?.coordinates);
     } catch {
       if (token===pdfOpen && get('pdfDialog').open) {
         pdfStatus('楽譜を表示できませんでした。「再読み込み」または「PDFを開く・印刷」を使ってください。',true);
@@ -640,8 +702,9 @@ export function mount(host, score, conductor, api) {
 
   function openPdf(fromPractice){
     const dialog=get('pdfDialog');
-    pdfInPractice=fromPractice;
-    get('pdfSession').hidden=!fromPractice;
+    pdfFromMenu=!fromPractice&&showing;
+    get('pdfSession').hidden=!showing;
+    setScoreSelectionStatus('');
     get('pdfFollow').checked=fromPractice&&preferences.follow===true;
     get('pdfGuide').checked=preferences.guide;
     get('pdfTools').hidden=!conductor;
@@ -652,8 +715,8 @@ export function mount(host, score, conductor, api) {
     }
     pdfScale=1;pdfWhole=false;
     get('pdfSmaller').disabled=true;get('pdfLarger').disabled=false;
-    if (fromPractice) render();
-    showPdfPage(fromPractice && currentPdfPage ? currentPdfPage : conductor.contents,true);
+    if (showing) render();
+    showPdfPage(fromPractice && currentPdfPage ? currentPdfPage : conductor.contents,true,guidePosition?.coordinates);
     if (!pdfViewer) loadPdfViewer();
   }
 
@@ -664,6 +727,7 @@ export function mount(host, score, conductor, api) {
       get('pdfFollow').checked=preferences.follow!==false;
     }
     pdfProjection=true;
+    useScorePractice();
     preferences.presentation='score';saveControls();
     get('pdfDialog').classList.add('basics-score-projection');
     get('scoreTools').hidden=false;get('pdfPresent').hidden=true;
@@ -671,6 +735,7 @@ export function mount(host, score, conductor, api) {
     get('scoreMixerDock').append(get('mixer'));
     get('scoreNavigationDock').append(get('pdfTools'));
     zoomPdf(1,true);
+    showPdfPage(pdfPage,false,guidePosition?.coordinates);
     render();
   }
 
@@ -682,27 +747,33 @@ export function mount(host, score, conductor, api) {
     pdfViewer?.zoom(pdfScale,pdfWhole);
   }
 
-  act('pdfMenu',()=>openPdf(false));
+  act('pdfMenu',()=>{if(conductor)choose('all',true);openPdf(false)});
   act('pdf',()=>openPdf(true));
   act('present',()=>preferences.presentation==='score'&&conductor?projectScore():api.learning?.present('basics'));
   act('pdfPresent',projectScore);
-  act('pdfPlay',play);act('pdfStop',()=>halt());
-  act('pdfReset',()=>{halt();playback.seconds=0;ranges=[];start(0)});
+  act('pdfPlay',()=>{useScorePractice();setScoreSelectionStatus('');play()});
+  act('pdfStop',()=>halt());
+  act('pdfReset',()=>{useScorePractice();setScoreSelectionStatus('');restartFromBeginning()});
+  for(const [id,group] of movements){
+    act('pdfPrev'+id,()=>selectScoreStart(moveMeasure(plan,positionMeasure(),group,-1),true));
+    act('pdfNext'+id,()=>selectScoreStart(moveMeasure(plan,positionMeasure(),group,1),true));
+  }
   get('pdfTempo').onchange=event=>setTempo(Number(event.target.value));
   act('pdfPrev',()=>manualPdfPage(pdfPage-1));
   act('pdfNext',()=>manualPdfPage(pdfPage+1));
   act('pdfToc',()=>manualPdfPage(conductor.contents));
-  act('pdfCurrent',()=>{get('pdfFollow').checked=true;showPdfPage(currentPdfPage,true);render()});
+  act('pdfCurrent',()=>{get('pdfFollow').checked=true;showPdfPage(currentPdfPage,true,guidePosition?.coordinates);render()});
   act('pdfLarger',()=>zoomPdf(pdfScale+.5,pdfWhole));
   act('pdfSmaller',()=>zoomPdf(pdfScale-.5,pdfWhole));
   act('pdfFit',()=>zoomPdf(1));
   act('pdfWhole',()=>zoomPdf(1,true));
-  act('pdfRetry',()=>pdfViewer?showPdfPage(pdfPage,true):loadPdfViewer());
+  act('pdfRetry',()=>pdfViewer?showPdfPage(pdfPage,true,guidePosition?.coordinates):loadPdfViewer());
   get('pdfFollow').onchange=()=>{preferences.follow=get('pdfFollow').checked;saveControls();render()};
   get('pdfGuide').onchange=()=>{preferences.guide=get('pdfGuide').checked;saveControls();render()};
   get('scoreView').onchange=()=>{
     preferences.view=get('scoreView').value;saveControls();
     if(pdfScale!==1||!pdfWhole)zoomPdf(1,true);
+    showPdfPage(pdfPage,false,guidePosition?.coordinates);
     render();
   };
   act('scoreProgress',()=>{
@@ -731,6 +802,8 @@ export function mount(host, score, conductor, api) {
   get('pdfPage').onblur=()=>{if (pdfPage) get('pdfPage').value=pdfPage};
   get('pdfDialog').addEventListener('keydown',event=>{if(event.key==='Escape')event.stopPropagation()});
   get('pdfDialog').addEventListener('close',()=>{
+    const returnToMenu=pdfFromMenu;
+    pdfFromMenu=false;revealMeasure=null;
     pdfOpen++;
     pdfProjection=false;drawnPage=null;pdfRegion='';
     const dialog=get('pdfDialog');
@@ -742,6 +815,7 @@ export function mount(host, score, conductor, api) {
     get('pdfToolsHome').append(get('pdfTools'));
     pdfViewer?.close();
     pdfViewer?.zoom(1);
+    if(returnToMenu&&showing)leave();
   });
 
   let recordTimer=0, sliceEnd=null;
@@ -823,7 +897,7 @@ export function mount(host, score, conductor, api) {
     const audio=get('take');if(sliceEnd!==null&&audio.currentTime>=sliceEnd){audio.pause();sliceEnd=null}
   });
   get('reviewDialog').addEventListener('close',()=>{get('take').pause();sliceEnd=null});
-  act('rehearse',()=>{get('reviewDialog').close();halt();start(0)});
+  act('rehearse',()=>{get('reviewDialog').close();scoreStart=null;halt();start(0)});
 
   const capture=()=>({s:{...settings,volume:65,mix:[80,0,0,0],material:score.id,revision:score.revision},p:score.revision});
   function describe(s){
