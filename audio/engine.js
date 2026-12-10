@@ -16,6 +16,10 @@
   });
   const presets = Object.freeze(['electronic','wood','claves']);
   const peaks = {accent:.19, beat:.132, subdivision:.096};
+  // Reserve fixed space for the louder song guide and the recorded voice mix.
+  // Only the boost above the previous maximum varies by route.
+  const clickBoost = Object.freeze({click:.5,songClick:.2,reviewClick:.1});
+  const maxClickVolume = 150;
   const frequencies = {accent:1200, beat:880, subdivision:700};
   const resonance = {
     wood:{modes:[1580,2310,3190],weights:[.29,.17,.08],noise:.65,cutoffs:[1150,3550],duration:.030,decay:.0055},
@@ -24,17 +28,37 @@
 
   function mixer(context) {
     if (!mixers.has(context)) {
-      const output = context.createGain(), click = context.createGain();
+      const output = context.createGain();
+      const clickBuses = Object.fromEntries(Object.keys(clickBoost).map(key => {
+        const bus = context.createGain();
+        bus.connect(output);
+        return [key,bus];
+      }));
       const range = context.createGain(), guard = context.createWaveShaper();
       range.gain.value = .5;
       guard.curve = curve;
-      click.connect(output);
       output.connect(range);
       range.connect(guard);
       guard.connect(context.destination);
-      mixers.set(context,{output,click,buffers:new Map()});
+      mixers.set(context,{output,...clickBuses,buffers:new Map()});
     }
     return mixers.get(context);
+  }
+
+  function normalizeClickVolume(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? Math.min(maxClickVolume,Math.max(0,Math.round(number))) : 100;
+  }
+
+  function setClickVolume(context, value, smooth=false) {
+    const graph = mixer(context), percent = normalizeClickVolume(value);
+    const base = Math.min(percent,100)/100;
+    const boost = Math.max(0,percent-100)/(maxClickVolume-100);
+    for (const [key,extra] of Object.entries(clickBoost)) {
+      const parameter = graph[key].gain, gain = base+boost*extra;
+      if (smooth) parameter.setTargetAtTime(gain,context.currentTime,.012);
+      else parameter.value = gain;
+    }
   }
 
   function impactData(rate, length, type, role) {
@@ -106,5 +130,5 @@
     return {guide:levels.songGuide/levels.songNote*guide/100,click:enabled?click/100:0};
   }
 
-  window.UTAudio=Object.freeze({mixer,scheduleClick,songLevels,levels,presets});
+  window.UTAudio=Object.freeze({mixer,scheduleClick,songLevels,levels,presets,maxClickVolume,normalizeClickVolume,setClickVolume});
 })();
