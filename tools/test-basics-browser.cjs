@@ -119,9 +119,11 @@ fs.mkdirSync(out,{recursive:true});
    assert(await p.locator('#metroInlineSettings').isVisible());
    const faders=e('mixer').locator('.pa-fader input');
    assert.equal(await faders.count(),6);
-   const rails=await faders.evaluateAll(nodes=>nodes.map(node=>({x:node.offsetLeft,top:node.getBoundingClientRect().top,
-    width:node.getBoundingClientRect().width,orientation:getComputedStyle(node).writingMode})));
-   assert(rails.every(rail=>rail.orientation.startsWith('vertical')&&Math.abs(rail.top-rails[0].top)<1&&rail.width>=39),
+   const rails=await faders.evaluateAll(nodes=>nodes.map(node=>{
+    const rail=node.getBoundingClientRect(),channel=node.closest('.pa-fader').getBoundingClientRect();
+    return {top:rail.top,width:rail.width,height:rail.height,center:rail.x+rail.width/2,channelCenter:channel.x+channel.width/2};
+   }));
+   assert(rails.every(rail=>rail.height>rail.width&&Math.abs(rail.top-rails[0].top)<1&&rail.width>=39&&Math.abs(rail.center-rail.channelCenter)<.5),
     'Faders do not fit on a single accessible row at '+width+': '+JSON.stringify(rails));
    if(width===390){
     const master=e('master');
@@ -141,7 +143,7 @@ fs.mkdirSync(out,{recursive:true});
   assert.match(await e('status').textContent(),/演奏中/);
   assert.deepEqual(await Promise.all(['volume','mix0','mix1','mix2','mix3'].map(name=>e(name).inputValue())),localLevels);
   await e('master').press('End');assert.equal(await e('master').inputValue(),'100');
-  await e('sharedClick').press('End');assert.equal(await e('sharedClickValue').textContent(),'300%');
+  assert.equal(await e('mixer').locator('.pa-fader input').count(),6);
   await p.locator('#metroInlineSettings').click();
   await p.locator('#metroBpm').fill('120');await p.locator('#metroBpm').press('Tab');
   await p.locator('#metroMix2').fill('65');

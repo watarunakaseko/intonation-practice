@@ -104,11 +104,6 @@ export function mount(host, score, conductor, api) {
           <div class="pa-faders">
             ${faders.map(([name,label,short])=>api.paFader({name,label,short,scope:'data-b',master:name==='master'})).join('')}
           </div>
-          <label class="basics-click-timbre">クリック音色 <select data-b="clickTimbre">${api.clickTimbreOptions}</select></label>
-          <label class="basics-click-volume">クリック全体音量 <small>全モード共通</small>
-            <input type="range" data-b="sharedClick" min="0" max="${api.maxClickVolume}" step="1">
-            <output data-b="sharedClickValue"></output>
-          </label>
         </section>
       </div>
       <div class="basics-jumps">
@@ -229,14 +224,8 @@ export function mount(host, score, conductor, api) {
     get(name).value=value;
     put(name+'Value',value+'%');
   }
-  function showClickVolume(value){setFader('sharedClick',value)}
-  showClickVolume(api.clickVolume());
-  function showClickTimbre(value){get('clickTimbre').value=value}
-  showClickTimbre(api.clickTimbre());
-  get('clickTimbre').onchange=event=>api.setClickTimbre(event.target.value);
   function toggleMetro(){settings.click=!settings.click;if(playing())playback.refreshClicks();render()}
   get('syncClick').onchange=toggleMetro;
-  get('sharedClick').oninput=event=>api.setClickVolume(event.target.value);
   get('master').oninput=event=>{
     preferences.master=Number(event.target.value);
     setFader('master',preferences.master);
@@ -301,7 +290,6 @@ export function mount(host, score, conductor, api) {
   function updateKeyboard(){
     if (!keyboardBus) return;
     const level=settings.keyboard ? settings.volume/100 : 0;
-    api.keyboardMix(level,settings.tone,playing());
     keyboardBus.gain.setTargetAtTime(level,api.clock(),.012);
   }
   function recalc(){
@@ -1005,7 +993,7 @@ export function mount(host, score, conductor, api) {
   }
 
   return {
-    capture,describe,restore,leaveTask,leave,render,playing,showClickVolume,showClickTimbre,projectScore,showMetroSolo,showMetroBeat,
+    capture,describe,restore,leaveTask,leave,render,playing,projectScore,showMetroSolo,showMetroBeat,
     transportBusy:()=>playing()||settingBusy,
     tempo:setTempo,
     mix:setMix,
