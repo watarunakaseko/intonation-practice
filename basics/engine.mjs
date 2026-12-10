@@ -151,7 +151,7 @@ export class Playback {
       return;
     }
     for (const [id,entry] of this.voices) if (entry.end+.015 < now) this.voices.delete(id);
-    for (const entry of this.clicks) if (entry.when+.06 < now) this.clicks.delete(entry);
+    for (const entry of this.clicks) if ((entry.node.end??entry.when+.06) < now) this.clicks.delete(entry);
     const horizon = Math.min(this.limit,this.beatAt(now+.10));
     if (this.plan.notes.length) for (;;) {
       if (this.noteIndex === this.plan.notes.length) {

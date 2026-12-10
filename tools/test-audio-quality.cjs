@@ -17,7 +17,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
     return startNote.apply(this,args);
    };
    AudioBufferSourceNode.prototype.start=function(...args){
-    if (this.buffer?.duration>0 && this.buffer.duration<=.046) {
+    if (this.buffer?.duration>0 && this.buffer.duration<=.081) {
      window.audioInspection.contexts.add(this.context);
      window.audioInspection.clicks.push(this.buffer.getChannelData(0).slice());
     }
@@ -40,7 +40,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
   const chord=(root,kind,_law,indices)=>indices.map(i=>root*[1,kind==='minor'?6/5:5/4,3/2][i]);
   const basicsChord=biggest.map(note=>tuningFrequency(note,equal,chord));
   const measures=await page.evaluate(async basicsChord=>{
-   const {mixer,scheduleClick,songLevels,levels,presets,setClickVolume,maxClickVolume}=window.UTAudio;
+   const {mixer,scheduleClick,songLevels,levels,presets,setClickVolume,setBasicsLevel,maxClickVolume,previousMaxClickVolume}=window.UTAudio;
    const app=[...document.scripts].find(script=>script.text.includes('const SYNTH_PROFILES=')).text;
    const profiles=JSON.parse(app.match(/const SYNTH_PROFILES=(\{[^\n]+\});/)[1]);
    const instruments=JSON.parse(app.match(/const INSTRUMENT_VOICES=(\[[^\n]+\]);/)[1]);
@@ -69,13 +69,14 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    }
    const rendered=async context=>(await context.startRendering()).getChannelData(0);
    async function take({notes=[],clicks=[],type='wood',volume=1,guideLevel=1,clickLevel=1,clickPercent=maxClickVolume,
-    clickRoute='click',seconds=1.5,rate=sampleRate,route='shared'}={}){
+    clickRoute='click',keyboardLevel=1,keyboardTimbre='organ',seconds=1.5,rate=sampleRate,route='shared'}={}){
     const c=context(seconds,rate), master=c.createGain(), graph=mixer(c);
     master.gain.value=guideLevel;master.connect(route==='shared'?graph.output:c.destination);
     setClickVolume(c,clickPercent);
+    if(clickRoute==='basicsClick')setBasicsLevel(c,keyboardLevel,keyboardTimbre);
     const send=c.createGain();send.gain.value=clickLevel;send.connect(graph[clickRoute]);
     notes.forEach(note=>pitched(c,master,...note));
-    clicks.forEach(({time,role,duration})=>scheduleClick(c,time,{type,role,volume,duration,output:send}));
+    clicks.forEach(({time,role,duration,room})=>scheduleClick(c,time,{type,role,volume,duration,room,output:send}));
     return rendered(c);
    }
    const oldSong=(click)=>.94-.24*click/100;
@@ -123,9 +124,9 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
     const oldMax=await take({clicks:linked,type,clickPercent:100});
     const boostError=previousMax.reduce((max,sample,i)=>Math.max(max,Math.abs(sample-oldMax[i]*1.5)),0);
     require(boostError<.000002,'The prior volume range changed: '+boostError);
-    const p=linked.map(({time})=>peak(slice(click,time,time+.050)));
+    const p=linked.map(({time})=>peak(slice(click,time,time+.081)));
     require(p[0]>p[1]&&p[1]>p[2],'Accent, beat and subdivision have the wrong order');
-    require(peak(slice(click,.40,.45))<1e-7&&peak(slice(click,.50,.70))<1e-7,'Click onset or tail is outside its slot');
+    require(peak(slice(click,.40,.45))<1e-7&&peak(slice(click,.531,.70))<1e-7,'Click onset or tail is outside its slot');
     const region=slice(click,.91,.955);
     results.types[type]={peaks:p.map(x=>+x.toFixed(4)),overlap880:+projection(region,880).toFixed(6)};
     const quiet=await take({clicks:linked,type,volume:.35});
@@ -149,7 +150,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
      const options={clicks,type,rate};
      const prior=await take({...options,clickPercent:150});
      const middle=await take({...options,clickPercent:175});
-     const full=await take(options);
+     const full=await take({...options,clickPercent:previousMaxClickVolume});
      const db=linked.map(({time,role})=>{
       const clip=samples=>slice(samples,time,time+.050,rate);
       const before=clip(prior), mid=clip(middle), after=clip(full);
@@ -165,6 +166,34 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
      results.ensembleDb.push({rate,duration,type,db:+db[0].toFixed(2)});
     }
    }
+   const dbRange={metronome:[],dense:[],basics:[],basicsFull:[],basicsClarinet:[],song:[],review:[]};
+   for(const rate of [44100,48000,96000])for(const type of presets){
+    const short=.82*60/240/12;
+    for(const [mode,clickRoute,keyboardLevel,duration,room] of [
+     ['metronome','click',1,.045,.075],['dense','click',1,short,short],
+     ['basics','basicsClick',.65,.045,.075],['basicsFull','basicsClick',1,.045,.075],
+     ['basicsClarinet','basicsClick',1,.045,.075],
+     ['song','songClick',1,.032,.075],['review','reviewClick',1,.035,.075]
+    ]){
+     const clicks=linked.map(click=>({...click,duration,room}));
+     const keyboardTimbre=mode==='basicsClarinet'?'clarinet':'organ';
+     const options={clicks,rate,type,clickRoute,keyboardLevel,keyboardTimbre};
+     const prior=await take({...options,clickPercent:previousMaxClickVolume});
+     const full=await take(options);
+     const db=linked.map(({time})=>{
+      const before=slice(prior,time,time+.082,rate), after=slice(full,time,time+.082,rate);
+      require(peak(after.slice(Math.ceil(room*rate)+1))<.000002,'The louder click crossed its free interval');
+      return 20*Math.log10(rms(after)/rms(before));
+     });
+     require(Math.max(...db)-Math.min(...db)<.015,'The louder click changed the role balance for '+mode);
+     dbRange[mode].push(...db);
+     if(mode==='metronome')require(db[0]>=9&&db[0]<=11.1,'The maximum did not reach about 10 dB');
+     if(mode==='dense')require(db[0]>=6,'The fast subdivision did not gain at least 6 dB');
+     if(mode==='basicsClarinet')require(.665+peak(full)<.94,'The loudest score timbre has insufficient headroom');
+    }
+   }
+   results.projectionDb=Object.fromEntries(Object.entries(dbRange).map(([key,values])=>[key,
+    [Math.min(...values),Math.max(...values)].map(value=>+value.toFixed(2))]));
    for(const clickRoute of ['click','songClick','reviewClick']){
     const original=await take({clicks:linked,clickRoute,clickPercent:100});
     const quiet=await take({clicks:linked,clickRoute,clickPercent:1});
@@ -185,8 +214,13 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    stable(await take({notes:keys,guideLevel:levels.reference,route:'direct'}),await take({clicks:linked}),
     await take({notes:keys,guideLevel:levels.reference,clicks:linked}));
    const keyboard=basicsChord.map(hz=>[hz,.24,'organ']);
-   stable(await take({notes:keyboard,guideLevel:.35,route:'direct'}),await take({clicks:linked}),
-    await take({notes:keyboard,clicks:linked,guideLevel:.35}));
+   for(const voice of ['organ','clarinet','vocal'])for(const keyboardLevel of [.65,1]){
+    const notes=basicsChord.map(hz=>[hz,.24,voice]);
+    const guideLevel=levels.reference*keyboardLevel;
+    const options={clicks:linked,clickRoute:'basicsClick',keyboardLevel,keyboardTimbre:voice};
+    stable(await take({notes,guideLevel,route:'direct'}),await take(options),
+     await take({notes,guideLevel,...options}));
+   }
    results.basicsPolyphony=basicsChord.length;
    const preMaster=await take({notes:keyboard,route:'direct'});
    results.oldBasicsPeakBeforeMaster=peak(preMaster);
@@ -224,11 +258,21 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    const unusual=await take({notes:[[442,3]],clicks:linked});
    require(peak(unusual)<1&&peak(unusual)>.97,'Output ceiling does not bound overloads');
    results.overloadPeak=peak(unusual);
+   // A faster tempo or newly enabled subdivision must preserve the next onset.
+   const retimed=context(.4), stream=new Set();
+   setClickVolume(retimed,maxClickVolume);
+   const downbeat=scheduleClick(retimed,.1,{role:'accent',stream});
+   stream.add(downbeat);
+   const next=scheduleClick(retimed,.121,{role:'subdivision',duration:.017,room:.017,stream});
+   require(downbeat.end===.121&&next.start===.121,'Retiming moved the next onset or left a tail across it');
+   const retimedWave=await rendered(retimed);
+   require(peak(slice(retimedWave,.121,.135))>.15&&peak(slice(retimedWave,.140,.200))<.000002,
+    'Retiming muted the subdivision or left an audible tail');
    // Stress the actual click generator and summing path over extended sessions.
    for(const bpm of [40,80,240]){
     const seconds=66,rate=44100,interval=60/bpm/4;
     const clicks=Array.from({length:Math.floor(65/interval)},(_,i)=>({
-     time:.25+i*interval,role:roles[i%16===0?0:i%4===0?1:2],duration:interval*.82}));
+     time:.25+i*interval,role:roles[i%16===0?0:i%4===0?1:2],duration:interval*.82,room:interval*.82}));
     const notes=[[442,.75,'clarinet',65.9]];
     const dry=await take({notes,guideLevel:.35,seconds,rate,route:'direct'});
     const pulse=await take({clicks,seconds,rate,type:'wood'});
@@ -252,12 +296,12 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    await page.locator('#clickSampleStop').click();
   }
   await page.locator('#clickTimbre').selectOption('wood');
-  await page.locator('#clickVolume').fill('200');
+  await page.locator('#clickVolume').fill('300');
   await page.reload();
   await page.locator('#utSplash').waitFor({state:'hidden'});
   await page.locator('#metroOpen').click();
   assert.equal(await page.locator('#clickTimbre').inputValue(),'wood');
-  assert.equal(await page.locator('#clickVolume').inputValue(),'200');
+  assert.equal(await page.locator('#clickVolume').inputValue(),'300');
   await page.locator('#metroToggle').click();
   await page.waitForFunction(()=>window.audioInspection.clicks.length>0);
   const mixLevels=()=>page.evaluate(()=>{
@@ -265,23 +309,23 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    const graph=window.UTAudio.mixer(context);
    return [graph.click,graph.songClick,graph.reviewClick].map(node=>node.gain.value);
   });
-  assert.deepEqual((await mixLevels()).map(gain=>+gain.toFixed(2)),[1.5,1.2,1.1]);
+  assert.deepEqual((await mixLevels()).map(gain=>+gain.toFixed(2)),[3.15,1.2,1.1]);
   await page.locator('#clickVolume').fill('75');
   await page.waitForFunction(()=>{
    const [context]=window.audioInspection.contexts;
    return Math.abs(window.UTAudio.mixer(context).click.gain.value-.75)<.00001;
   });
   assert.deepEqual((await mixLevels()).map(gain=>+gain.toFixed(2)),[.75,.75,.75]);
-  await page.locator('#clickVolume').fill('200');
+  await page.locator('#clickVolume').fill('300');
   assert.equal(await page.evaluate(()=>window.audioInspection.contexts.size),1);
   assert.equal(await page.evaluate(()=>window.audioInspection.clicks[0].length===
-   Math.floor([...window.audioInspection.contexts][0].sampleRate*.030)),true);
+   Math.floor([...window.audioInspection.contexts][0].sampleRate*.075)),true);
   await page.locator('#metroToggle').click();
   await page.locator('#metroClose').click();
   const clearClicks=()=>page.evaluate(()=>{window.audioInspection.clicks.length=0});
   const usesWood=()=>page.waitForFunction(()=>{
    const buffer=window.audioInspection.clicks[0], [context]=window.audioInspection.contexts;
-   return buffer?.length===Math.floor(context.sampleRate*.030);
+   return buffer?.length===Math.floor(context.sampleRate*.075);
   });
   await clearClicks();
   await page.locator('[data-screen=basics]').click();
