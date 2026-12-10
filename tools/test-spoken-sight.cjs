@@ -1,6 +1,9 @@
 const assert=require('node:assert/strict');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const base=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
+const {featureAvailability}=require('../docs/product.json');
+const base=new URL(process.env.UT_TEST_URL||'http://127.0.0.1:3000/');
+const dev=new URL(base);
+dev.searchParams.set('dev','sight');
 
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM,args:[
@@ -47,7 +50,7 @@ const base=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
  const requestGate=new Promise(resolve=>{allowDownload=resolve});
  let jaRequests=0;
  await page.route('**/audio/count-ja.wav',async route=>{jaRequests++;await requestGate;await route.continue()});
- await page.goto(base);await $('#utSplash').waitFor({state:'hidden'});
+ await page.goto(dev.href);await $('#utSplash').waitFor({state:'hidden'});
  await $('#metroOpen').click();assert.equal(await $('#countVoice').inputValue(),'ja');
  await $('#countVoiceTry').click();
  assert.match(await $('#countVoiceStatus').textContent(),/クリックで試聴/);
@@ -130,8 +133,45 @@ const base=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
  await share.getByLabel('共有方式').selectOption('conditions');
  await share.getByRole('button',{name:'共有URLを作る'}).click();
  const conditions=await share.getByLabel('課題URL').inputValue();
+ if(!featureAvailability.sightSinging){
+  const publicPage=await context.newPage(), requested=[];
+  publicPage.on('request',request=>requested.push(new URL(request.url()).pathname));
+  await publicPage.goto(base.href);
+  await publicPage.locator('#utSplash').waitFor({state:'hidden'});
+  await publicPage.locator('[data-screen=solfege]').click();
+  const entry=publicPage.getByRole('button',{name:/新曲視唱.*準備中/});
+  assert(await entry.isVisible()&&await entry.isDisabled());
+  assert(!await publicPage.locator('#sightPanel').isVisible());
+  await publicPage.locator('#studyReading').click();
+  assert(await publicPage.locator('#readingPanel').isVisible());
+  await publicPage.locator('#studyModeBack').click();
+  await publicPage.locator('#studySingle').click();
+  assert(await publicPage.locator('#earPanel').isVisible());
+  const remote=new URL(dev);
+  remote.hostname='preview.ultra-tune.test';
+  await publicPage.route(url=>url.hostname===remote.hostname,async route=>{
+   const url=new URL(route.request().url());
+   url.host=base.host;
+   await route.fulfill({response:await route.fetch({url:url.href})});
+  });
+  for(const [origin,task] of [[base,fixed],[base,conditions],[remote,fixed]]){
+   const target=new URL(origin);
+   target.hash=new URL(task).hash;
+   await publicPage.goto(target.href);
+   const notice=publicPage.locator('.learning-dialog[open]');
+   await notice.getByText('新曲視唱は準備中です。公開再開までこの課題は利用できません。').waitFor();
+   assert(!await publicPage.locator('#sightPanel').isVisible());
+   assert.equal(await publicPage.locator('.learning-session').count(),0);
+   await notice.getByRole('button',{name:'閉じる'}).click();
+  }
+  assert(!requested.some(path=>path.includes('/solfege/sight-')));
+  await publicPage.close();
+  console.log('PASS preparing label, reading and ear training, both sight assignment formats blocked, local dev flag ignored on non-loopback host');
+ }
  for(const url of [fixed,conditions]){
-  const other=await context.newPage();await other.goto(base+new URL(url).hash);
+  const target=new URL(dev);
+  target.hash=new URL(url).hash;
+  const other=await context.newPage();await other.goto(target.href);
   await other.locator('.learning-session').waitFor();
   assert.equal(await other.locator('[data-s=score] svg').count(),1);
   if(url===fixed)assert.equal(await other.locator('[data-s=score]').innerHTML(),initial);

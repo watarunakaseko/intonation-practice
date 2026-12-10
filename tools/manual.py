@@ -466,6 +466,8 @@ def sync_app(source, model, normalize=False):
         (rf'<span>ULTRA TUNE · Ver\.{v}</span>', f'<span>ULTRA TUNE · Ver.{version}</span>'),
         (rf"const APP_RELEASE='{v}';", f"const APP_RELEASE='{version}';"),
         (rf"const APP_BUILD={b};", f"const APP_BUILD={build};"),
+        (r"const SIGHT_SINGING_PUBLIC=(?:true|false);",
+         f"const SIGHT_SINGING_PUBLIC={json.dumps(model['featureAvailability']['sightSinging'])};"),
         (r"const publicAppURL='[^']+';", f"const publicAppURL='{model['appUrl']}';"
          if not normalize else "const publicAppURL='@public-url';"),
         (r'data-development-guide href="[^"]+"', f'data-development-guide href="./{escape(model["guidePath"])}"'
@@ -729,6 +731,8 @@ def validate_model(model):
     if (not all(re.fullmatch(r"\d+\.\d+\.\d+", version[key]) for key in ("version", "nextVersion"))
             or not version["change"].strip() or version["nextBuild"] != version["build"] + 1):
         raise ValueError("Invalid release version, build, or change summary")
+    if not isinstance(model["featureAvailability"]["sightSinging"], bool):
+        raise ValueError("Sight-singing availability must be a boolean")
     if model["guidePath"] != "development-guide/":
         raise ValueError("The public manual route is development-guide/")
     urls = [entry["url"] for entry in model["publicReferences"]]
