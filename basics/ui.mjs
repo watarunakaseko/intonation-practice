@@ -246,7 +246,7 @@ export function mount(host, score, conductor, api) {
   }
 
   const sound = {
-    now:api.clock,
+    now:api.clock, prepareCount:api.prepareCount, spoken:api.spokenCount,
     note(note,start,end){
       const hz=tuningFrequency(note,api.frequency,api.chordFrequencies);
       const source=api.tone(hz,settings.tone), gain=api.gain(keyboardBus);

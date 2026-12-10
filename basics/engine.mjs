@@ -92,6 +92,7 @@ export class Playback {
     const location = atMeasure(this.plan,this.local(position));
     this.countSpan = withCount ? options.count * 4/location.denominator : 0;
     this.originBeat = position-this.countSpan;
+    this.spokenCount = this.countSpan ? this.audio.prepareCount?.(60/this.bpm*4/location.denominator,options.count) : null;
     this.originTime = this.audio.now()+.10;
     this.lastTime = this.timeAt(position);
     this.limit = this.stopAt(position);
@@ -174,6 +175,11 @@ export class Playback {
       const when = Math.max(now+.002,this.timeAt(quarter));
       const node = this.audio.click(when,Math.round(within*12),measure,count,60/this.bpm/12);
       if (node) this.clicks.add({node,when});
+      const beatTicks = 48/measure.denominator, ticks = Math.round(within*12);
+      if (count && this.spokenCount && ticks%beatTicks===0) {
+        const voice=this.audio.spoken(this.spokenCount,when,ticks/beatTicks+1,60/this.bpm*4/measure.denominator);
+        if (voice) this.clicks.add({node:voice,when});
+      }
     }
   }
 
@@ -196,6 +202,10 @@ export class Playback {
       }
     }
     this.resetCursors(Math.max(this.playFrom,position));
+    for (const entry of this.clicks) if (entry.node.spoken && entry.when<=now) {
+      this.audio.cancel(entry.node);
+      this.clicks.delete(entry);
+    }
     this.refreshClicks();
     this.tick();
   }
