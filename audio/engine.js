@@ -19,7 +19,7 @@
   // Each route reserves headroom for its other sources. These gains respond
   // only to the volume control, never to the waveform or the beat.
   const clickLevels = Object.freeze({
-    click:[1.5,3.15], basicsClick:[1.5,3.15], scaleClick:[1.5,2.40],
+    click:[1.5,3.15], basicsClick:[1.5,3.15], basicsSoloClick:[1.5,3.15], scaleClick:[1.5,2.40],
     songClick:[1.2,1.2], reviewClick:[1.1,1.1], concurrentClick:[1.5,1.5]
   });
   const basicsPeaks = {organ:.46,clarinet:.665,vocal:.51};
@@ -39,7 +39,7 @@
       basicsMaster.connect(output);
       const clickBuses = Object.fromEntries(Object.keys(clickLevels).map(key => {
         const bus = context.createGain();
-        bus.connect(key==='basicsClick'?basicsMaster:output);
+        bus.connect(key==='basicsClick'||key==='basicsSoloClick'?basicsMaster:output);
         return [key,bus];
       }));
       const range = context.createGain(), guard = context.createWaveShaper();
@@ -110,12 +110,14 @@
     const [lower,upper] = model ? model.cutoffs.map(hz=>1-Math.exp(-2*Math.PI*hz/rate)) : [0,0];
     const color = role==='accent' ? .91 : role==='subdivision' ? 1.16 : 1;
     const attack = Math.min(model ? .00065 : .002, duration/3);
+    const sweep = presence&&!model ? .135*Math.min(1,Math.max(0,(duration-.040)/.032)) : 0;
     for (let i=1; i<length-1; i++) {
       const t=i/rate;
-      let signal, decay;
+      let signal, decay, phase;
       const onset = Math.min(1,t/attack);
       if (!model) {
-        signal=Math.sin(2*Math.PI*frequencies[role]*t);
+        phase=2*Math.PI*frequencies[role]*t;
+        signal=Math.sin(phase);
         decay=t<attack ? Math.pow(1e-4,1-t/attack) : Math.pow(1e-4,(t-attack)/(duration-attack));
       } else {
         random ^= random << 13; random ^= random >>> 17; random ^= random << 5;
@@ -131,11 +133,17 @@
       result[i]=sample;
       peak=Math.max(peak,Math.abs(sample));
       if (full) {
-        // Keep the existing oscillator/noise and attack. Spend the available
-        // peak budget over more of the same short click window.
+        // Keep the onset pitch. Spread the long electronic tail away from a
+        // single frequency so it does not reinforce or mask one held partial.
+        let projected=signal;
+        if(sweep){
+          const tail=Math.max(0,t-.007);
+          phase+=2*Math.PI*frequencies[role]*sweep*tail*tail/(duration-.007);
+          projected=Math.sin(phase);
+        }
         const fade=Math.min(1,(duration-t)/(duration*(presence?.42:.20)));
-        const bright=presence&&!model ? .24*Math.sin(4*Math.PI*frequencies[role]*t)*onset : 0;
-        full[i]=(signal+bright)*(t<attack?decay:Math.sin(fade*Math.PI/2)**2);
+        const bright=presence&&!model ? .24*Math.sin(2*phase)*onset : 0;
+        full[i]=(projected+bright)*(t<attack?decay:Math.sin(fade*Math.PI/2)**2);
         fullPeak=Math.max(fullPeak,Math.abs(full[i]));
       }
     }
