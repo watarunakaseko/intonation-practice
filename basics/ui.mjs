@@ -202,7 +202,9 @@ export function mount(host, score, conductor, api) {
   };
   function updateKeyboard(){
     if (!keyboardBus) return;
-    keyboardBus.gain.setTargetAtTime(settings.keyboard ? settings.volume/100 : 0,api.clock(),.012);
+    const level=settings.keyboard ? settings.volume/100 : 0;
+    api.keyboardMix(level,settings.tone,playing());
+    keyboardBus.gain.setTargetAtTime(level,api.clock(),.012);
   }
   function recalc(){
     playback?.halt('ready'); plan=planScore(score,settings); playback=new Playback(plan,sound);
@@ -425,6 +427,7 @@ export function mount(host, score, conductor, api) {
     const key=name==='countSetting'?'count':name;
     settings[key]=['reference','repeats','count'].includes(key)?Number(get(name).value):get(name).value;
     if (key==='reference') api.setReference(settings.reference);
+    if (key==='tone') updateKeyboard();
     if (key==='law'||key==='repeats') changePlan();
     else render();
   };
