@@ -119,10 +119,10 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    }
    for(const type of presets){
     const click=await take({clicks:linked,type});
+    const previousMax=await take({clicks:linked,type,clickPercent:150});
     const oldMax=await take({clicks:linked,type,clickPercent:100});
-    const ratio=maxClickVolume/100;
-    const boostError=click.reduce((max,sample,i)=>Math.max(max,Math.abs(sample-oldMax[i]*ratio)),0);
-    require(boostError<.000002,'Boost changed the click waveform: '+boostError);
+    const boostError=previousMax.reduce((max,sample,i)=>Math.max(max,Math.abs(sample-oldMax[i]*1.5)),0);
+    require(boostError<.000002,'The prior volume range changed: '+boostError);
     const p=linked.map(({time})=>peak(slice(click,time,time+.050)));
     require(p[0]>p[1]&&p[1]>p[2],'Accent, beat and subdivision have the wrong order');
     require(peak(slice(click,.40,.45))<1e-7&&peak(slice(click,.50,.70))<1e-7,'Click onset or tail is outside its slot');
@@ -142,6 +142,29 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    }
    require(results.types.wood.overlap880<.5*results.types.electronic.overlap880,'Wood click still concentrates at 880 Hz');
    require(results.types.claves.overlap880<.5*results.types.electronic.overlap880,'Claves click still concentrates at 880 Hz');
+   results.ensembleDb=[];
+   for(const rate of [44100,48000,96000])for(const duration of [.82*60/240/12,.032,.045]){
+    const clicks=linked.map(click=>({...click,duration}));
+    for(const type of presets){
+     const options={clicks,type,rate};
+     const prior=await take({...options,clickPercent:150});
+     const middle=await take({...options,clickPercent:175});
+     const full=await take(options);
+     const db=linked.map(({time,role})=>{
+      const clip=samples=>slice(samples,time,time+.050,rate);
+      const before=clip(prior), mid=clip(middle), after=clip(full);
+      const increase=20*Math.log10(rms(after)/rms(before));
+      const halfway=20*Math.log10(rms(mid)/rms(before));
+      require(Math.abs(halfway-increase/2)<.015,'Uneven increase across the ensemble volume range');
+      require(peak(after)<=peak(before)+.000002,'Ensemble playback exceeded the previous peak for '+role);
+      require(peak(clip(full).slice(Math.ceil(duration*rate)+1))<.000002,'Ensemble click exceeded its scheduled duration');
+      return increase;
+     });
+     require(Math.max(...db)-Math.min(...db)<.015,'Ensemble boost changed the role balance');
+     require(db[0]>= (duration<.02?3.8:5) && db[0]<=6.015,'Unexpected ensemble boost for '+type+' at '+rate);
+     results.ensembleDb.push({rate,duration,type,db:+db[0].toFixed(2)});
+    }
+   }
    for(const clickRoute of ['click','songClick','reviewClick']){
     const original=await take({clicks:linked,clickRoute,clickPercent:100});
     const quiet=await take({clicks:linked,clickRoute,clickPercent:1});
@@ -186,12 +209,12 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    const instrumentPeak=worstSong/levels.songGuide;
    const worstReview=levels.reviewVoice+(levels.reviewDrone+levels.reviewScale)*instrumentPeak;
    for(const [clickRoute,dryPeak,volume] of [['songClick',worstSong,1],['reviewClick',worstReview,levels.reviewClick]]){
-    const before=peak(await take({clicks:linked,volume,clickRoute,clickPercent:100}));
+    const before=peak(await take({clicks:linked,volume,clickRoute,clickPercent:150}));
     const after=peak(await take({clicks:linked,volume,clickRoute}));
-    results.gainComparison[clickRoute]={unboosted:dryPeak+before,x1_5:dryPeak+before*1.5,
+    results.gainComparison[clickRoute]={previousMax:dryPeak+before,x1_5:dryPeak+before*1.5,
      x2:dryPeak+before*2,selected:dryPeak+after,ratio:after/before};
     require(dryPeak+after<.94,'Static output budget could trigger the peak guard');
-    require(after>before,'Shared control did not expand '+clickRoute);
+    require(after<=before+.000002,'Ensemble peak exceeded the previous one in '+clickRoute);
    }
    for(const type of presets){
     const notes=[[442,levels.songGuide,'flute']];
@@ -229,12 +252,12 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    await page.locator('#clickSampleStop').click();
   }
   await page.locator('#clickTimbre').selectOption('wood');
-  await page.locator('#clickVolume').fill('150');
+  await page.locator('#clickVolume').fill('200');
   await page.reload();
   await page.locator('#utSplash').waitFor({state:'hidden'});
   await page.locator('#metroOpen').click();
   assert.equal(await page.locator('#clickTimbre').inputValue(),'wood');
-  assert.equal(await page.locator('#clickVolume').inputValue(),'150');
+  assert.equal(await page.locator('#clickVolume').inputValue(),'200');
   await page.locator('#metroToggle').click();
   await page.waitForFunction(()=>window.audioInspection.clicks.length>0);
   const mixLevels=()=>page.evaluate(()=>{
@@ -249,7 +272,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    return Math.abs(window.UTAudio.mixer(context).click.gain.value-.75)<.00001;
   });
   assert.deepEqual((await mixLevels()).map(gain=>+gain.toFixed(2)),[.75,.75,.75]);
-  await page.locator('#clickVolume').fill('150');
+  await page.locator('#clickVolume').fill('200');
   assert.equal(await page.evaluate(()=>window.audioInspection.contexts.size),1);
   assert.equal(await page.evaluate(()=>window.audioInspection.clicks[0].length===
    Math.floor([...window.audioInspection.contexts][0].sampleRate*.030)),true);
