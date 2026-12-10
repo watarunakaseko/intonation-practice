@@ -355,7 +355,7 @@
   });
   return openHash();
  }
- window.UTLearning = {register,init,controls,share,steps,present,button,exportResult,exit,current,
+ window.UTLearning = {register,init,controls,share,steps,present,stopPresentation,button,exportResult,exit,current,
   active:() => task,step:() => step,projecting:() => !!presentation,isRouting:() => routing,
   standaloneSave:save,fingerprint,invalid};
 })();

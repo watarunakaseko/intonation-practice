@@ -35,10 +35,11 @@
 
   function mixer(context) {
     if (!mixers.has(context)) {
-      const output = context.createGain();
+      const output = context.createGain(), basicsMaster = context.createGain();
+      basicsMaster.connect(output);
       const clickBuses = Object.fromEntries(Object.keys(clickLevels).map(key => {
         const bus = context.createGain();
-        bus.connect(output);
+        bus.connect(key==='basicsClick'?basicsMaster:output);
         return [key,bus];
       }));
       const range = context.createGain(), guard = context.createWaveShaper();
@@ -47,7 +48,7 @@
       output.connect(range);
       range.connect(guard);
       guard.connect(context.destination);
-      mixers.set(context,{output,...clickBuses,buffers:new Map()});
+      mixers.set(context,{output,basicsMaster,...clickBuses,buffers:new Map()});
     }
     return mixers.get(context);
   }
@@ -84,6 +85,19 @@
     graph.basicsPeak=keepReserve ? Math.max(graph.basicsPeak??peak,peak) : peak;
     graph.basicsLevel=volume;
     updateClickGain(context,graph,'basicsClick',true);
+  }
+
+  function setBasicsMaster(context, keyboard, level, immediate=false) {
+    const now=context.currentTime;
+    for(const param of [keyboard.gain,mixer(context).basicsMaster.gain]){
+      if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(now);
+      else{
+        const current=param.value;
+        param.cancelScheduledValues(now);param.setValueAtTime(current,now);
+      }
+      if(immediate)param.setValueAtTime(level,now);
+      else param.linearRampToValueAtTime(level,now+.015);
+    }
   }
 
   function impactData(rate, length, type, role, extend=false, presence=false) {
@@ -228,5 +242,5 @@
   }
 
   window.UTAudio=Object.freeze({mixer,scheduleClick,songLevels,levels,presets,maxClickVolume,previousMaxClickVolume,
-    normalizeClickVolume,setClickVolume,setBasicsLevel});
+    normalizeClickVolume,setClickVolume,setBasicsLevel,setBasicsMaster});
 })();
