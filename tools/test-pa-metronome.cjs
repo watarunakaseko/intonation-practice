@@ -40,23 +40,38 @@ const url=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
   async function checkCommon(){
    await field('metroOpen').click();
    const channels=field('metroFaders').locator('.pa-fader input');
-   assert.equal(await channels.count(),5);
-   assert((await channels.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).writingMode))).every(v=>v.startsWith('vertical')));
+   assert.equal(await channels.count(),4);
+   assert((await channels.evaluateAll(nodes=>nodes.map(el=>Number(el.max)))).every(max=>max===100));
    assert.equal(await field('metroBpm').inputValue(),'91');
    assert.equal(await field('metroMeter').inputValue(),'3');
    assert.equal(await field('metroMix1').inputValue(),'42');
    await field('metroClose').click();
   }
+  await page.addInitScript(()=>{
+   if(sessionStorage.getItem('click-migration-fixture'))return;
+   localStorage.setItem('click-volume','300');
+   localStorage.setItem('click-timbre','wood');
+   sessionStorage.setItem('click-migration-fixture','1');
+  });
   await page.goto(url);
   await field('utSplash').evaluateAll(nodes=>nodes[0]?.click());
   await field('utSplash').waitFor({state:'hidden'});
   await field('metroOpen').click();
+  await press('metroBpm','240');
+  for(const index of [0,1,2,3])await field('metroMix'+index).fill('100');
+  await field('metroToggle').click();
+  await page.waitForFunction(()=>window.metroEvents.clicks.length>=6);
+  const onsets=await page.evaluate(()=>window.metroEvents.clicks.slice(0,6).map(event=>event.at));
+  const tick=.25/12;
+  assert.deepEqual(onsets.map(at=>Math.round((at-onsets[0])/tick)),[0,3,4,6,8,9]);
+  assert(onsets.every((at,i)=>i===0||at>onsets[i-1]),'Overlapping subdivisions played twice');
+  await field('metroToggle').click();
+  await field('metroMixReset').click();
   await press('metroBpm','91');
   await field('metroMeter').selectOption('3');
   await field('metroMix1').fill('42');
-  await field('clickVolume').press('End');
-  assert.equal(await field('clickVolumeValue').textContent(),'300%');
-  await field('clickTimbre').selectOption('wood');
+  assert.equal(await page.locator('#clickVolume,#clickTimbre,[data-click-sample]').count(),0);
+  assert.deepEqual(await page.evaluate(()=>['click-volume','click-timbre'].map(key=>localStorage.getItem(key))),[null,null]);
   await field('metroClose').click();
   for(const name of ['tone','keyboard','staff','song','solfege']) {await mode(name);await checkCommon()}
 
@@ -73,13 +88,10 @@ const url=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
   await e('soloMeter').selectOption('3');
   await e('scoreMixer').locator('summary').click();
   assert.equal(await e('mixer').locator('.pa-fader input').count(),6);
-  assert.equal(await e('sharedClick').inputValue(),'300');
-  assert.equal(await e('clickTimbre').inputValue(),'wood');
-  await e('clickTimbre').selectOption('claves');
+  assert.equal(await page.locator('[data-b=sharedClick],[data-b=clickTimbre]').count(),0);
   await e('mix1').fill('35');
-  await e('sharedClick').press('Home');
-  assert.equal(await e('masterValue').textContent(),'100%');
-  await e('sharedClick').press('End');
+  await e('master').fill('65');
+  assert.equal(await e('masterValue').textContent(),'65%');
   await e('scoreMixer').locator('summary').click();
 
   await e('soloToggle').click();
@@ -87,7 +99,7 @@ const url=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
   await page.waitForFunction(()=>{
    const [context]=window.metroEvents.contexts;
    const graph=window.UTAudio.mixer(context);
-   return Math.abs(graph.basicsSoloClick.gain.value-3.15)<.00001;
+   return graph.basicsSoloClick.gain.value===graph.click.gain.value&&Math.abs(graph.basicsMaster.gain.value-.65)<.00001;
   });
   assert.equal(await e('soloToggle').getAttribute('aria-pressed'),'true');
   assert.equal(await e('measure').textContent(),'49');
@@ -136,15 +148,36 @@ const url=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
   await e('pdfDialog').getByRole('button',{name:'閉じる'}).click();
   await mode('tone');
   await checkCommon();
-  assert.equal(await page.evaluate(()=>localStorage.getItem('click-timbre')),'claves');
+  await page.reload();
+  await field('utSplash').waitFor({state:'hidden'});
+  await checkCommon();
+  await mode('basics');
+  await e('all').click();
+  assert.equal(await e('mix1').inputValue(),'35');
+  assert.equal(await e('master').inputValue(),'65');
+  await mode('tone');
   for(const [width,height] of [[320,740],[844,390],[768,1024],[1024,768],[1440,900]]){
    await page.setViewportSize({width,height});
    await field('metroOpen').click();
    assert(await field('metroDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-   const rails=await field('metroFaders').locator('input').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect()));
-   assert(rails.every(({width,height,top})=>width>=39&&height>=75&&Math.abs(top-rails[0].top)<1));
+   const rails=await field('metroFaders').locator('input').evaluateAll(nodes=>nodes.map(el=>{
+    const rail=el.getBoundingClientRect(),channel=el.closest('.pa-fader').getBoundingClientRect();
+    return {width:rail.width,height:rail.height,top:rail.top,center:rail.x+rail.width/2,
+     channelCenter:channel.x+channel.width/2,channelWidth:channel.width};
+   }));
+   assert(rails.every(({width,height,top,center,channelCenter,channelWidth})=>
+    width>=28&&width<=channelWidth&&height>=75&&Math.abs(top-rails[0].top)<1&&Math.abs(center-channelCenter)<.5));
+   const fader=field('metroMix2');
+   await fader.scrollIntoViewIfNeeded();
+   const bounds=await fader.boundingBox();
+   await page.mouse.click(bounds.x+bounds.width/2,bounds.y+5);
+   assert.equal(await fader.inputValue(),'100');
+   await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height-5);
+   assert.equal(await fader.inputValue(),'0');
+   await fader.press('ArrowUp');
+   assert.equal(await fader.inputValue(),'1');
    await field('metroClose').click();
   }
-  console.log('PASS common PA panel, 300%, saved settings, score solo, same clock, transport handoff, count-in and layout');
+  console.log('PASS four/six PA faders, legacy settings, common and score solo, same clock, transport handoff, count-in and centered controls');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

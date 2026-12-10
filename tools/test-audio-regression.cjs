@@ -9,7 +9,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
 const releases = {
   '1.5.2':'4cdd75b', '1.5.3':'883e420', '1.5.4':'8f7d8fa', '1.5.5':'d858627',
   '1.5.6':'255080e', '1.6.0':'f4a0e5e', '1.6.1':'b6d7bbb', '1.6.2':'1b606aa',
-  '1.6.3':'b93b4ca', '1.6.4':'8d7068a', '1.6.5':'165d0ca'
+  '1.6.3':'b93b4ca', '1.6.4':'8d7068a', '1.6.5':'165d0ca', '1.6.6':'ac630d5'
 };
 const preview = process.env.UT_AUDIO_SAMPLES;
 const rate = 48000;
@@ -101,7 +101,7 @@ function wav(samples) {
         const voices=voice?spoken.prepare(voice,voiceLevel,.503,4):null;
         if(voice&&!voices)throw Error('Count audio did not load');
         for(const [i,{at,role,tick,room}] of clicks.entries()){
-          const click=api.scheduleClick(c,at,{role,type,volume,duration:.82*tick,room,output,stream});
+          const click=api.scheduleClick(c,at,{role,type,volume,duration:version==='preview'?room:.82*tick,room,output,stream});
           if(click)stream.add(click);
           if(voices)spoken.schedule(c,voices,at,i+1,.503,basics?mix.basicsMaster:mix.output);
         }
@@ -142,14 +142,19 @@ function wav(samples) {
         const percentages=[100,150,200,250,300].filter(x=>x<=maxVolume);
         if(!percentages.includes(maxVolume))percentages.push(maxVolume);
         metrics[version]={maxVolume,electronic:{}};
-        for(const percent of percentages)metrics[version].electronic[percent]=
-          await measure(version,{percent},percent===300&&['1.5.5','1.6.5','preview'].includes(version)?version+'-reference':null);
+        for(const percent of percentages){
+          const sample=version==='preview'?'preview-reference':
+            version==='1.6.6'?'1.6.6-'+percent+'-reference':
+            version==='1.5.5'&&percent===300?'1.5.5-reference':null;
+          metrics[version].electronic[percent]=await measure(version,{percent},sample);
+        }
       }
       const checks=[];
-      for(const version of ['1.5.5','1.6.5','preview']){
+      for(const version of ['1.5.5','1.6.6','preview']){
         const cases={
           just:{notes:chord([1,1.25,1.5],'brass')},
           equal:{notes:chord([1,2**(4/12),2**(7/12)],'inst:bbClarinet')},
+          organ:{notes:[[442,.75,'organ']]}, flute:{notes:[[442,.75,'flute']]},
           solo:{notes:[],route:version==='1.5.5'?'click':'basicsSoloClick'},
           basics:{notes:basics,route:'basicsClick'},
           'count-off':{notes:ref}, scale:{notes:ref,route:'scaleClick'},
@@ -172,26 +177,26 @@ function wav(samples) {
         for(const type of ['electronic','wood','claves'])for(const bpm of [40,240]){
           for(const layers of [[0],[1],[2],[3],[0,1,2,3]]){
             const clicks=layersSet(bpm,layers);
+            if(version==='preview'&&type!=='electronic')continue;
             checks.push(await measure(version,{type,clicks,notes:type==='wood'?[[442,.75,'organ']]:ref}));
           }
         }
       }
       if(exportSamples){
         samples['reference-only']=Array.from(await render('preview',{notes:ref}));
-        samples['wood-reference']=Array.from(await render('preview',{notes:ref,clicks:normal,type:'wood'}));
-        samples['claves-reference']=Array.from(await render('preview',{notes:ref,clicks:normal,type:'claves'}));
+        for(const version of ['1.6.6','preview']){
+          samples[version+'-layers']=Array.from(await render(version,{notes:ref,clicks:layersSet(240,[0,1,2,3])}));
+        }
       }
       // Exercise the production volume updates on an already-sounding note.
       const live=new OfflineAudioContext(1,duration*rate,rate), dry=new OfflineAudioContext(1,duration*rate,rate);
       const api=lib.preview, graph=api.mixer(live);
       pitched(live,graph.output,[442,.26,'clarinet']);pitched(dry,dry.destination,[442,.26,'clarinet']);
-      api.setClickVolume(live,100);
       const changes=[];
-      for(const [at,level] of [[.3,150],[.6,200],[.9,250],[1.2,300],[1.5,0]]){
+      for(const [at,volume] of [[.3,.01],[.6,.3],[.9,.65],[1.2,1],[1.5,0]]){
         changes.push(live.suspend(at).then(()=>{
-          api.setClickVolume(live,level,true);
-          const output=level===200||level===250?graph.basicsSoloClick:graph.click;
-          api.scheduleClick(live,at+.12,{output});
+          const output=at===.6||at===.9?graph.basicsSoloClick:graph.click;
+          api.scheduleClick(live,at+.12,{output,volume});
           return live.resume();
         }));
       }
@@ -215,18 +220,15 @@ function wav(samples) {
       for(const [key,samples] of Object.entries(result.samples))writeFileSync(path.join(preview,key+'.wav'),wav(samples));
       writeFileSync(path.join(preview,'metrics.json'),JSON.stringify(summary,null,2));
     }
-    assert.equal(result.metrics.preview.maxVolume,300);
+    const before=result.metrics['1.6.6'],after=result.metrics.preview;
+    assert.equal(after.maxVolume,100);
     assert(result.worstPeak<.94 && result.worstResidual<.000002,'Normal sources should sum linearly');
-    if(!process.env.UT_AUDIO_AUDIT_ONLY){
-      const reference=result.metrics['1.5.5'],before=result.metrics['1.6.5'],after=result.metrics.preview;
-      assert(result.tailResidual<.000002,'Live click-volume changes altered the sustained tone after the click');
-      for(const percent of [100,150,200,250,300]){
-        assert(Math.abs(after.electronic[percent].clickRms-reference.electronic[percent].clickRms)<.000002,'Click RMS changed at '+percent+'%');
-        if(percent<=200)assert.equal(after.electronic[percent].clickAt880,before.electronic[percent].clickAt880);
-      }
-      assert(after.electronic[300].clickAt880<before.electronic[300].clickAt880*.15,'Long electronic tail still masks the held partial');
-      assert(Math.abs(after.solo.clickRms-reference.solo.clickRms)<.000002,'Score solo lost its 300% headroom');
-      assert(Math.abs(after['solo-soft'].clickRms/after.solo.clickRms-.46)<.000002,'Score solo bypassed MASTER');
-    }
+    assert(result.tailResidual<.000002,'Click fader changes altered the held tone after the click');
+    const standard=after.electronic[100], old=before.electronic;
+    assert(standard.clickRms>old[100].clickRms*1.8,'Fixed reference failed to increase the old standard output');
+    assert(standard.clickRms<old[300].clickRms && standard.clickPeak<old[300].clickPeak,'Old 300% output was reused');
+    assert(standard.clickAt880<old[200].clickAt880*.2,'Electronic tail masks the held partial');
+    assert(Math.abs(after.solo.clickRms-standard.clickRms)<.000002,'Score solo and normal route disagree');
+    assert(Math.abs(after['solo-soft'].clickRms/after.solo.clickRms-.46)<.000002,'Score solo bypassed MASTER');
   } finally {await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});

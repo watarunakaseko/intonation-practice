@@ -206,7 +206,6 @@ dev.searchParams.set('dev','sight');
   if(!active||voice.prepare('en',100,.18,4))throw Error('Unexpected speech preparation');
   async function render(voiceOn,clickOn,master,withTone){
    const c=new OfflineAudioContext(1,48000*3,48000), graph=engine.mixer(c), beat=.60;
-   engine.setClickVolume(c,300);
    const keyboard=c.createGain();keyboard.connect(graph.output);engine.setBasicsMaster(c,keyboard,master,true);
    if(withTone){const source=c.createOscillator(),g=c.createGain();g.gain.value=.50;source.connect(g);g.connect(keyboard);source.start();source.stop(3)}
    for(let i=0;i<4;i++){
