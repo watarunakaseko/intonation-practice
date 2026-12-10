@@ -624,6 +624,7 @@ def runtime_fingerprint(model):
         "sw.js": sync_worker((ROOT / "sw.js").read_text(encoding="utf-8"), model, normalize=True),
         "song-capture.js": (ROOT / "song-capture.js").read_text(encoding="utf-8"),
         "audio/engine.js": (ROOT / "audio/engine.js").read_text(encoding="utf-8"),
+        "audio/pa-mixer.css": (ROOT / "audio/pa-mixer.css").read_text(encoding="utf-8"),
         "songs/catalog.json": (ROOT / "songs/catalog.json").read_text(encoding="utf-8"),
         "materials/pdf-viewer.mjs": (MATERIALS / "pdf-viewer.mjs").read_text(encoding="utf-8"),
         "materials/pdf-links.mjs": (MATERIALS / "pdf-links.mjs").read_text(encoding="utf-8"),

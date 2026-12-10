@@ -10,10 +10,6 @@ const tuningLabel = {equal:'平均律',major:'長三和音の純正律',minor:'�
 const stateLabel = {ready:'スタートを押すと始まります',playing:'演奏中',paused:'一時停止',boundary:'区切りで待機中',done:'練習終了'};
 const recordLimit = 600;
 const option = (value, label) => new Option(label, value);
-const faders = [
-  ['master','総音量','MASTER'],['volume','キーボード','鍵盤'],['mix0','四分音符','4分'],
-  ['mix1','八分音符','8分'],['mix2','三連符','3連'],['mix3','十六分音符','16分']
-];
 const storageKey='ut-basics-controls';
 const percent=value=>Number.isInteger(value)&&value>=0&&value<=100;
 const movements=[['Cat','category','カテゴリー'],['Key','key','調'],['Measure','measure','小節']];
@@ -23,6 +19,8 @@ function loadControls(){
 
 export function mount(host, score, conductor, api) {
   const defaultTempo = score.bpm;
+  const faders=[['master','総音量','MASTER'],['volume','キーボード','鍵盤'],
+    ...api.metroChannels.map(([label,short],i)=>['mix'+i,label,short])];
   const defaults = () => ({
     mode:'all', categories:[], keys:[], first:1,last:score.measures.length,bpm:defaultTempo,
     count:4,repeats:0,law:'auto',wait:'none',loop:false,keyboard:true,volume:65,click:true,
@@ -36,10 +34,12 @@ export function mount(host, score, conductor, api) {
   let pdfViewer, pdfOpen=0, pdfPage, pdfScale=1, pdfWhole=false, pdfFromMenu=false, currentPdfPage, pdfInteracting=false;
   let pdfProjection=false,pdfFullscreen=false,pdfGuideData,pdfGuideRequest,pdfVerified,guidePosition=null,pdfRegion='',drawnPage;
   let scoreStart, measuresByPage, revealMeasure;
+  let metroSoloRunning=false, scoreMeter=4;
   const stored=loadControls(), preferences={
     master:percent(stored.master)?stored.master:100,
     guide:stored.guide!==false,follow:typeof stored.follow==='boolean'?stored.follow:null,view:stored.view==='system'?'system':'page',
-    presentation:stored.presentation==='score'?'score':'progress'
+    presentation:stored.presentation==='score'?'score':'progress',
+    soloMeter:[2,3,4,6].includes(stored.soloMeter)?stored.soloMeter:null
   };
   if(percent(stored.volume)) settings.volume=stored.volume;
   if(Array.isArray(stored.mix)&&stored.mix.length===4&&stored.mix.every(percent)) settings.mix=stored.mix;
@@ -91,13 +91,20 @@ export function mount(host, score, conductor, api) {
       </div>
       <div class="basics-audio" data-b="mixerHome">
         <div data-b="metro"></div>
-        <section class="basics-mixer" data-b="mixer" aria-label="音量ミキサー">
-          <div class="basics-mixer-top"><strong>音量ミキサー</strong><label><input type="checkbox" data-b="keyboard"> 鍵盤音</label></div>
-          <div class="basics-faders">
-            ${faders.map(([id,label,short])=>`<label class="basics-fader"><span title="${label}">${short}</span>
-              <span class="basics-fader-track"><input aria-label="${label}" data-b="${id}" type="range" min="0" max="100" step="1"></span>
-              <output data-b="${id}Value"></output></label>`).join('')}
+        <div data-b="soloHome">
+          <div class="basics-solo-metro basics-actions" data-b="soloPanel" aria-label="メトロノーム単独操作" role="group">
+            <button type="button" class="study-btn" data-b="soloToggle" aria-pressed="false">▶ メトロノーム単独</button>
+            <label>BPM <input type="number" min="40" max="240" inputmode="numeric" data-b="pdfTempo" aria-label="テンポ"></label>
+            <label>拍子 <select data-b="soloMeter" aria-label="単独メトロノームの拍子"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option><option value="6">6/8</option></select></label>
+            <span class="basics-solo-beat">拍 <strong data-b="soloBeat">—</strong></span>
           </div>
+        </div>
+        <section class="basics-mixer" data-b="mixer" aria-label="音量ミキサー">
+          <div class="basics-mixer-top"><strong>音量ミキサー</strong><label><input type="checkbox" data-b="keyboard"> 鍵盤音</label><label><input type="checkbox" data-b="syncClick"> 同期クリック</label></div>
+          <div class="pa-faders">
+            ${faders.map(([name,label,short])=>api.paFader({name,label,short,scope:'data-b',master:name==='master'})).join('')}
+          </div>
+          <label class="basics-click-timbre">クリック音色 <select data-b="clickTimbre">${api.clickTimbreOptions}</select></label>
           <label class="basics-click-volume">クリック全体音量 <small>全モード共通</small>
             <input type="range" data-b="sharedClick" min="0" max="${api.maxClickVolume}" step="1">
             <output data-b="sharedClickValue"></output>
@@ -140,21 +147,23 @@ export function mount(host, score, conductor, api) {
       <header><h2 id="basicsConductorTitle">指揮者用スコア</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
       <div class="basics-pdf-session" data-b="pdfSession" hidden>
         <div class="basics-score-position"><p data-b="pdfPosition"></p><strong data-b="pdfCountIn" aria-label="カウントイン" hidden></strong></div>
-        <div class="basics-actions">
+        <div class="basics-actions" role="group" aria-label="基礎合奏の操作">
+          <strong class="basics-score-play-label">基礎合奏</strong>
           <button type="button" class="study-btn basics-primary" data-b="pdfPlay"></button>
-          <button type="button" class="study-btn" data-b="pdfStop">■ 停止</button>
-          <button type="button" class="study-btn" data-b="pdfReset">最初から</button>
-          <label>テンポ <input type="number" min="40" max="240" inputmode="numeric" data-b="pdfTempo" aria-label="テンポ"></label>
-          <button type="button" class="study-btn" data-b="pdfCurrent">練習位置のページへ</button>
+          <button type="button" class="study-btn" data-b="pdfStop" aria-label="基礎合奏を停止">■ 合奏停止</button>
+          <button type="button" class="study-btn" data-b="pdfReset" aria-label="基礎合奏を最初から">最初から</button>
+          <button type="button" class="study-btn" data-b="pdfCurrent" aria-label="練習位置のページへ">練習位置へ</button>
           <label><input type="checkbox" data-b="pdfFollow"> 自動ページ送り</label>
           <label><input type="checkbox" data-b="pdfGuide"> ガイド線</label>
           <button type="button" class="study-btn" data-b="pdfPresent">スコアで授業提示</button>
         </div>
+        <div class="basics-score-command-row"><div data-b="soloDock"></div>
         <div class="basics-score-jumps" role="group" aria-label="演奏の開始位置">
           ${movements.map(([id,,label])=>`<div role="group" aria-label="${label}">
             <button type="button" class="study-btn" data-b="pdfPrev${id}" aria-label="前の${label}">‹</button>
             <span>${label}</span><button type="button" class="study-btn" data-b="pdfNext${id}" aria-label="次の${label}">›</button>
           </div>`).join('')}
+        </div>
         </div>
         <p class="basics-hint basics-score-selection" data-b="pdfSelectionStatus" role="status" hidden></p>
       </div>
@@ -163,7 +172,6 @@ export function mount(host, score, conductor, api) {
         <button type="button" class="study-btn" data-b="scoreProgress">進行表示</button>
         <button type="button" class="study-btn" data-b="scoreFull">全画面／解除</button>
         <button type="button" class="study-btn" data-b="scoreReturn">通常練習に戻る</button>
-        <details class="basics-score-mixer" data-b="scoreMixer"><summary>音量ミキサー</summary><div data-b="scoreMixerDock"></div></details>
         <details class="basics-score-navigation" data-b="scoreNavigation"><summary>ページ操作・保存</summary><div data-b="scoreNavigationDock"></div></details>
       </div>
       <div data-b="pdfToolsHome">
@@ -183,15 +191,18 @@ export function mount(host, score, conductor, api) {
           <button type="button" class="study-btn" aria-label="幅に合わせる" data-b="pdfFit">幅に合わせる</button>
           <button type="button" class="study-btn" aria-label="拡大" data-b="pdfLarger">＋</button>
           <button type="button" class="study-btn" data-b="pdfWhole">ページ全体</button>
-          <a class="study-btn" data-b="pdfTab">PDFを開く・印刷</a>
-          <a class="study-btn" data-b="pdfSave">PDFを保存</a>
+          <a class="study-btn" data-b="pdfTab" aria-label="PDFを開く・印刷">PDF・印刷</a>
+          <a class="study-btn" data-b="pdfSave" aria-label="PDFを保存">保存</a>
         </div>
       </div>
       </div>
       <p class="basics-hint" data-b="pdfStatus" role="status"></p>
       <p class="basics-hint" data-b="guideStatus" hidden></p>
       <button type="button" class="study-btn" data-b="pdfRetry" hidden>再読み込み</button>
-      <div class="basics-pdf-viewport" data-b="pdfViewport" tabindex="0" role="region" aria-label="楽譜表示。小節を押すと演奏の開始位置を指定します。左右でページを移動し、ピンチで拡大・縮小します。拡大中はドラッグで表示位置を移動できます"></div>
+      <div class="basics-score-body">
+        <div class="basics-pdf-viewport" data-b="pdfViewport" tabindex="0" role="region" aria-label="楽譜表示。小節を押すと演奏の開始位置を指定します。左右でページを移動し、ピンチで拡大・縮小します。拡大中はドラッグで表示位置を移動できます"></div>
+        <details class="basics-score-mixer" data-b="scoreMixer"><summary>クリック・音量ミキサー</summary><div data-b="scoreMixerDock"></div></details>
+      </div>
     </dialog>
     <dialog class="basics-review" data-b="reviewDialog" aria-label="録音の振り返り">
       <header><h2>録音の振り返り</h2><form method="dialog"><button type="submit" class="study-btn">閉じる</button></form></header>
@@ -220,6 +231,11 @@ export function mount(host, score, conductor, api) {
   }
   function showClickVolume(value){setFader('sharedClick',value)}
   showClickVolume(api.clickVolume());
+  function showClickTimbre(value){get('clickTimbre').value=value}
+  showClickTimbre(api.clickTimbre());
+  get('clickTimbre').onchange=event=>api.setClickTimbre(event.target.value);
+  function toggleMetro(){settings.click=!settings.click;if(playing())playback.refreshClicks();render()}
+  get('syncClick').onchange=toggleMetro;
   get('sharedClick').oninput=event=>api.setClickVolume(event.target.value);
   get('master').oninput=event=>{
     preferences.master=Number(event.target.value);
@@ -360,6 +376,7 @@ export function mount(host, score, conductor, api) {
     const printed=printPage(measure?.number);
     const cat=measure?.category, before=playing()&&raw+1e-6<playback.playFrom;
     const meter=loadMeter(measure);
+    scoreMeter=meter;
     const beat=measure?Math.min(meter,Math.floor((target-measure.start)/(4/measure.denominator)+1e-6)+1):1;
     const count=before?api.countIn(api.clock()-playback.timeAt(playback.countFrom),60/playback.bpm*4/measure.denominator,settings.count):0;
     if (playing() && !before) track(raw);
@@ -399,6 +416,7 @@ export function mount(host, score, conductor, api) {
     get('stop').disabled=!plan.total || (!playing()&&playback.state==='ready');
     get('resetPosition').disabled=!plan.total;
     get('jumpCat').disabled=!plan.total;get('jumpMeasure').disabled=!plan.total;
+    get('syncClick').checked=settings.click;
     for (const [name,group,dir] of [['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]]) {
       get(name).disabled=!moveMeasure(plan,measure,group,dir);
     }
@@ -408,6 +426,7 @@ export function mount(host, score, conductor, api) {
     if (stamp!==metroStamp) {
       metroStamp=stamp;api.metroPaint(settings.bpm,settings.mix,settings.click,flash,meter);
     }
+    paintSoloControls();
     updatePdfPractice(measure,printed,beat,count,target);
     if (!playing() && animation) {clearInterval(animation);animation=0;dropWake()}
   }
@@ -429,6 +448,7 @@ export function mount(host, score, conductor, api) {
   async function start(position) {
     const token=++startSerial;
     if (!showing || !plan.total) return;
+    api.metroSoloStop();metroStamp='';
     settingBusy=true;playError='';render();
     try {
       await api.enable(Boolean(record));
@@ -590,9 +610,9 @@ export function mount(host, score, conductor, api) {
       measure.repeats>1?`${measure.iteration} / ${measure.repeats} 回目`:'',count?'カウント '+count:beat+'拍',
       '♩ = '+settings.bpm,printed?pdfLabel(printed.page):''].filter(Boolean).join(' ／ ') : '練習範囲を選んでください');
     get('pdfCountIn').hidden=!count;put('pdfCountIn',count||'');
-    if(document.activeElement!==get('pdfTempo'))get('pdfTempo').value=settings.bpm;
     const practicePlay=get('play'), playButton=get('pdfPlay');
     put('pdfPlay',practicePlay.textContent);
+    playButton.setAttribute('aria-label',`基礎合奏 ${practicePlay.textContent}`);
     playButton.disabled=practicePlay.disabled;
     get('pdfStop').disabled=get('stop').disabled;
     get('pdfReset').disabled=get('resetPosition').disabled;
@@ -708,6 +728,12 @@ export function mount(host, score, conductor, api) {
     get('pdfFollow').checked=fromPractice&&preferences.follow===true;
     get('pdfGuide').checked=preferences.guide;
     get('pdfTools').hidden=!conductor;
+    get('scoreMixer').hidden=!showing;
+    if(showing){
+      get('soloDock').append(get('soloPanel'));
+      get('scoreMixerDock').append(get('mixer'));
+      get('scoreMixer').open=matchMedia('(min-width: 960px) and (min-height: 600px)').matches;
+    }
     dialog.showModal();
     if (!conductor) {
       pdfStatus('楽譜情報を取得できません。アプリを読み直してください。');
@@ -732,7 +758,7 @@ export function mount(host, score, conductor, api) {
     get('pdfDialog').classList.add('basics-score-projection');
     get('scoreTools').hidden=false;get('pdfPresent').hidden=true;
     get('scoreView').value=preferences.view;
-    get('scoreMixerDock').append(get('mixer'));
+    get('scoreMixer').open=false;
     get('scoreNavigationDock').append(get('pdfTools'));
     zoomPdf(1,true);
     showPdfPage(pdfPage,false,guidePosition?.coordinates);
@@ -759,6 +785,32 @@ export function mount(host, score, conductor, api) {
     act('pdfNext'+id,()=>selectScoreStart(moveMeasure(plan,positionMeasure(),group,1),true));
   }
   get('pdfTempo').onchange=event=>setTempo(Number(event.target.value));
+  const soloBeats=()=>preferences.soloMeter??scoreMeter;
+  function paintSoloControls(){
+    if(document.activeElement!==get('pdfTempo'))get('pdfTempo').value=settings.bpm;
+    const busy=playing()||settingBusy;
+    get('soloToggle').disabled=get('soloMeter').disabled=busy;
+    get('soloMeter').value=busy?scoreMeter:soloBeats();
+  }
+  function showMetroSolo(active){
+    metroSoloRunning=active;
+    put('soloToggle',active?'■ 単独クリック停止':'▶ メトロノーム単独');
+    get('soloToggle').setAttribute('aria-pressed',String(active));
+  }
+  function showMetroBeat(beat){put('soloBeat',beat<0?'—':beat+1)}
+  function startSolo(){
+    useScorePractice();render();
+    api.metroSoloStart(soloBeats(),()=>{
+      keyboardBus??=api.gain();
+      updateKeyboard();
+      api.masterVolume(preferences.master/100,true);
+    });
+  }
+  act('soloToggle',()=>{if(metroSoloRunning){api.metroSoloStop();metroStamp='';render()}else startSolo()});
+  get('soloMeter').onchange=event=>{
+    preferences.soloMeter=Number(event.target.value);saveControls();
+    if(metroSoloRunning)startSolo();
+  };
   act('pdfPrev',()=>manualPdfPage(pdfPage-1));
   act('pdfNext',()=>manualPdfPage(pdfPage+1));
   act('pdfToc',()=>manualPdfPage(conductor.contents));
@@ -811,6 +863,7 @@ export function mount(host, score, conductor, api) {
     if(pdfFullscreen&&document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
     get('scoreTools').hidden=true;get('pdfPresent').hidden=false;
     get('scoreMixer').open=get('scoreNavigation').open=false;
+    get('soloHome').append(get('soloPanel'));
     get('mixerHome').append(get('mixer'));
     get('pdfToolsHome').append(get('pdfTools'));
     pdfViewer?.close();
@@ -952,9 +1005,10 @@ export function mount(host, score, conductor, api) {
   }
 
   return {
-    capture,describe,restore,leaveTask,leave,render,playing,showClickVolume,projectScore,
+    capture,describe,restore,leaveTask,leave,render,playing,showClickVolume,showClickTimbre,projectScore,showMetroSolo,showMetroBeat,
+    transportBusy:()=>playing()||settingBusy,
     tempo:setTempo,
     mix:setMix,
-    toggleMetro(){settings.click=!settings.click;if(playing()) playback.refreshClicks();render()}
+    toggleMetro
   };
 }
