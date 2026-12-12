@@ -1,11 +1,12 @@
-import {createPeerSession} from '../learning/peer-session.mjs?v=group1';
+import {createPeerSession,networkServers} from '../learning/peer-session.mjs?v=network1';
 import {createQrCamera} from '../learning/qr-camera.mjs';
-import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs';
+import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs?v=network1';
 
 const lead=.9, horizon=.36, dispatchAhead=.28, maxGuests=3;
 const delayKey='ut-basics-output-delay';
 const statusLabel={
-  idle:'未接続',connecting:'接続中',approval:'接続承認待ち',preparing:'同期準備中',
+  idle:'未接続',connecting:'接続中',approval:'接続承認待ち',preparing:'音チェック',
+  measuring:'時間差を測定中',missing:'時間差を測定できません',poor:'同期精度が不足しています',
   ready:'同期完了',unstable:'通信不安定',closed:'切断'
 };
 const clampDelay=value=>Math.max(-150,Math.min(150,Math.round(Number(value)||0)));
@@ -17,11 +18,33 @@ export function mountSync(host, adapter){
   dialog.className='basics-sync';
   dialog.setAttribute('aria-label','端末間同期（試験運用）');
   dialog.innerHTML=`
-    <header><h2>端末間同期（試験運用）</h2><form method="dialog"><button class="study-btn">閉じる</button></form></header>
-    <p>同じネットワークでホスト1台・参加端末3台まで使えます。QR・リンク・コードは接続相手だけに共有してください。</p>
+    <header><h2>端末間同期<wbr>（試験運用）</h2><form method="dialog"><button class="study-btn">閉じる</button></form></header>
+    <p>ホスト1台と参加端末3台まで。全端末で通信方法を合わせ、QR・リンク・コードは相手だけに共有してください。</p>
     <p class="basics-sync-state" data-sync="status" role="status">未接続</p>
+    <ol data-sync="steps" hidden aria-label="接続準備">
+      <li>情報交換</li><li>通信確立</li><li>時間差測定</li><li>音チェック</li><li>同期準備完了</li>
+    </ol>
+    <p data-sync="progress" role="status"></p>
+    <p data-sync="route" hidden></p>
+    <p data-sync="detail" aria-live="polite"></p>
     <p data-sync="devices" hidden></p>
     <p data-sync="inviteState" role="status" hidden></p>
+    <section data-sync="network">
+      <label>通信方法
+        <select data-sync="mode">
+          <option value="direct">直接通信（通常）</option>
+          <option value="stun">別回線で直接（STUN）</option>
+          <option value="turn">中継併用（STUN＋TURN）</option>
+        </select>
+      </label>
+      <p data-sync="privacy" hidden>学校・管理者が許可した場合だけ選んでください。接続時にCloudflareの無料STUNにIPアドレス等が伝わり、相手に公開IPが伝わる場合があります。回線によっては接続できません。</p>
+      <div data-sync="turn" hidden>
+        <p>直接通信を優先します。中継候補の収集時から管理者指定のTURNへ接続します。利用条件・料金を確認し、この端末用の一時情報だけを入力してください。アプリには保存しません。</p>
+        <label>TURNアドレス（turn: または turns:）<input data-sync="server" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></label>
+        <label>一時ユーザー名<input data-sync="user" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512"></label>
+        <label>一時パスワード<input data-sync="secret" type="password" autocomplete="new-password" maxlength="512"></label>
+      </div>
+    </section>
     <div class="basics-actions">
       <button type="button" class="study-btn" data-sync="main">接続用QRを表示（メイン端末）</button>
       <button type="button" class="study-btn" data-sync="follower">同期端末として参加</button>
@@ -29,6 +52,8 @@ export function mountSync(host, adapter){
       <button type="button" class="study-btn" data-sync="scan" hidden>QRコードを読み取る</button>
       <button type="button" class="study-btn" data-sync="approve" hidden>接続を承認して音声を有効にする</button>
       <button type="button" class="study-btn" data-sync="audio" hidden>音声を有効にする</button>
+      <button type="button" class="study-btn" data-sync="cancel" hidden>追加接続を中止</button>
+      <button type="button" class="study-btn" data-sync="measure" hidden>時間差を再測定</button>
       <button type="button" class="study-btn" data-sync="close" hidden>同期を解除・停止</button>
     </div>
     <section data-sync="camera" hidden>
@@ -66,17 +91,19 @@ export function mountSync(host, adapter){
     </details>
     <div class="basics-sync-timing" data-sync="timing" hidden>
       <p data-sync="clock"></p>
+      <p>音チェックでは各端末の音声が有効か確認します。合奏前にホストで確認音を鳴らし、実際のずれを耳で確かめてください。</p>
       <label>この端末の出力補正（ms） <input data-sync="delay" type="number" min="-150" max="150" step="1" inputmode="numeric" value="0"></label>
       <p>正の値で出力を遅らせます。Bluetoothでは機器の遅延や変動が大きい場合があります。</p>
       <button type="button" class="study-btn" data-sync="test">同期確認音を鳴らす</button>
     </div>
-    <p data-sync="detail" aria-live="polite"></p>`;
+    `;
   host.append(dialog);
   const get=name=>dialog.querySelector('[data-sync='+name+']');
   const members=new Set();
   let candidate, guest, role=null, stage='idle', unlocked=false, working=false, pending=null, applying=false;
   let notice='', detail='', generation=0, delay=0, readyAfter=0, deferredSnapshot=null;
   let invitation=null, returnSignal=null, linkSerial=0, stopReceiving=()=>{};
+  let nextPaint=0;
   const clockNow=()=>performance.now()/1000;
   const time=()=>role==='follower'&&guest ? guest.peer.sessionTime()/1000 : clockNow();
   const current=()=>role==='main'?candidate:guest;
@@ -102,10 +129,69 @@ export function mountSync(host, adapter){
   try{delay=clampDelay(localStorage.getItem(delayKey))}catch{}
   get('delay').value=delay;
   const write=(name,value)=>{const node=get(name);if(node.textContent!==value)node.textContent=value};
+  function clearCredentials(){
+    get('user').value=get('secret').value='';
+  }
+  function servers(){
+    const ice=networkServers(get('mode').value,{
+      url:get('server').value,username:get('user').value,credential:get('secret').value
+    });
+    clearCredentials();
+    return ice;
+  }
+  get('mode').onchange=()=>{
+    get('turn').hidden=get('mode').value!=='turn';
+    get('privacy').hidden=get('mode').value==='direct';
+    clearCredentials();paint();
+  };
+  function progress(entry,main){
+    const state=entry?.state;
+    const clock=entry?.peer.clock;
+    const admitted=entry&&(main?members.has(entry):entry.admitted);
+    const step=!entry?0:state==='connecting'?(main&&entry.accepted?2:1)
+      :state==='approval'?2:state==='ready'?(admitted?5:4):state==='preparing'?4:state==='unstable'?2:3;
+    get('steps').hidden=!entry;
+    if(entry){
+      Array.from(get('steps').children).forEach((node,i)=>{
+        const label=i+1<step||step===5?'完了':i+1===step?'現在':'未完了';
+        if(node.dataset.status===label)return;
+        node.dataset.status=label;
+        if(label==='現在')node.setAttribute('aria-current','step');else node.removeAttribute('aria-current');
+      });
+    }
+    const help={
+      connecting:main&&entry?.accepted?'応答受信済み。端末間通信を確立しています（最大20秒）。':
+        !main&&entry?.accepted?'ホストで応答用QRを読み取ってください。通信の確認を待っています（最大90秒）。':
+        working?'接続情報を準備しています。':'接続用と応答用の情報を交換してください。',
+      approval:main?'端末間通信が確立しました。相手を確認して承認してください。':'端末間通信が確立しました。ホストの承認を待っています。',
+      measuring:'両端末で時間差と通信のばらつきを測定しています。',
+      missing:'時間差の測定に必要な応答が足りません。回線を確認してください。',
+      poor:'通信の遅れや変動が大きいため新しい再生を保留します。回線を確認してください。',
+      unstable:'通信が不安定です。端末を前面で開き、回線を確認してください。',
+      preparing:'各端末で音声を有効にしてください。準備が整うと同期できます。',
+      ready:admitted?'音声準備完了。合奏前に確認音で実際のずれを確認してください。':'音声準備完了。練習への合流を待っています。'
+    };
+    write('progress',entry?((candidate&&members.size?'追加端末　':'')+help[state]):'');
+    const route=entry?.peer.path||entry?.peer.gathering||'';
+    get('route').hidden=!route;write('route',route);
+    const metrics=clock?.rtt==null||!entry.peer.approved?'':
+      `最短往復 ${clock.rtt.toFixed(1)} ms ／ 時刻推定のばらつき ${clock.jitter.toFixed(1)} ms`;
+    const check=main?[...members,candidate].filter(Boolean):[entry].filter(Boolean);
+    const warning=check.some(item=>item.peer.clock.rtt>40)?
+      '　注意　往復に時間がかかっています。行きと帰りの遅れが違うと音がずれます。合奏前に確認音で比べてください。':'';
+    write('clock',metrics+warning);
+  }
   function paint(){
     const main=role==='main', active=Boolean(role), entry=current(), audioReady=unlocked&&adapter.audioRunning();
     let phase=entry?.state??stage;
-    if(main&&members.size)phase=ready()?'ready':([...members].some(item=>item.state==='unstable')?'unstable':'preparing');
+    const waiting=main&&[...members].find(item=>!item.peer.ready());
+    if(main&&members.size)phase=ready()?'ready':waiting?.state??'preparing';
+    else if(main&&phase==='ready')phase='preparing';
+    const tracked=entry||waiting||[...members][0];
+    progress(tracked,main);
+    get('network').hidden=Boolean(entry||returnSignal||members.size>=maxGuests);
+    get('cancel').hidden=!main||!candidate||!members.size;
+    get('measure').hidden=!main||!tracked?.peer.approved||adapter.playing()||busy()||tracked.state==='measuring';
     if(role==='follower'&&phase==='ready'&&!guest.admitted)phase='preparing';
     const state=phase==='ready'?(adapter.playing()?'再生中':busy()?'再生予約中':'同期完了'):statusLabel[phase];
     write('status',state);
@@ -114,16 +200,16 @@ export function mountSync(host, adapter){
     for(const node of stops)node.hidden=!active;
     for(const name of ['main','follower'])get(name).hidden=active||Boolean(invitation||returnSignal);
     get('incoming').hidden=!invitation||active;
-    get('join').disabled=working;
+    get('join').disabled=working||invitation?.mode==='turn'&&get('mode').value!=='turn'||
+      invitation?.mode==='stun'&&get('mode').value==='direct';
     get('handoff').hidden=!returnSignal;
     const connected=main?members.size+(candidate&&candidate.state!=='connecting'?1:0):guest&&guest.state!=='connecting'?1:0;
     get('devices').hidden=!connected;
     write('devices',connected
       ?(main?`サブ端末 ${connected}台 接続済み`:'ホストに接続済み')+' ／ '+(audioReady?'この端末の音声準備完了':'この端末の音声は未有効化')
       :'');
-    get('inviteState').hidden=!main||!candidate;
-    write('inviteState',!candidate?'':candidate.state==='approval'?'新しい参加端末の承認待ち'
-      :candidate.state==='ready'?'新しい参加端末の合流を準備中':candidate.accepted?'新しい参加端末に接続中':'新しい参加端末の応答待ち');
+    get('inviteState').hidden=candidate?.state!=='ready';
+    write('inviteState',candidate?.state==='ready'?'新しい参加端末の合流を準備中':'');
 
     get('main').disabled=get('follower').disabled=working;
     get('main').textContent=stage==='closed'?'新しい接続用QRを表示':'接続用QRを表示（ホスト）';
@@ -138,16 +224,15 @@ export function mountSync(host, adapter){
     get('approve').hidden=!main||candidate?.state!=='approval';
     get('audio').hidden=!connected||audioReady;
     get('close').hidden=!active;
+    write('close',!members.size&&!guest?.admitted?'接続を中止':'同期を解除・停止');
     get('accept').disabled=working||Boolean(entry?.accepted);
     get('paste').hidden=!main||!exchanging;
     get('paste').disabled=working;
-    get('exchange').hidden=!entry||entry.state!=='connecting';
-    get('timing').hidden=!active;
+    get('exchange').hidden=!entry||entry.state!=='connecting'||main&&entry.accepted;
+    get('timing').hidden=!connected;
     get('test').hidden=!main;
     get('test').disabled=!ready()||adapter.playing()||busy();
     get('delay').disabled=adapter.playing()||busy();
-    const clock=guest?.peer.clock??[...members][0]?.peer.clock??candidate?.peer.clock;
-    write('clock',clock?.rtt==null?'時刻差を測定中':`往復通信 ${clock.rtt.toFixed(1)} ms ／ 時刻推定のばらつき ${clock.jitter.toFixed(1)} ms`);
     write('detail',[notice,detail].filter(Boolean).join(' '));
   }
 
@@ -161,14 +246,16 @@ export function mountSync(host, adapter){
     role=null;candidate=guest=null;members.clear();
     pending=null;applying=false;working=false;readyAfter=0;deferredSnapshot=null;unlocked=false;
     generation++;linkSerial++;invitation=null;
-    clearInvitation();camera.stop();get('exchange').open=false;
+    clearCredentials();clearInvitation();camera.stop();get('exchange').open=false;
     for(const entry of links)entry.peer.close(message);
     adapter.disconnect();
     stage='closed';notice=message;detail='';paint();adapter.paint();
+    if(dialog.open)dialog.scrollTop=0;
   }
   function closed(entry,message){
     if(entry===guest)return disconnect(message);
     if(entry===candidate){
+      if(!members.size)return disconnect(message);
       candidate=null;clearInvitation();camera.stop();working=false;
       if(pending?.joining===entry)pending=null;
       notice=message;paint();adapter.paint();
@@ -186,18 +273,22 @@ export function mountSync(host, adapter){
       if(signature!==entry.signature&&entry.peer.control({kind:'snapshot',data}))entry.signature=signature;
     }
   }
-  function createEntry(){
+  function createEntry(iceServers){
     const entry={state:'connecting',accepted:false,admitted:false,signature:''};
-    entry.peer=createPeerSession({role,revision:adapter.revision+':group1',
+    entry.peer=createPeerSession({role,revision:adapter.revision+':network1',iceServers,
       onState(next,message){
         entry.state=next;
         if(next==='closed')return closed(entry,message);
         if(next==='approval'){
           // The link handoff still needs to acknowledge receipt in its other tab.
           clearShare();get('input').value='';camera.stop();
-          notice=role==='main'?'参加端末を確認し、承認してください。':'ホストでの承認を待っています。';
+          notice='';
         }
-        if(next==='ready')notice='';
+        if(next==='ready'&&entry===current())notice='';
+        // Block new reservations immediately. A transient spike while a score
+        // loads need not interrupt audio already scheduled on the local clock.
+        if(next==='poor'||next==='missing')entry.lowSince??=clockNow();
+        else entry.lowSince=null;
         paint();adapter.paint();
       },
       onControl(packet){
@@ -220,7 +311,15 @@ export function mountSync(host, adapter){
         if(pending?.targets.has(entry))pending.acknowledged.add(entry);
       },
       onCommit(){if(role==='follower'&&pending){pending.committed=true;pump()}},
-      onTick(){pump();publish();paint()}
+      onTick(){
+        if(entry.lowSince!=null&&clockNow()-entry.lowSince>=2&&adapter.playing()&&entry!==candidate){
+          entry.peer.close('同期精度を維持できないため停止しました。通信環境を確認して再接続してください。');
+          return;
+        }
+        pump();publish();
+        // Keep the audio scheduler independent of progress rendering.
+        if(clockNow()>=nextPaint){nextPaint=clockNow()+.2;paint()}
+      }
     });
     return entry;
   }
@@ -252,7 +351,7 @@ export function mountSync(host, adapter){
         write('qr','QRを表示できません。リンクまたはコードを使ってください。');
     }
   }
-  async function invite(){
+  async function invite(iceServers){
     if(working||role!=='main'||members.size>=maxGuests)return;
     if(candidate){
       if(!candidate.accepted)get('share').hidden=!get('share').hidden;
@@ -261,28 +360,32 @@ export function mountSync(host, adapter){
     }
     let entry;
     try{
-      entry=createEntry();candidate=entry;working=true;paint();
+      entry=createEntry(iceServers??servers());candidate=entry;notice=detail='';working=true;paint();
       const code=await entry.peer.offer();
       if(entry!==candidate)return;
       notice='参加端末で接続用QRを読み取ってください。続いて、ホストで応答用QRを読み取ります。招待は10分間有効です。';
       await share(code,'offer',entry);
     }catch(error){
       if(entry&&entry===candidate)entry.peer.close(error.message);
-      else if(!entry){notice=error.message;paint()}
+      else if(!entry){
+        if(!members.size)disconnect(error.message);
+        else{notice=error.message;paint()}
+      }
     }finally{if(entry===candidate){working=false;paint()}}
   }
   async function choose(roleName,initial=null){
     if(role||working)return;
     try{
       if(typeof RTCPeerConnection!=='function')throw Error('このブラウザでは端末間同期を利用できません。');
+      const iceServers=servers();
       adapter.connect();
       stage='idle';role=roleName;invitation=null;notice=detail='';
       const main=role==='main';
       write('inputLabel',main?'参加端末から受け取った応答リンク・コード':'ホストから受け取った接続リンク・コード');
       write('outputLabel',main?'参加端末へ渡す接続コード':'ホストへ戻す応答コード');
-      if(main)await invite();
+      if(main)await invite(iceServers);
       else{
-        guest=createEntry();
+        guest=createEntry(iceServers);
         if(initial){enableAudio();await accept(initial.code)}
         else{
           notice='接続用QRを読み取るか、接続リンク・コードを入力してください。';
@@ -296,7 +399,13 @@ export function mountSync(host, adapter){
   }
   get('main').onclick=()=>choose('main');
   get('follower').onclick=()=>choose('follower');
-  get('invite').onclick=invite;
+  get('invite').onclick=()=>invite();
+  get('cancel').onclick=()=>candidate?.peer.close('追加接続を中止しました。');
+  get('measure').onclick=()=>{
+    if(role!=='main'||adapter.playing()||busy())return;
+    for(const entry of candidate?[candidate]:members)entry.peer.remeasure();
+    notice=detail='';paint();
+  };
   get('scan').onclick=()=>{
     if(role==='follower'&&!unlocked)enableAudio();
     camera.start();paint();
@@ -312,20 +421,20 @@ export function mountSync(host, adapter){
       if(main){
         await entry.peer.accept(code);
         if(entry!==current())return false;
-        entry.accepted=true;
-        if(entry.state==='connecting')notice='応答を受け取りました。参加端末と接続しています。';
+        entry.accepted=true;clearShare();
+        notice='';
       }else{
         const answer=await entry.peer.answer(code);
         if(entry!==current())return false;
         entry.accepted=true;
-        notice='次はホストで「参加端末のQRコードを読み取る」を押し、この応答用QRを読み取ってください。';
+        notice='';
         await share(answer,'answer',entry);
       }
       camera.stop();get('input').value='';
       return true;
     }catch(error){
       if(entry===current()){
-        notice='接続エラー。'+error.message;
+        notice='接続情報を交換できません。'+error.message;
         get('exchange').open=true;
       }
       return false;
@@ -396,7 +505,9 @@ export function mountSync(host, adapter){
       if(serial!==linkSerial)return;
       if(signal.type==='offer'){
         if(role)throw Error('この端末で進行中の同期を解除してから、接続リンクを開いてください。');
-        invitation=signal;notice='接続待機中';detail='';
+        invitation=signal;notice=signal.mode==='direct'?'通信方法を確認して参加してください。':
+          signal.mode==='turn'?'ホストが中継候補を送信しました。管理者指定のTURN設定を確認してください。':
+          'ホストがSTUN候補を送信しました。通信方法を合わせてください。';detail='';
       }else if(role==='main'){
         if(!await accept(signal.code))notice='参加端末の応答を受け取れません。表示中の接続用QRからやり直してください。';
       }
@@ -409,7 +520,7 @@ export function mountSync(host, adapter){
     paint();
   }
   dialog.addEventListener('close',()=>{
-    camera.stop();linkSerial++;invitation=null;returnSignal=null;get('returnField').value='';get('returnField').hidden=true;
+    clearCredentials();camera.stop();linkSerial++;invitation=null;returnSignal=null;get('returnField').value='';get('returnField').hidden=true;
   });
   get('delay').onchange=()=>{
     if(adapter.playing()||pending)return;
@@ -427,7 +538,7 @@ export function mountSync(host, adapter){
     if(role&&(ready()||pending||adapter.playing()))
       disconnect('画面がバックグラウンドになったため停止しました。');
   });
-  window.addEventListener('pagehide',()=>{camera.stop();if(role)disconnect()});
+  window.addEventListener('pagehide',()=>{clearCredentials();camera.stop();if(role)disconnect()});
 
   function audioAt(at){
     const local=role==='follower'&&guest ? guest.peer.localTime(at*1000) : at*1000;

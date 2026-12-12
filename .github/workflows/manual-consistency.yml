@@ -30,6 +30,8 @@ jobs:
           python tools/test-manual-review.py
       - name: アプリ内・共有URL・PDFダウンロードを確認
         run: python tools/test-manual-browser.py
+      - name: 通信候補、同期精度と復旧処理を検証
+        run: node tools/test-peer-session.mjs
       - name: ステップ学習の拍子・音価・連桁を照合
         run: node tools/check-learning-steps.cjs
       - name: 視唱の出題・共有データと判定を照合
