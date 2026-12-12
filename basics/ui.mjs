@@ -9,6 +9,7 @@ const clockText = seconds => {
 const tuningLabel = {equal:'平均律',major:'長三和音の純正律',minor:'短三和音の純正律'};
 const stateLabel = {ready:'スタートを押すと始まります',playing:'演奏中',paused:'一時停止',boundary:'区切りで待機中',done:'練習終了'};
 const recordLimit = 600;
+const deviceSyncEnabled=true;
 const option = (value, label) => new Option(label, value);
 const storageKey='ut-basics-controls';
 const percent=value=>Number.isInteger(value)&&value>=0&&value<=100;
@@ -26,6 +27,7 @@ export function mount(host, score, conductor, api) {
     count:4,repeats:0,law:'auto',wait:'none',loop:false,keyboard:true,volume:65,click:true,
     mix:[80,0,0,0],tone:'organ',reference:api.reference()
   });
+  let sync, syncedLocal, remoteSoloMeter;
   let settings = defaults(), showing = false, taskSettings, playback, plan, keyboardBus;
   let animation, settingBusy = false, startSerial = 0, playError = '';
   let record, recording, take, recordSerial = 0, recordSections = [];
@@ -44,7 +46,7 @@ export function mount(host, score, conductor, api) {
   if(percent(stored.volume)) settings.volume=stored.volume;
   if(Array.isArray(stored.mix)&&stored.mix.length===4&&stored.mix.every(percent)) settings.mix=stored.mix;
   function saveControls(){
-    try {localStorage.setItem(storageKey,JSON.stringify({...preferences,volume:settings.volume,mix:settings.mix}))} catch {}
+    try {localStorage.setItem(storageKey,JSON.stringify({...preferences,volume:settings.volume,mix:settings.mix,syncVoice:get('syncVoice')?.checked??true}))} catch {}
   }
   const catalog = score.categories;
   const printPage = measure => conductor?.pages.findLast(page => page.first <= measure);
@@ -62,6 +64,7 @@ export function mount(host, score, conductor, api) {
       <button type="button" class="study-btn basics-primary" data-b="all"><strong>全通し練習</strong><span>全${catalog.length}カテゴリーを楽譜の順番で練習　標準 ${clockText(score.seconds)}</span></button>
       <button type="button" class="study-btn" data-b="select"><strong>練習内容を選択</strong><span>カテゴリー・調・小節で範囲を指定</span></button>
       <button type="button" class="study-btn" data-b="pdfMenu"><strong>楽譜を見る</strong><span>指揮者用スコア・目次</span></button>
+      <button type="button" class="study-btn" data-sync-open>端末間同期（試験運用）</button>
     </div>
     <section class="basics-practice" data-b="practice" hidden aria-label="基礎合奏の練習">
       <header class="basics-practice-top">
@@ -88,6 +91,7 @@ export function mount(host, score, conductor, api) {
         <button type="button" class="study-btn basics-primary" data-b="play">▶ スタート</button>
         <button type="button" class="study-btn" data-b="stop">■ 停止</button>
         <button type="button" class="study-btn" data-b="resetPosition">最初から</button>
+        <button type="button" class="study-btn" data-sync-open>端末間同期（試験運用）</button><button type="button" class="study-btn" data-sync-stop hidden>同期の緊急停止</button>
       </div>
       <div class="basics-audio" data-b="mixerHome">
         <div data-b="metro"></div>
@@ -97,10 +101,12 @@ export function mount(host, score, conductor, api) {
             <label>BPM <input type="number" min="40" max="240" inputmode="numeric" data-b="pdfTempo" aria-label="テンポ"></label>
             <label>拍子 <select data-b="soloMeter" aria-label="単独メトロノームの拍子"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option><option value="6">6/8</option></select></label>
             <span class="basics-solo-beat">拍 <strong data-b="soloBeat">—</strong></span>
+            <button type="button" class="study-btn" data-sync-open>端末間同期（試験運用）</button><button type="button" class="study-btn" data-sync-stop hidden>同期の緊急停止</button>
           </div>
         </div>
         <section class="basics-mixer" data-b="mixer" aria-label="音量ミキサー">
           <div class="basics-mixer-top"><strong>音量ミキサー</strong><label><input type="checkbox" data-b="keyboard"> 鍵盤音</label><label><input type="checkbox" data-b="syncClick"> 同期クリック</label></div>
+          <label data-b="syncVoiceRow" hidden><input type="checkbox" data-b="syncVoice" checked> この端末の音声カウント</label>
           <div class="pa-faders">
             ${faders.map(([name,label,short])=>api.paFader({name,label,short,scope:'data-b',master:name==='master'})).join('')}
           </div>
@@ -213,6 +219,7 @@ export function mount(host, score, conductor, api) {
     </dialog>`;
   const get = name => host.querySelector(`[data-b="${name}"]`);
   const put = (name,value) => {const node=get(name); if (node.textContent !== String(value)) node.textContent=value;};
+  get('syncVoice').checked=stored.syncVoice!==false;
   const act = (name,callback) => get(name).addEventListener('click',callback);
   const playing = () => playback?.state === 'playing';
   const positionMeasure = () => atMeasure(plan,playback.local(playing()?playback.activeBeat():playback.position));
@@ -224,8 +231,9 @@ export function mount(host, score, conductor, api) {
     get(name).value=value;
     put(name+'Value',value+'%');
   }
-  function toggleMetro(){settings.click=!settings.click;if(playing())playback.refreshClicks();render()}
+  function toggleMetro(){settings.click=!settings.click;if(playing())playback.refreshClicks();if(sync?.active())api.metroSoloMix(clickMix());render()}
   get('syncClick').onchange=toggleMetro;
+  get('syncVoice').onchange=()=>{if(playing())playback.refreshClicks();saveControls()};
   get('master').oninput=event=>{
     preferences.master=Number(event.target.value);
     setFader('master',preferences.master);
@@ -243,6 +251,7 @@ export function mount(host, score, conductor, api) {
   }
   function setMix(mix){
     settings.mix=[...mix];updateFaders();saveControls();
+    if(sync?.active())api.metroSoloMix(clickMix());
     if(playing()){playback.refreshClicks();playback.tick()}
     render();
   }
@@ -261,10 +270,23 @@ export function mount(host, score, conductor, api) {
     for (const category of catalog) get('pdfCategory').append(option(printPage(category.first).page,category.title));
   }
 
+  const audioAt=at=>sync?.active()?sync.audioAt(at):at;
+  const clickMix=()=>settings.click?settings.mix:[0,0,0,0];
+  const virtualVoice=(voice,when,local)=>voice&&sync?.active()?{...voice,end:when+voice.end-local}:voice;
   const sound = {
-    now:api.clock, prepareCount:api.prepareCount, spoken:api.spokenCount,
-    note(note,start,end){
-      const hz=tuningFrequency(note,api.frequency,api.chordFrequencies);
+    now:()=>sync?.active()?sync.time():api.clock(),
+    lookahead:()=>sync?.active()?sync.horizon:.10,
+    deadline:()=>sync?.deadline()??Infinity,
+    prepareCount:api.prepareCount,
+    spoken(count,when,ordinal,beat){
+      if(sync?.active()&&!get('syncVoice').checked)return null;
+      const local=audioAt(when);
+      return virtualVoice(api.spokenCount(count,local,ordinal,beat),when,local);
+    },
+    note(note,when,until){
+      const start=audioAt(when),end=audioAt(until);
+      const frequency=sync?.active()?midi=>settings.reference*2**((midi-69)/12):api.frequency;
+      const hz=tuningFrequency(note,frequency,api.chordFrequencies);
       const source=api.tone(hz,settings.tone), gain=api.gain(keyboardBus);
       const attack=Math.min(.018,(end-start)/3), level=.24;
       gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(level,start+attack);
@@ -274,17 +296,25 @@ export function mount(host, score, conductor, api) {
       source.onended=()=>{source.disconnect();gain.disconnect()};
       return voice;
     },
-    release({source,gain,begin,level},end){
-      const at=api.clock();gain.gain.cancelScheduledValues(at);
-      gain.gain.setValueAtTime(level*Math.min(1,Math.max(0,(at-begin)/.018)),at);
-      if (end>at) gain.gain.linearRampToValueAtTime(level,Math.min(end,at+.009));
-      gain.gain.setValueAtTime(level,Math.max(at,end));gain.gain.linearRampToValueAtTime(0,Math.max(at,end)+.018);
+    release({source,gain,begin,level},until,when){
+      const at=when===undefined?api.clock():audioAt(when),end=audioAt(until);
+      const param=gain.gain;
+      if(when!==undefined&&param.cancelAndHoldAtTime){
+        param.cancelAndHoldAtTime(at);
+        param.setValueAtTime(level,Math.max(at,end));
+      }else{
+        param.cancelScheduledValues(at);
+        param.setValueAtTime(level*Math.min(1,Math.max(0,(at-begin)/.018)),at);
+        if(end>at)param.linearRampToValueAtTime(level,Math.min(end,at+.009));
+        param.setValueAtTime(level,Math.max(at,end));
+      }
+      param.linearRampToValueAtTime(0,Math.max(at,end)+.018);
       source.stop(Math.max(at,end)+.022);
     },
-    cancel(voice){api.cancelVoice(voice)},
+    cancel(voice,at){api.cancelVoice(voice,at===undefined?undefined:audioAt(at))},
     click(when,tick,measure,count,step){
-      const mix=settings.click ? settings.mix : [0,0,0,0];
-      return api.click(when,tick,measure,count,mix,step);
+      const local=audioAt(when);
+      return virtualVoice(api.click(local,tick,measure,count,clickMix(),step),when,local);
     }
   };
   function updateKeyboard(){
@@ -303,7 +333,7 @@ export function mount(host, score, conductor, api) {
   const chosenKeys = () => [...new Map(catalog.filter(cat=>settings.categories.includes(cat.id))
     .flatMap(cat=>cat.keys).map(key=>[keyId(key),key.name])).entries()];
   function fields(rebuildKeys=true) {
-    const editing = playing() || settingBusy;
+    const editing = playing() || settingBusy || sync?.follower() || sync?.busy() || sync?.active()&&metroSoloRunning;
     get('selection').hidden=settings.mode!=='select';
     for (const name of ['first','last','wait','repeats','law','tone','reference','volume']) {
       get(name).value=settings[name]; if (name!=='volume') get(name).disabled=editing;
@@ -332,6 +362,7 @@ export function mount(host, score, conductor, api) {
     recalc();fields(rebuildKeys);
   }
   function choose(mode,browsingScore=false){
+    if(sync?.follower()||sync?.busy())return;
     settings={...settings,mode,categories:mode==='select'?[catalog[0].id]:[],keys:[],first:1,last:score.measures.length};
     if (!api.learning?.active()) settings.reference=api.reference();
     get('menu').hidden=!browsingScore;get('practice').hidden=browsingScore;get('settings').open=mode==='select';
@@ -366,7 +397,7 @@ export function mount(host, score, conductor, api) {
     const meter=loadMeter(measure);
     scoreMeter=meter;
     const beat=measure?Math.min(meter,Math.floor((target-measure.start)/(4/measure.denominator)+1e-6)+1):1;
-    const count=before?api.countIn(api.clock()-playback.timeAt(playback.countFrom),60/playback.bpm*4/measure.denominator,settings.count):0;
+    const count=before?api.countIn(sound.now()-playback.timeAt(playback.countFrom),60/playback.bpm*4/measure.denominator,settings.count):0;
     if (playing() && !before) track(raw);
     put('mode',settings.mode==='all'?'全通し練習':'練習内容を選択');
     put('categoryIndex',cat ? (catalog.indexOf(cat)+1)+' / '+catalog.length+' カテゴリー' : '');
@@ -395,18 +426,21 @@ export function mount(host, score, conductor, api) {
       if (document.activeElement!==get('jumpCat')) get('jumpCat').value=cat.id;
       if (document.activeElement!==get('jumpMeasure')) get('jumpMeasure').value=measure.number;
     }
-    const state=playback.state+':'+settingBusy;
+    const locked=sync?.active()&&(!sync.ready()||sync.follower()||sync.busy());
+    const state=[playback.state,settingBusy,locked,sync?.follower()].join(':');
     if (playState!==state) {
       playState=state;fields(false);
       put('play',playing()?'Ⅱ 一時停止':playback.state==='ready'||playback.state==='done'?'▶ スタート':'▶ 再開');
+      api.metroSyncLock(Boolean(locked));
     }
-    get('play').disabled=!plan.total || settingBusy;
-    get('stop').disabled=!plan.total || (!playing()&&playback.state==='ready');
-    get('resetPosition').disabled=!plan.total;
-    get('jumpCat').disabled=!plan.total;get('jumpMeasure').disabled=!plan.total;
+    get('play').disabled=!plan.total || settingBusy || Boolean(locked);
+    get('stop').disabled=Boolean(locked)||!plan.total ||
+      (!playing()&&playback.state==='ready'&&!(sync?.active()&&metroSoloRunning));
+    get('resetPosition').disabled=!plan.total||Boolean(locked);
+    get('jumpCat').disabled=!plan.total||Boolean(locked);get('jumpMeasure').disabled=get('jumpCat').disabled;
     get('syncClick').checked=settings.click;
     for (const [name,group,dir] of [['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]]) {
-      get(name).disabled=!moveMeasure(plan,measure,group,dir);
+      get(name).disabled=Boolean(locked)||!moveMeasure(plan,measure,group,dir);
     }
     get('export').disabled=!ranges.length && !take;
     const flash=playing() && (count || !before) ? ((count||beat)-1)%meter : -1;
@@ -416,6 +450,12 @@ export function mount(host, score, conductor, api) {
     }
     paintSoloControls();
     updatePdfPractice(measure,printed,beat,count,target);
+    if(locked){
+      for(const id of ['pdfPlay','pdfStop','pdfReset','pdfTempo','soloToggle','soloMeter',...movements.flatMap(([id])=>['pdfPrev'+id,'pdfNext'+id])])get(id).disabled=true;
+    }
+    get('pdfTempo').disabled=Boolean(locked);
+    get('syncVoiceRow').hidden=!sync?.active();
+    sync?.publish();sync?.paint();
     if (!playing() && animation) {clearInterval(animation);animation=0;dropWake()}
   }
 
@@ -433,7 +473,17 @@ export function mount(host, score, conductor, api) {
     playback.tick();render();
     if (record && api.clock()-record.start >= recordLimit) finishRecord();
   }
+  function beginPlayback(position,at){
+    keyboardBus ??= api.gain();
+    updateKeyboard();
+    api.masterVolume(preferences.master/100,true);
+    lastSeen=-Infinity;
+    playback.start(position,settings,at);
+    if (!animation) animation=setInterval(update,24);
+    requestWake();
+  }
   async function start(position) {
+    if(sync?.active()){sync.command('start',{position,selected:scoreStart?.start??null});return}
     const token=++startSerial;
     if (!showing || !plan.total) return;
     api.metroSoloStop();metroStamp='';
@@ -441,17 +491,17 @@ export function mount(host, score, conductor, api) {
     try {
       await api.enable(Boolean(record));
       if (token!==startSerial || !showing) return;
-      keyboardBus ??= api.gain();
-      updateKeyboard();
-      api.masterVolume(preferences.master/100,true);
-      lastSeen=-Infinity;
-      playback.start(position,settings);
-      if (!animation) animation=setInterval(update,24);
-      requestWake();
+      beginPlayback(position);
     } catch (error){if(token===startSerial) playError=error.message}
     finally {if (token===startSerial) {settingBusy=false;render()}}
   }
   function halt(state='ready',reset=true) {
+    if(sync?.active()){
+      sync.command('halt',{state,position:reset?scoreStart?.start??0:null,selected:scoreStart?.start??null});return;
+    }
+    haltLocal(state,reset);
+  }
+  function haltLocal(state='ready',reset=true) {
     if (!playback) return;
     startSerial++;settingBusy=false;playError='';
     playback.halt(state);
@@ -459,7 +509,12 @@ export function mount(host, score, conductor, api) {
     render();
   }
   function jump(m){
-    if (!m) return;
+    if (!m||sync?.follower()||sync?.busy()) return;
+    if(sync?.active()){
+      if(playing())sync.command('start',{position:m.start,selected:null});
+      else sync.command('halt',{state:'paused',position:m.start,selected:null});
+      return;
+    }
     const active=playing();
     scoreStart=null;
     halt('paused',false);playback.position=m.start;lastSeen=-Infinity;
@@ -474,7 +529,7 @@ export function mount(host, score, conductor, api) {
     start(position);
   }
   function leave(){
-    halt();
+    sync?.disconnect();haltLocal();
     showing=false;
     if (animation) {clearInterval(animation);animation=0}
     if (recordTimer) {clearTimeout(recordTimer);recordTimer=0}
@@ -487,7 +542,11 @@ export function mount(host, score, conductor, api) {
 
   act('all',()=>choose('all'));act('select',()=>choose('select'));
   act('back',()=>{api.learning?.exit();leave();get('all').focus()});
-  function restartFromBeginning(){scoreStart=null;halt();playback.seconds=0;ranges=[];start(0)}
+  function restartFromBeginning(){
+    if(sync?.follower()||sync?.busy())return;
+    if(sync?.active()){sync.command('start',{position:0,selected:null,reset:true});return}
+    scoreStart=null;halt();playback.seconds=0;ranges=[];start(0);
+  }
   act('play',play);act('stop',()=>halt());act('resetPosition',restartFromBeginning);
   const navigationButtons=[['prevCat','category',-1],['nextCat','category',1],['prevKey','key',-1],['nextKey','key',1]];
   for (const [name,group,dir] of navigationButtons) act(name,()=>jump(moveMeasure(plan,positionMeasure(),group,dir)));
@@ -513,7 +572,7 @@ export function mount(host, score, conductor, api) {
   for (const name of ['wait','law','tone','reference','repeats','countSetting']) get(name).onchange=()=>{
     const key=name==='countSetting'?'count':name;
     settings[key]=['reference','repeats','count'].includes(key)?Number(get(name).value):get(name).value;
-    if (key==='reference') api.setReference(settings.reference);
+    if (key==='reference'&&!sync?.active()) api.setReference(settings.reference);
     if (key==='tone') updateKeyboard();
     if (key==='law'||key==='repeats') changePlan();
     else render();
@@ -526,7 +585,7 @@ export function mount(host, score, conductor, api) {
     settings={...defaults(),mode,categories,reference};saveControls();updateKeyboard();changePlan(true);
   });
   document.addEventListener('visibilitychange',()=>{
-    if (document.hidden && showing && playing()) halt('paused',false);
+    if (document.hidden && showing && playing()&&!sync?.active()) halt('paused',false);
   });
   api.learning?.controls('basics',get('tools'),{presentation:false});
 
@@ -640,8 +699,11 @@ export function mount(host, score, conductor, api) {
   }
 
   function selectScoreStart(measure, reveal=false){
-    if (!measure) return;
+    if (!measure||sync?.follower()||sync?.busy()) return;
     useScorePractice();
+    if(sync?.active()){
+      sync.command('halt',{state:'ready',position:measure.start,selected:measure.start});return;
+    }
     scoreStart=measure;
     lastSeen=-Infinity;
     halt();
@@ -761,7 +823,7 @@ export function mount(host, score, conductor, api) {
     pdfViewer?.zoom(pdfScale,pdfWhole);
   }
 
-  act('pdfMenu',()=>{if(conductor)choose('all',true);openPdf(false)});
+  act('pdfMenu',()=>{if(conductor&&!sync?.active())choose('all',true);openPdf(false)});
   act('pdf',()=>openPdf(true));
   act('present',()=>preferences.presentation==='score'&&conductor?projectScore():api.learning?.present('basics'));
   act('pdfPresent',projectScore);
@@ -773,7 +835,7 @@ export function mount(host, score, conductor, api) {
     act('pdfNext'+id,()=>selectScoreStart(moveMeasure(plan,positionMeasure(),group,1),true));
   }
   get('pdfTempo').onchange=event=>setTempo(Number(event.target.value));
-  const soloBeats=()=>preferences.soloMeter??scoreMeter;
+  const soloBeats=()=>(sync?.follower()?remoteSoloMeter:preferences.soloMeter)??scoreMeter;
   function paintSoloControls(){
     if(document.activeElement!==get('pdfTempo'))get('pdfTempo').value=settings.bpm;
     const busy=playing()||settingBusy;
@@ -787,17 +849,26 @@ export function mount(host, score, conductor, api) {
   }
   function showMetroBeat(beat){put('soloBeat',beat<0?'—':beat+1)}
   function startSolo(){
+    if(sync?.active()){sync.command('solo',{meter:soloBeats()});return}
+    startSoloLocal();
+  }
+  function startSoloLocal(meter=soloBeats(),at){
     useScorePractice();render();
-    api.metroSoloStart(soloBeats(),()=>{
+    api.metroSoloStart(meter,()=>{
       keyboardBus??=api.gain();
       updateKeyboard();
       api.masterVolume(preferences.master/100,true);
-    });
+    },sync?.active()?sync:null,at);
+    if(sync?.active())api.metroSoloMix(clickMix());
   }
-  act('soloToggle',()=>{if(metroSoloRunning){api.metroSoloStop();metroStamp='';render()}else startSolo()});
+  act('soloToggle',()=>{
+    if(sync?.active()&&metroSoloRunning){sync.command('halt',{state:'ready',position:playback.position,selected:scoreStart?.start??null});return}
+    if(metroSoloRunning){api.metroSoloStop();metroStamp='';render()}else startSolo();
+  });
   get('soloMeter').onchange=event=>{
     preferences.soloMeter=Number(event.target.value);saveControls();
     if(metroSoloRunning)startSolo();
+    else render();
   };
   act('pdfPrev',()=>manualPdfPage(pdfPage-1));
   act('pdfNext',()=>manualPdfPage(pdfPage+1));
@@ -951,9 +1022,7 @@ export function mount(host, score, conductor, api) {
       s.loop?'範囲を繰り返す':'','予備拍 '+s.count,'鍵盤 '+(s.keyboard?'ON':'OFF'),'クリック '+(s.click?'ON':'OFF')].filter(Boolean).join(' ／ ');
   }
   const whole=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
-  function restore(other) {
-    const {revision,material,...incoming}=other;
-    if (material!==score.id||revision!==score.revision) throw Error('この課題が使う教材の版が異なります。配布元に確認してください。');
+  function validatePractice(incoming) {
     const valid=Object.keys(defaults());
     const ids=catalog.map(cat=>cat.id);
     const keyIds=catalog.flatMap(cat=>cat.keys.map(keyId));
@@ -965,7 +1034,12 @@ export function mount(host, score, conductor, api) {
         ![0,2,4,8].includes(incoming.count)||!['auto','equal'].includes(incoming.law)||!['none','key','category'].includes(incoming.wait)||
         !['organ','clarinet','vocal'].includes(incoming.tone)||
         ['loop','click','keyboard'].some(key=>typeof incoming[key]!=='boolean')||
-        !Array.isArray(incoming.mix)||incoming.mix.length!==4||incoming.mix.some(value=>!whole(value,0,100))) api.learning.invalid();
+        !Array.isArray(incoming.mix)||incoming.mix.length!==4||incoming.mix.some(value=>!whole(value,0,100))) throw Error('練習設定が不正です。');
+  }
+  function restore(other) {
+    const {revision,material,...incoming}=other;
+    if (material!==score.id||revision!==score.revision) throw Error('この課題が使う教材の版が異なります。配布元に確認してください。');
+    try{validatePractice(incoming)}catch{api.learning.invalid()}
     if (!planScore(score,incoming).total) api.learning.invalid();
     taskSettings={settings,reference:api.reference()};
     clearTake();choose(incoming.mode);
@@ -988,9 +1062,123 @@ export function mount(host, score, conductor, api) {
   });
 
   function setTempo(bpm){
-    settings.bpm=Math.min(240,Math.max(40,Math.round(bpm)||settings.bpm));
-    playback?.retime(settings.bpm);render();
+    const next=Math.min(240,Math.max(40,Math.round(bpm)||settings.bpm));
+    if(sync?.follower()||sync?.busy()||next===settings.bpm)return;
+    if(sync?.active()&&(playing()||metroSoloRunning)){sync.command('tempo',{bpm:next});return}
+    settings.bpm=next;playback?.retime(next);render();
   }
+
+  if(deviceSyncEnabled){
+    const localFields=['keyboard','volume','click','mix'];
+    const practiceFields=Object.keys(defaults()).filter(key=>!localFields.includes(key));
+    const select=(source,keys)=>Object.fromEntries(keys.map(key=>[key,source[key]]));
+    const matches=(value,required,optional=[])=>value&&typeof value==='object'&&!Array.isArray(value)&&
+      required.every(key=>Object.hasOwn(value,key))&&Object.keys(value).every(key=>required.includes(key)||optional.includes(key));
+    const positionValid=(value,scorePlan,loop)=>typeof value==='number'&&Number.isFinite(value)&&
+      value>=0&&(loop?value<=scorePlan.total*256:value<=scorePlan.total);
+    const selectionValid=(value,scorePlan)=>value===null||scorePlan.measures.some(m=>m.start===value);
+    function prepareOutput(){
+      if(!api.audioRunning())throw Error('この端末の音声が停止しています。');
+      keyboardBus??=api.gain();updateKeyboard();api.masterVolume(preferences.master/100,true);
+    }
+    const testVoices=new Set();
+    const adapter={
+      revision:score.revision,
+      playing:()=>playing()||metroSoloRunning,
+      paint:render, audioAt:api.audioAt,audioClock:api.clock,audioRunning:api.audioRunning,
+      async enable(){await api.enable(false);prepareOutput()},
+      connect(){
+        if(record||recording||get('reviewDialog').open)throw Error('録音・振り返りを終了してから接続してください。');
+        if(!showing)choose('all');
+        haltLocal();api.metroSoloStop();useScorePractice();
+        syncedLocal={...settings};
+      },
+      disconnect(){
+        startSerial++;settingBusy=false;
+        playback?.cancel();api.metroSoloStop();api.abortTimedStops();
+        for(const voice of testVoices)api.cancelVoice(voice);
+        testVoices.clear();
+        if(syncedLocal){
+          settings={...syncedLocal,volume:settings.volume,mix:settings.mix};
+          syncedLocal=null;remoteSoloMeter=undefined;
+          changePlan(true);updateKeyboard();
+        }
+      },
+      snapshot(){
+        return {settings:select(settings,practiceFields),meter:soloBeats(),position:playback.position,
+          selected:scoreStart?.start??null,state:playback.state};
+      },
+      validateSnapshot(data){
+        if(!matches(data,['settings','meter','position','selected','state'])||!matches(data.settings,practiceFields)||
+          ![2,3,4,6].includes(data.meter)||!['ready','paused','boundary','done'].includes(data.state))
+          throw Error('同期設定を読み込めません。');
+        const next={...data.settings,...select(settings,localFields)};
+        validatePractice(next);
+        const nextPlan=planScore(score,next);
+        if(!positionValid(data.position,nextPlan,next.loop)||!selectionValid(data.selected,nextPlan))throw Error('小節が範囲外です。');
+        return {next,data};
+      },
+      applySnapshot({next,data}){
+        settings={...next,...select(settings,localFields)};remoteSoloMeter=data.meter;changePlan(true);
+        playback.position=data.position;playback.state=data.state;
+        scoreStart=plan.measures.find(m=>m.start===data.selected)??null;render();
+      },
+      validate(packet){
+        if(!matches(packet,['kind','data','at'])||!Number.isFinite(packet.at))throw Error('同期指示が不正です。');
+        const {kind,data}=packet;
+        const validPosition=pos=>positionValid(pos,plan,settings.loop);
+        const validSelection=pos=>selectionValid(pos,plan);
+        if(kind==='start'&&matches(data,['position','selected'],['reset'])&&
+          validPosition(data.position)&&plan.total>0&&(settings.loop||data.position<plan.total)&&
+          validSelection(data.selected)&&(data.reset===undefined||typeof data.reset==='boolean'))return packet;
+        if(kind==='halt'&&matches(data,['state','position','selected'])&&['ready','paused'].includes(data.state)&&
+          (data.position===null||validPosition(data.position))&&validSelection(data.selected))return packet;
+        if(kind==='solo'&&matches(data,['meter'])&&[2,3,4,6].includes(data.meter))return packet;
+        if(kind==='tempo'&&matches(data,['bpm'])&&whole(data.bpm,40,240))return packet;
+        if(kind==='test'&&matches(data,[]))return packet;
+        throw Error('この同期指示を適用できません。');
+      },
+      apply({kind,data,at}){
+        if(kind==='test'){
+          prepareOutput();
+          for(let i=0;i<4;i++){
+            const voice=api.syncTest(sync.audioAt(at+i*.5));
+            if(voice){testVoices.add(voice);voice.osc.addEventListener('ended',()=>testVoices.delete(voice),{once:true})}
+          }
+          return;
+        }
+        if(kind==='tempo'){
+          if(metroSoloRunning)api.metroSoloTempo(at,data.bpm);
+          settings.bpm=data.bpm;playback.retime(data.bpm,at);render();return;
+        }
+        const played=playing()?Math.max(playback.playFrom,Math.min(playback.limit,playback.beatAt(at))):playback.position;
+        api.metroSoloStop(at);metroStamp='';
+        if(kind==='solo'){
+          playback.halt('paused',at,played);
+          if(sync.follower())remoteSoloMeter=data.meter;
+          startSoloLocal(data.meter,at);return;
+        }
+        scoreStart=plan.measures.find(m=>m.start===data.selected)??null;
+        playback.halt(kind==='halt'?data.state:'ready',at,data.position??played);
+        if(kind==='start'){
+          if(data.reset||played>=plan.total&&!settings.loop){playback.seconds=0;ranges=[]}
+          prepareOutput();beginPlayback(data.position,at);
+        }
+        render();
+      }
+    };
+    let syncLoading;
+    for(const button of host.querySelectorAll('[data-sync-open]'))button.onclick=async()=>{
+      try{
+        syncLoading??=import('./sync.mjs').then(({mountSync})=>{sync=mountSync(host,adapter)});
+        await syncLoading;
+        if(host.getClientRects().length)sync.open();
+      }catch{
+        syncLoading=null;
+        alert('同期機能を読み込めませんでした。通常の練習は引き続き利用できます。');
+      }
+    };
+  }else for(const button of host.querySelectorAll('[data-sync-open]'))button.hidden=true;
 
   return {
     capture,describe,restore,leaveTask,leave,render,playing,projectScore,showMetroSolo,showMetroBeat,

@@ -631,7 +631,7 @@ def runtime_fingerprint(model):
         "materials/reader.js": (MATERIALS / "reader.js").read_text(encoding="utf-8"),
     }
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
-                    for pattern in ("*.js", "*.css", "vendor/*.js") for path in (ROOT / "learning").glob(pattern)})
+                    for pattern in ("*.js", "*.mjs", "*.css", "vendor/*.js") for path in (ROOT / "learning").glob(pattern)})
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for pattern in ("*.mjs", "*.css", "*.json") for path in (ROOT / "basics").glob(pattern)})
     sources["basics/home-icon.png"] = checksum((ROOT / "basics" / "home-icon.png").read_bytes())
