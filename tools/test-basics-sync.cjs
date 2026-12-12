@@ -26,7 +26,7 @@ async function signalTest(){
   const {readSignal,signalLink}=await import('../learning/sync-links.mjs');
   const root='https://example.test/intonation-practice/';
   const encode=data=>'UT1.'+Buffer.from(JSON.stringify(data)).toString('base64url');
-  const data={v:1,id:'d'.repeat(32),type:'offer',at:Date.now(),sdp:'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n'};
+  const data={v:1,id:'d'.repeat(32),type:'offer',at:Date.now(),sdp:'v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=candidate:1 1 udp 1 127.0.0.1 9 typ host\r\n'};
   const code=encode(data), {url}=await signalLink(code,'offer',root+'index.html?_refresh=2');
   assert.equal((await readSignal(url,root)).code,code);
   assert.equal((await readSignal(code,root,'offer')).id,data.id);
@@ -36,7 +36,7 @@ async function signalTest(){
     [url.replace('example.test','elsewhere.test')],
     [url.replace('/intonation-practice/','/outside/')],
     [root+'#ut-sync=offer.r'+encode({...data,at:Date.now()-601_000}).slice(4)],
-    [root+'#ut-sync=offer.r'+encode({...data,sdp:data.sdp+'a=candidate:1 1 udp 1 192.0.2.1 9 typ relay\r\n'}).slice(4)],
+    [root+'#ut-sync=offer.r'+encode({...data,sdp:data.sdp+'a=candidate:1 1 udp 1 192.0.2.1 9 typ invalid\r\n'}).slice(4)],
     [root+'#ut-sync=offer.z'+deflateSync(Buffer.alloc(12_001)).toString('base64url')],
     [root+'#ut-sync=offer.r'+'A'.repeat(13_000)]
   ];
@@ -142,7 +142,10 @@ async function loopbackTest(modulePath){
           connectionState='new';
           iceGatheringState='complete';
           buffered=[];
-          constructor(){this.id=crypto.randomUUID();window.testPeers.set(this.id,this)}
+          constructor({iceServers}){
+            this.mode=iceServers.length;
+            this.id=crypto.randomUUID();window.testPeers.set(this.id,this);
+          }
           call(action,data){return window.testPeerRelay(action,{from:this.id,target:this.target,data})}
           createDataChannel(){
             return this.channel={readyState:'connecting',label:'ultra-tune-control',ordered:true,bufferedAmount:0,
@@ -151,7 +154,8 @@ async function loopbackTest(modulePath){
           }
           async description(type){
             await this.call('register');
-            return {type,sdp:fakeSdp+'a=mock-peer:'+this.id+'\r\n'};
+            const candidates=this.mode?'a=candidate:2 1 udp 42 192.0.2.1 35720 typ srflx raddr 0.0.0.0 rport 0\r\n':'';
+            return {type,sdp:fakeSdp+candidates+'a=mock-peer:'+this.id+'\r\n'};
           }
           createOffer(){return this.description('offer')}
           createAnswer(){return this.description('answer')}
@@ -242,9 +246,14 @@ async function loopbackTest(modulePath){
     }
     async function pairByLink(){
       delivery=true;
-      await open(main);await sync(main,'main').click();
+      await open(main);
+      if(!native)await sync(main,'mode').selectOption('stun');
+      await sync(main,'main').click();
       const offerLink=await waitValue(main,'linkField');
       const offer=await waitValue(main,'output');
+      if(!native)assert(Buffer.from(offer.slice(4),'base64url').toString().includes(' typ srflx'));
+      assert.equal(await sync(main,'clock').textContent(),'');
+      assert.equal(await sync(main,'steps').locator('[aria-current]').textContent(),'情報交換');
       await sync(main,'copyLink').click();
       assert.equal(await main.evaluate(()=>navigator.clipboard.readText()),offerLink);
       const canvas=sync(main,'qr').locator('canvas');
@@ -258,6 +267,7 @@ async function loopbackTest(modulePath){
       assert.equal(new URL(guest.url()).hash,'');
       assert.equal(await guest.evaluate(()=>syncAudio.connections.length),0);
       assert.equal(await guest.evaluate(()=>syncAudio.events.length),0);
+      if(!native)await sync(guest,'mode').selectOption('stun');
       await sync(guest,'join').click();
       const answerLink=await waitValue(guest,'linkField');
       await sync(guest,'copyLink').click();
@@ -295,14 +305,19 @@ async function loopbackTest(modulePath){
       assert(await sync(guest,'audio').isHidden());
       await sync(main,'approve').click();
       await status(main,'同期完了');await status(guest,'同期完了');
+      assert.equal(await sync(main,'steps').locator('[data-status="完了"]').count(),5);
+      await sync(main,'measure').click();
+      await status(main,'時間差を測定中');await status(guest,'時間差を測定中');
+      assert(await sync(main,'test').isDisabled());
+      await status(main,'同期完了');await status(guest,'同期完了');
       console.log('PASS QR/link routing, one-tap follower audio, same-browser answer handoff, fallback and four viewport widths');
     }
     async function pair(){
       delivery=true;
-      await open(main);await sync(main,'main').click();
+      await open(main);await sync(main,'mode').selectOption('direct');await sync(main,'main').click();
       await main.waitForFunction(()=>document.querySelector('[data-sync=output]').value.startsWith('UT1.'));
       const offer=await sync(main,'output').inputValue();
-      await open(guest);await sync(guest,'follower').click();
+      await open(guest);await sync(guest,'mode').selectOption('direct');await sync(guest,'follower').click();
       await sync(guest,'input').fill('invalid');
       await sync(guest,'accept').click();
       await guest.getByText('接続コードを確認してください。',{exact:false}).waitFor();
@@ -378,7 +393,7 @@ async function loopbackTest(modulePath){
     await b(main,'soloToggle').click();await status(main,'同期完了');await status(guest,'同期完了');
     await open(guest);
     await guest.evaluate(()=>syncAudio.context.suspend());
-    await status(main,'同期準備中');await status(guest,'同期準備中');
+    await status(main,'音チェック');await status(guest,'音チェック');
     await guest.getByText('この端末の音声は未有効化',{exact:false}).waitFor();
     await sync(guest,'audio').click();
     await status(main,'同期完了');await status(guest,'同期完了');
@@ -392,7 +407,8 @@ async function loopbackTest(modulePath){
       await page.evaluate(value=>{window.qrTestFrame=value},frame);
     }
     async function inviteDuringPlayback(client,label){
-      await open(main);await sync(main,'invite').click();
+      await open(main);await status(main,'再生中');
+      await sync(main,'mode').selectOption('direct');await sync(main,'invite').click();
       const invite=await waitValue(main,'linkField');
       const qr=await qrImage(main);
       await sync(main,'invite').click();
@@ -456,7 +472,8 @@ async function loopbackTest(modulePath){
     console.log('PASS camera QR frames decoded in both directions, permission fallback, cancellation, 4 devices, late score/solo phase, and isolated departures: '+scoreDelta.toFixed(2)+' / '+soloDelta.toFixed(2)+' ms');
     if(native)await guest.locator('[data-sync-stop]:visible').click();
     else{
-      await open(main);await sync(main,'invite').click();
+      await open(main);await status(main,'同期完了');
+      await sync(main,'mode').selectOption('direct');await sync(main,'invite').click();
       const invite=await waitValue(main,'linkField');
       await guest2.goto(invite);await sync(guest2,'join').click();
       await sync(main,'exchange').locator('summary').click();

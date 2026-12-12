@@ -1,4 +1,4 @@
-import {decodeSignal} from './peer-session.mjs';
+import {decodeSignal,signalMode} from './peer-session.mjs?v=network1';
 
 export const signalHash='#ut-sync=';
 const maxCodeLength=12_000;
@@ -57,7 +57,7 @@ export async function readSignal(input,base,expected){
   }catch{throw Error(linkError)}
   // Validate expiry and all SDP fields before a link reaches the UI or a peer.
   const data=decodeSignal(code,type);
-  return {code,type,id:data.id};
+  return {code,type,id:data.id,mode:signalMode(data.sdp)};
 }
 
 function answerChannel(id){

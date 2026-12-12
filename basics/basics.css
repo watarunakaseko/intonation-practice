@@ -199,6 +199,7 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
 }
 .basics-sync::backdrop { background: #16283b80; }
 .basics-sync header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.basics-sync header form { flex:none; }
 .basics-sync h2 { font-size: 1.15rem; margin: 0; }
 .basics-sync p { line-height: 1.5; margin: .6rem 0; }
 .basics-sync textarea:not([hidden]) {
@@ -223,3 +224,18 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
  display: block; width: 100%; max-height: 38dvh; min-height: 5rem;
  margin: .5rem 0; object-fit: contain; background: #172b40; border-radius: .6rem;
 }
+.basics-sync [data-sync="network"] :is(input,select) {
+ display:block; box-sizing:border-box; width:100%; min-width:0; min-height:2.6rem;
+ font-size:1rem; margin:.3rem 0 .65rem; border:1px solid var(--line); border-radius:.4rem; padding:.25rem;
+}
+.basics-sync [data-sync="steps"]:not([hidden]) {
+ display:flex; flex-wrap:wrap; list-style:none; gap:.3rem; padding:0; margin:.45rem 0;
+}
+.basics-sync [data-sync="steps"] li {
+ padding:.3em .45em; border:1px solid var(--line); border-radius:.4rem; font-size:.85rem;
+}
+.basics-sync li[data-status="完了"]::before { content:"✓ "; }
+.basics-sync li[aria-current="step"] { border:2px solid currentColor; font-weight:bold; }
+.basics-sync li[aria-current="step"]::before { content:"▶ "; }
+.basics-sync [data-sync="progress"] { font-weight:650; }
+.basics-sync [data-sync="detail"] { overflow-wrap:anywhere; }
