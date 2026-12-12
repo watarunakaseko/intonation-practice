@@ -117,8 +117,8 @@
    status.textContent = '選択中のURLをコピーしてください。';
   }
  }
- function qrCanvas(url, qr) {
-  const code = qr(0, 'M');
+ function qrCanvas(url, qr, correction) {
+  const code = qr(0, correction);
   code.addData(url, 'Byte'); code.make();
   const size = code.getModuleCount(), scale = Math.max(4, Math.floor(1000 / (size + 8)));
   const canvas = document.createElement('canvas');
@@ -130,6 +130,14 @@
    if (code.isDark(y, x)) ctx.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
   }
   return canvas;
+ }
+ async function makeQR(url, allowDense = false) {
+  const qr = await load('vendor/qrcode.js', 'qrcode');
+  try { return qrCanvas(url, qr, 'M'); }
+  catch (error) {
+   if (!allowDense) throw error;
+   return qrCanvas(url, qr, 'L');
+  }
  }
  function share(id) {
   const adapter = adapters.get(id);
@@ -176,7 +184,7 @@
      if (image.childNodes.length) { image.hidden = !image.hidden; return; }
      control.disabled = true;
      try {
-      const canvas = qrCanvas(url.href, await load('vendor/qrcode.js', 'qrcode'));
+      const canvas = await makeQR(url.href);
       canvas.setAttribute('aria-label', adapter.name+'の課題を開くQRコード');
       image.append(element('p', adapter.name+'の課題を開く'), canvas);
       button(image, 'QRコードを画像で保存', () => canvas.toBlob(blob => {
@@ -357,5 +365,5 @@
  }
  window.UTLearning = {register,init,controls,share,steps,present,stopPresentation,button,exportResult,exit,current,
   active:() => task,step:() => step,projecting:() => !!presentation,isRouting:() => routing,
-  standaloneSave:save,fingerprint,invalid};
+  standaloneSave:save,makeQR,fingerprint,invalid};
 })();

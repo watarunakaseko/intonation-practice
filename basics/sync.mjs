@@ -1,5 +1,7 @@
 import {createPeerSession} from '../learning/peer-session.mjs';
 
+import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs';
+
 const lead=.9, horizon=.36, dispatchAhead=.28;
 const delayKey='ut-basics-output-delay';
 const statusLabel={
@@ -16,16 +18,35 @@ export function mountSync(host, adapter){
   dialog.setAttribute('aria-label','端末間同期（試験運用）');
   dialog.innerHTML=`
     <header><h2>端末間同期（試験運用）</h2><form method="dialog"><button class="study-btn">閉じる</button></form></header>
-    <p>同じネットワークの2台で利用できます。接続先の端末とだけコードを交換してください。</p>
+    <p>同じネットワークの2台で使えます。QR・リンク・コードは、接続する相手とだけ共有してください。</p>
     <p class="basics-sync-state" data-sync="status" role="status">未接続</p>
+    <p data-sync="devices" hidden></p>
     <div class="basics-actions">
-      <button type="button" class="study-btn" data-sync="main">メイン端末を作成</button>
+      <button type="button" class="study-btn" data-sync="main">接続用QRを表示（メイン端末）</button>
       <button type="button" class="study-btn" data-sync="follower">同期端末として参加</button>
-      <button type="button" class="study-btn" data-sync="approve" hidden>接続を承認</button>
+      <button type="button" class="study-btn" data-sync="approve" hidden>接続を承認して音声を有効にする</button>
       <button type="button" class="study-btn" data-sync="audio" hidden>音声を有効にする</button>
       <button type="button" class="study-btn" data-sync="close" hidden>同期を解除・停止</button>
     </div>
-    <div data-sync="exchange" hidden>
+    <div data-sync="incoming" hidden>
+      <p>メイン端末への接続リンクを受け取りました。</p>
+      <button type="button" class="study-btn primary" data-sync="join">接続して音声を有効にする</button>
+    </div>
+    <div data-sync="handoff" hidden>
+      <p data-sync="handoffText" role="status"></p>
+      <button type="button" class="study-btn" data-sync="resend">応答を再送</button>
+      <button type="button" class="study-btn" data-sync="returnCopy">応答をコピー</button>
+      <textarea data-sync="returnField" aria-label="応答コード" rows="2" readonly hidden></textarea>
+    </div>
+    <section data-sync="share" hidden>
+      <h3 data-sync="shareTitle"></h3>
+      <div class="basics-sync-qr" data-sync="qr"></div>
+      <button type="button" class="study-btn" data-sync="copyLink" disabled></button>
+      <textarea data-sync="linkField" aria-label="共有リンク" rows="2" readonly hidden></textarea>
+    </section>
+    <button type="button" class="study-btn" data-sync="paste" hidden>応答を貼り付ける</button>
+    <details data-sync="exchange" hidden>
+      <summary>リンク・コードを手動で交換</summary>
       <label data-sync="inputLabel" for="basics-sync-in"></label>
       <textarea id="basics-sync-in" data-sync="input" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
       <button type="button" class="study-btn" data-sync="accept">コードを確定</button>
@@ -34,7 +55,7 @@ export function mountSync(host, adapter){
         <textarea id="basics-sync-out" data-sync="output" rows="2" readonly spellcheck="false"></textarea>
         <button type="button" class="study-btn" data-sync="copy">コードをコピー</button>
       </div>
-    </div>
+    </details>
     <div class="basics-sync-timing" data-sync="timing" hidden>
       <p data-sync="clock"></p>
       <label>この端末の出力補正（ms） <input data-sync="delay" type="number" min="-150" max="150" step="1" inputmode="numeric" value="0"></label>
@@ -47,6 +68,7 @@ export function mountSync(host, adapter){
   let peer,role=null,stage='idle',approved=false,unlocked=false,working=false,pending=null,applying=false,committed=false;
   let signature='',notice='',detail='',generation=0,delay=0;
   let readyAfter=0,deferredSnapshot=null;
+  let invitation=null,returnSignal=null,accepted=false,linkSerial=0,stopReceiving=()=>{};
   try{delay=clampDelay(localStorage.getItem(delayKey))}catch{}
   get('delay').value=delay;
   function paint(){
@@ -55,14 +77,27 @@ export function mountSync(host, adapter){
     if(get('status').textContent!==state)get('status').textContent=state;
     for(const node of triggers)node.textContent=active?'端末間同期 · '+state:'端末間同期（試験運用）';
     for(const node of stops)node.hidden=!active;
-    for(const name of ['main','follower'])get(name).hidden=active;
+    for(const name of ['main','follower'])get(name).hidden=active||Boolean(invitation||returnSignal);
+    get('incoming').hidden=!invitation||active;
+    get('join').disabled=working;
+    get('handoff').hidden=!returnSignal;
+    const connected=['approval','preparing','ready','unstable'].includes(stage);
+    const audioReady=unlocked&&adapter.audioRunning();
+    get('devices').hidden=!connected;
+    const devices=connected
+      ?(role==='main'?'サブ端末 1台 接続済み':'メイン端末に接続済み')+' ／ '+(audioReady?'この端末の音声準備完了':'この端末の音声は未有効化')
+      :'';
+    if(get('devices').textContent!==devices)get('devices').textContent=devices;
+
     get('main').disabled=get('follower').disabled=working;
-    get('main').textContent=stage==='closed'?'再接続（メイン）':'メイン端末を作成';
+    get('main').textContent=stage==='closed'?'新しい接続用QRを表示':'接続用QRを表示（メイン端末）';
     get('follower').textContent=stage==='closed'?'再接続（同期端末）':'同期端末として参加';
     get('approve').hidden=role!=='main'||stage!=='approval'||approved;
-    get('audio').hidden=!active||unlocked||!['approval','preparing','ready'].includes(stage);
+    get('audio').hidden=!connected||audioReady;
     get('close').hidden=!active;
-    get('accept').disabled=working;
+    get('accept').disabled=working||accepted;
+    get('paste').hidden=role!=='main'||stage!=='connecting'||accepted||get('share').hidden;
+    get('paste').disabled=working;
     get('timing').hidden=!active||!peer;
     get('test').hidden=role!=='main';
     get('test').disabled=stage!=='ready'||adapter.playing()||busy();
@@ -77,7 +112,10 @@ export function mountSync(host, adapter){
     role=null;peer=null;pending=null;applying=false;working=false;signature='';readyAfter=0;deferredSnapshot=null;
     generation++;adapter.disconnect();
     get('input').value=get('output').value='';
-    get('exchange').hidden=true;get('outputBox').hidden=true;
+    stopReceiving();stopReceiving=()=>{};
+    invitation=null;accepted=false;linkSerial++;clearShare();
+    get('exchange').hidden=true;get('exchange').open=false;
+
     stage='closed';notice=message;detail='';paint();
   }
   function disconnect(message){if(peer)peer.close(message);else if(role)reset(message)}
@@ -94,7 +132,9 @@ export function mountSync(host, adapter){
       onState(next,message){
         if(next==='closed')return reset(message);
         stage=next;
-        if(['approval','preparing','ready'].includes(stage))get('exchange').hidden=true;
+        if(['approval','preparing','ready'].includes(stage)){
+          get('exchange').hidden=true;clearShare();
+        }
         if(next==='ready'){notice='';publish()}
         paint();adapter.paint();
       },
@@ -116,20 +156,52 @@ export function mountSync(host, adapter){
       onTick(){pump();publish();paint()}
     });
   }
-  async function choose(roleName){
+  function clearShare(){
+    get('share').hidden=get('outputBox').hidden=get('linkField').hidden=true;
+    get('copyLink').disabled=true;
+    get('qr').replaceChildren();get('output').value=get('linkField').value='';
+  }
+  async function share(code,type,attempt){
+    const offer=type==='offer';
+    get('output').value=code;get('outputBox').hidden=false;
+    get('shareTitle').textContent=offer?'サブ端末で読み取る接続用QR':'メイン端末で読み取る応答用QR';
+    get('copyLink').textContent=offer?'接続リンクをコピー':'応答リンクをコピー';
+    get('share').hidden=false;
+    try{
+      const {url,id}=await signalLink(code,type,location.href);
+      if(attempt!==generation||get('share').hidden)return;
+      if(offer)stopReceiving=receiveAnswers(id,value=>accept(value));
+      get('linkField').value=url;get('copyLink').disabled=false;
+      const canvas=await adapter.makeQR(url,true);
+      if(attempt!==generation||get('share').hidden)return;
+      canvas.setAttribute('role','img');canvas.setAttribute('aria-label',get('shareTitle').textContent);
+      get('qr').replaceChildren(canvas);
+    }catch{
+      if(attempt===generation&&!get('share').hidden)
+        get('qr').textContent='QRを表示できません。リンクまたはコードを使ってください。';
+    }
+  }
+  async function choose(roleName,initial=null){
     const attempt=++generation;
     try{
-      peer=create(roleName);working=true;
+      peer=create(roleName);working=true;invitation=null;
+      if(initial)enableAudio();
       const main=role==='main';
-      get('inputLabel').textContent=main?'同期端末から受け取った応答コード':'メイン端末から受け取った接続コード';
+      get('inputLabel').textContent=main?'サブ端末から受け取った応答リンク・コード':'メイン端末から受け取った接続リンク・コード';
       get('outputLabel').textContent=main?'同期端末に渡す接続コード':'メイン端末へ戻す応答コード';
       get('exchange').hidden=false;paint();
       if(main){
-        get('output').value=await peer.offer();
+        const code=await peer.offer();
         if(attempt!==generation)return;
-        get('outputBox').hidden=false;
-        notice='接続コードを渡し、受け取った応答コードを貼り付けてください。有効期限は10分です。';
-      }else notice='接続コードを貼り付け、確定してください。';
+        notice='接続待機中。サブ端末で読み取り、応答をこの端末へ戻してください。有効期限は10分です。';
+        await share(code,'offer',attempt);
+      }else if(initial){
+        working=false;
+        await accept(initial.code);
+      }else{
+        get('exchange').open=true;
+        notice='接続リンクか接続コードを貼り付けてください。';
+      }
     }catch(error){
       if(attempt===generation){
         if(role)disconnect(error.message);
@@ -140,40 +212,109 @@ export function mountSync(host, adapter){
   }
   get('main').onclick=()=>choose('main');
   get('follower').onclick=()=>choose('follower');
-  get('accept').onclick=async()=>{
-    if(!peer||working)return;
-    const attempt=generation, value=get('input').value;
-    working=true;notice='コードを確認中…';paint();
+  async function accept(value){
+    if(!peer||working||accepted||stage!=='connecting')return false;
+    const attempt=generation, main=role==='main';
+    working=true;notice='接続情報を確認中…';paint();
     try{
-      if(role==='main'){
-        await peer.accept(value);
-        if(attempt!==generation)return;
-        notice='相手の接続を待っています。';
+      const {code}=await readSignal(value,location.href,main?'answer':'offer');
+      if(attempt!==generation)return false;
+      if(main){
+        await peer.accept(code);
+        if(attempt!==generation)return false;
+        accepted=true;
+        if(stage==='connecting')notice='応答を受け取りました。サブ端末との接続処理中です。';
       }else{
-        const answer=await peer.answer(value);
-        if(attempt!==generation)return;
-        get('output').value=answer;get('outputBox').hidden=false;
-        notice='応答コードをメイン端末へ戻してください。';
+        const answer=await peer.answer(code);
+        if(attempt!==generation)return false;
+        accepted=true;
+        notice='この応答をメイン端末で読み取り、接続を承認してください。';
+        await share(answer,'answer',attempt);
       }
       get('input').value='';
-    }catch(error){if(attempt===generation)notice=error.message}
-    finally{if(attempt===generation){working=false;paint()}}
+      return true;
+    }catch(error){
+      if(attempt===generation){
+        notice='接続エラー。'+error.message;
+        get('exchange').open=true;
+      }
+      return false;
+    }finally{if(attempt===generation){working=false;paint()}}
+  }
+  get('accept').onclick=()=>accept(get('input').value);
+  get('paste').onclick=async()=>{
+    const attempt=generation;
+    try{
+      const value=await navigator.clipboard.readText();
+      if(attempt===generation)await accept(value);
+    }catch{
+      if(attempt!==generation)return;
+      get('exchange').open=true;get('input').focus();
+      notice='応答リンクまたはコードを入力欄に貼り付けてください。';paint();
+    }
   };
-  get('copy').onclick=async()=>{
-    get('output').select();
-    try{await navigator.clipboard.writeText(get('output').value);detail='コードをコピーしました。'}
-    catch{detail='選択したコードを手動でコピーしてください。'}
+  get('join').onclick=()=>{if(invitation&&!working)choose('follower',invitation)};
+  async function copy(field,success){
+    try{await navigator.clipboard.writeText(field.value);detail=success}
+    catch{
+      field.hidden=false;field.focus();field.select();detail='選択した内容を手動でコピーしてください。';
+    }
     paint();
-  };
-  get('approve').onclick=()=>{approved=true;peer?.approve();paint()};
-  get('audio').onclick=async()=>{
+  }
+  get('copy').onclick=()=>copy(get('output'),'コードをコピーしました。');
+  get('copyLink').onclick=()=>copy(get('linkField'),'リンクをコピーしました。');
+  async function enableAudio(){
     const current=peer;
     try{
       await adapter.enable();
       if(peer!==current||!peer)return;
       unlocked=true;detail='';peer.audioReady();paint();
-    }catch(error){detail=error.message;paint()}
-  };
+    }catch{
+      if(peer===current){detail='この端末の音声を有効にできませんでした。「音声を有効にする」で再試行してください。';paint()}
+    }
+  }
+  get('approve').onclick=()=>{enableAudio();approved=true;peer?.approve();paint()};
+  get('audio').onclick=enableAudio;
+
+  async function relay(){
+    const signal=returnSignal;
+    if(!signal)return;
+    get('resend').disabled=true;
+    get('handoffText').textContent='メイン端末の元の画面へ応答を渡しています…';
+    const delivered=await forwardAnswer(signal);
+    if(signal!==returnSignal)return;
+    get('resend').disabled=delivered;
+    get('handoffText').textContent=delivered
+      ?'応答を渡しました。元のタブに戻って接続を承認してください。'
+      :'元の画面に応答を渡せませんでした。「応答をコピー」を押し、元の端末同期画面で「応答を貼り付ける」を押してください。';
+    get('returnCopy').hidden=delivered;
+  }
+  get('resend').onclick=relay;
+  get('returnCopy').onclick=()=>copy(get('returnField'),'応答をコピーしました。元の端末同期画面に貼り付けてください。');
+  async function openLink(fragment){
+    const serial=++linkSerial;
+    open();
+    if(!role){invitation=null;returnSignal=null;get('returnField').value='';get('returnField').hidden=true;paint()}
+    try{
+      const signal=await readSignal(fragment,location.href);
+      if(serial!==linkSerial)return;
+      if(signal.type==='offer'){
+        if(role)throw Error('この端末で進行中の同期を解除してから、接続リンクを開いてください。');
+        invitation=signal;notice='接続待機中';detail='';
+      }else if(role==='main'){
+        if(!await accept(signal.code)&&accepted)notice='この接続はすでに応答を受け付けています。';
+      }
+      else if(!role){
+        returnSignal=signal;get('returnField').value=signal.code;
+        notice='';detail='';get('returnCopy').hidden=false;
+        relay();
+      }else throw Error('応答はメイン端末で開いてください。');
+    }catch(error){if(serial===linkSerial)notice=error.message}
+    paint();
+  }
+  dialog.addEventListener('close',()=>{
+    linkSerial++;invitation=null;returnSignal=null;get('returnField').value='';get('returnField').hidden=true;
+  });
   get('delay').onchange=()=>{
     if(adapter.playing()||pending)return;
     delay=clampDelay(get('delay').value);get('delay').value=delay;
@@ -206,6 +347,10 @@ export function mountSync(host, adapter){
       disconnect('音声が停止したため同期を解除しました。');return;
     }
     if(!peer)return;
+    if(unlocked&&!adapter.audioRunning()){
+      unlocked=false;detail='音声が停止しています。「音声を有効にする」を押してください。';
+      peer.audioReady(false);adapter.paint();
+    }
     if(readyAfter&&time()>=readyAfter){
       readyAfter=0;
       adapter.paint();
@@ -225,7 +370,7 @@ export function mountSync(host, adapter){
     adapter.paint();publish();
   }
   paint();
-  return {time,audioAt,publish,command,disconnect,paint,open,horizon,
+  return {time,audioAt,publish,command,disconnect,paint,open,openLink,horizon,
     active:()=>Boolean(role),follower:()=>role==='follower',ready:()=>Boolean(peer?.ready()),
     busy,deadline:()=>pending?.at??Infinity};
 }

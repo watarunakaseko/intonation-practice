@@ -30,7 +30,7 @@ export class PeerClock {
 }
 
 function encode(value){return 'UT1.'+btoa(JSON.stringify(value)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
-function decode(code,type){
+export function decodeSignal(code,type){
   if(typeof code!=='string'||code.length>12_000)throw Error('接続コードが長すぎます。');
   const text=code.trim();
   let data;
@@ -169,13 +169,13 @@ export function createPeerSession({role,revision,onState,onControl,onCommit,onTi
     return encode({v:version,id,type:'offer',at:Date.now(),sdp});
   }
   async function answer(code){
-    const offer=decode(code,'offer');id=offer.id;
+    const offer=decodeSignal(code,'offer');id=offer.id;
     await rtc.setRemoteDescription({type:offer.type,sdp:offer.sdp});
     const sdp=await gather(await rtc.createAnswer());
     return encode({v:version,id,type:'answer',at:Date.now(),sdp});
   }
   async function accept(code){
-    const answer=decode(code,'answer');
+    const answer=decodeSignal(code,'answer');
     if(answer.id!==id)throw Error('別のセッションの応答コードです。');
     await rtc.setRemoteDescription({type:answer.type,sdp:answer.sdp});
   }
@@ -184,7 +184,7 @@ export function createPeerSession({role,revision,onState,onControl,onCommit,onTi
     sessionTime:()=>now()+(main?0:clock.offset),
     localTime:at=>at-(main?0:clock.offset),
     approve(){if(main&&connected&&!approved){approved=true;send('approve');readyMessage();update()}},
-    audioReady(){audio=true;readyMessage();update()},
+    audioReady(value=true){audio=value;readyMessage();update()},
     control(data,reserve=false){
       if(!main||!ready()||awaiting||!send('control',{seq:sequence+1,data}))return false;
       sequence++;
