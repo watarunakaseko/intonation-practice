@@ -215,7 +215,7 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
 .basics-sync h3 { font-size: 1rem; margin: 0 0 .4rem; }
 .basics-sync summary { cursor: pointer; padding-block: .55rem; }
 .basics-sync-qr canvas {
- display: block; width: min(100%, 27rem); height: auto; aspect-ratio: 1;
+ display: block; width: min(100%, 27rem, 78dvh); height: auto; aspect-ratio: 1;
  margin: 0 auto .65rem; image-rendering: pixelated;
 }
 
@@ -224,6 +224,8 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
  display: block; width: 100%; max-height: 38dvh; min-height: 5rem;
  margin: .5rem 0; object-fit: contain; background: #172b40; border-radius: .6rem;
 }
+.basics-sync [data-sync="route"] { white-space: pre-line; }
+.basics-sync [data-sync="privacy"], .basics-sync [data-sync="route"] { font-size: .9rem; }
 .basics-sync [data-sync="network"] :is(input,select) {
  display:block; box-sizing:border-box; width:100%; min-width:0; min-height:2.6rem;
  font-size:1rem; margin:.3rem 0 .65rem; border:1px solid var(--line); border-radius:.4rem; padding:.25rem;

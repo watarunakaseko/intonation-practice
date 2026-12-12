@@ -8,6 +8,12 @@ assert.deepEqual(direct,[]);
 assert.equal(stun[0].urls,'stun:stun.cloudflare.com:3478');
 const secret=crypto.randomUUID(),turn=networkServers('turn',{url:'turns:relay.example:5349',username:'tmp',credential:secret});
 assert.equal(turn[1].credential,secret);
+assert.deepEqual(networkServers('auto'),stun);
+const settings={url:turn[1].urls,username:'tmp',credential:secret};
+assert.deepEqual(networkServers('auto',settings),turn);
+assert.deepEqual(networkServers('direct',settings),[]);
+assert.deepEqual(networkServers('stun',settings),stun);
+assert.throws(()=>networkServers('auto',{url:settings.url}));
 for(const url of ['https://bad.example','turn:name@host','turns:host?transport=udp','turn:a:0','turn:b:65536'])
   assert.throws(()=>networkServers('turn',{url,username:'tmp',credential:secret}));
 assert.throws(()=>networkServers('turn',{url:'turn:relay.example'}));
@@ -35,9 +41,9 @@ globalThis.RTCPeerConnection=class extends EventTarget{
   close(){this.closed=true}
 };
 let state,message;
-function make(iceServers=direct,role='main'){
+function make(iceServers=direct,role='main',auto=false){
   state='connecting';message='';
-  return createPeerSession({role,iceServers,revision:'fixture',now:()=>at,onState:(s,msg)=>{state=s;message=msg}});
+  return createPeerSession({role,iceServers,auto,revision:'fixture',now:()=>at,onState:(s,msg)=>{state=s;message=msg}});
 }
 let session=make(turn);
 rtc.iceGatheringState='gathering';
@@ -55,9 +61,35 @@ const link=(await signalLink(offer,'offer',root)).url;
 assert.equal((await readSignal(link,root)).code,offer);
 session.close();
 session=make(direct,'follower');
-await assert.rejects(session.answer(offer),/通信方法/);
+await assert.rejects(session.answer(offer),/直接通信のみ/);
 assert(!rtc.remote);
 session.close();
+session=make(stun,'follower');
+await assert.rejects(session.answer(offer),/中継候補/);
+assert(!rtc.remote);
+session.close();
+session=make(stun,'follower',true);
+await session.answer(offer);
+assert.deepEqual(rtc.servers,stun);
+assert.equal(rtc.remote.sdp,info.sdp);
+session.close();
+const schedule=globalThis.setTimeout;
+let finish;
+globalThis.setTimeout=(fn,ms)=>{finish=fn;assert.equal(ms,8000)};
+for(const hasHost of [true,false]){
+  session=make(stun,'main',true);
+  rtc.iceGatheringState='gathering';
+  const stalled=session.offer();
+  await new Promise(resolve=>setImmediate(resolve));
+  if(!hasHost)rtc.localDescription.sdp=host.split('a=candidate')[0];
+  finish();
+  if(hasHost){
+    assert.equal(decodeSignal(await stalled,'offer').sdp,host);
+    assert.match(session.gathering,/収集時間内/);
+  }else await assert.rejects(stalled,/候補がありません/);
+  session.close();
+}
+globalThis.setTimeout=schedule;
 session=make(turn,'follower');
 await session.answer(offer);
 at+=90001;tick();assert.equal(state,'closed');assert.match(message,/端末間通信/);
@@ -83,7 +115,22 @@ const receive=await accepted();
 receive('hello',{revision:'fixture'});
 assert.equal(state,'connecting');
 rtc.connectionState='connected';rtc.channel.readyState='open';rtc.channel.onopen();
-assert.equal(state,'approval');session.approve();session.audioReady();
+assert.equal(state,'approval');
+assert.equal(session.path,'');
+for(const [type,path] of [['host','端末候補'],['srflx','NAT越え'],['relay','TURN中継']]){
+  rtc.getStats=async()=>new Map([
+    ['transport',{type:'transport',selectedCandidatePairId:'selected'}],
+    ['selected',{type:'candidate-pair',localCandidateId:'local',remoteCandidateId:'remote'}],
+    ['local',{candidateType:'host'}],['remote',{candidateType:type}]
+  ]);
+  rtc.oniceconnectionstatechange();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert(session.path.includes(path));
+}
+rtc.sctp={transport:{iceTransport:{getSelectedCandidatePair:()=>({local:{type:'host'},remote:{type:'host'}})}}};
+rtc.oniceconnectionstatechange();
+assert.match(session.path,/端末候補/);
+session.approve();session.audioReady();
 assert.equal(state,'measuring');
 function sample(rtt,enabled=true){
   at+=400;tick();
@@ -107,7 +154,7 @@ assert.equal(state,'ready');assert(session.ready());
 at+=1400;tick();assert.equal(state,'unstable');assert(!session.ready());
 at+=610;tick();assert.equal(state,'closed');assert.match(message,/途切れ/);
 assert.equal(intervals.size,0);
-console.log('PASS ICE completion, opt-in, no credential in SDP, exchange/ICE timeouts, early hello, missed pongs, high RTT, remeasure, audio gate, loss');
+console.log('PASS ICE completion, partial fallback, automatic and restricted modes, selected pair, no credential in SDP, exchange/ICE timeouts, early hello, missed pongs, high RTT, remeasure, audio gate, loss');
 
 for(const [forward,back] of [[20,20],[15,25],[10,70]]){
   const clock=new PeerClock();

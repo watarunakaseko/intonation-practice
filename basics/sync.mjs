@@ -1,6 +1,6 @@
-import {createPeerSession,networkServers} from '../learning/peer-session.mjs?v=network1';
+import {createPeerSession,networkServers} from '../learning/peer-session.mjs?v=network2';
 import {createQrCamera} from '../learning/qr-camera.mjs';
-import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs?v=network1';
+import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs?v=network2';
 
 const lead=.9, horizon=.36, dispatchAhead=.28, maxGuests=3;
 const delayKey='ut-basics-output-delay';
@@ -19,32 +19,39 @@ export function mountSync(host, adapter){
   dialog.setAttribute('aria-label','端末間同期（試験運用）');
   dialog.innerHTML=`
     <header><h2>端末間同期<wbr>（試験運用）</h2><form method="dialog"><button class="study-btn">閉じる</button></form></header>
-    <p>ホスト1台と参加端末3台まで。全端末で通信方法を合わせ、QR・リンク・コードは相手だけに共有してください。</p>
+    <p>ホスト1台と参加端末3台まで。QR・リンク・コードは接続する相手だけに見せてください。</p>
     <p class="basics-sync-state" data-sync="status" role="status">未接続</p>
     <ol data-sync="steps" hidden aria-label="接続準備">
       <li>情報交換</li><li>通信確立</li><li>時間差測定</li><li>音チェック</li><li>同期準備完了</li>
     </ol>
     <p data-sync="progress" role="status"></p>
-    <p data-sync="route" hidden></p>
+    <details data-sync="routes" hidden>
+      <summary>通信経路の詳細</summary>
+      <p data-sync="route"></p>
+    </details>
     <p data-sync="detail" aria-live="polite"></p>
     <p data-sync="devices" hidden></p>
     <p data-sync="inviteState" role="status" hidden></p>
-    <section data-sync="network">
-      <label>通信方法
-        <select data-sync="mode">
-          <option value="direct">直接通信（通常）</option>
-          <option value="stun">別回線で直接（STUN）</option>
-          <option value="turn">中継併用（STUN＋TURN）</option>
+    <p data-sync="privacy"></p>
+    <details data-sync="network">
+      <summary>通信の詳細設定</summary>
+      <label>接続方法
+        <select data-sync="mode" autocomplete="off">
+          <option value="auto">自動接続</option>
+          <option value="direct">直接通信のみ（外部サーバーなし）</option>
+          <option value="stun">直接通信＋STUN</option>
+          <option value="turn">直接通信＋STUN＋TURN</option>
         </select>
       </label>
-      <p data-sync="privacy" hidden>学校・管理者が許可した場合だけ選んでください。接続時にCloudflareの無料STUNにIPアドレス等が伝わり、相手に公開IPが伝わる場合があります。回線によっては接続できません。</p>
-      <div data-sync="turn" hidden>
-        <p>直接通信を優先します。中継候補の収集時から管理者指定のTURNへ接続します。利用条件・料金を確認し、この端末用の一時情報だけを入力してください。アプリには保存しません。</p>
+      <p>自動接続では直接通信を優先し、相手またはこの端末に設定済みの中継も候補にします。候補をまとめて交換し、経路はブラウザーが選びます。</p>
+      <details data-sync="turn">
+        <summary>TURNの設定（自動接続では任意）</summary>
+        <p>候補収集時から管理者指定の中継に接続します。料金と利用許可を確認し、今回の接続用の一時情報だけを入力してください。アプリには保存しません。</p>
         <label>TURNアドレス（turn: または turns:）<input data-sync="server" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300"></label>
         <label>一時ユーザー名<input data-sync="user" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512"></label>
         <label>一時パスワード<input data-sync="secret" type="password" autocomplete="new-password" maxlength="512"></label>
-      </div>
-    </section>
+      </details>
+    </details>
     <div class="basics-actions">
       <button type="button" class="study-btn" data-sync="main">接続用QRを表示（メイン端末）</button>
       <button type="button" class="study-btn" data-sync="follower">同期端末として参加</button>
@@ -111,7 +118,10 @@ export function mountSync(host, adapter){
   const busy=()=>Boolean(pending||time()<readyAfter);
 
   const camera=createQrCamera(get('video'),{
-    onStatus(message){get('camera').hidden=false;get('cameraStatus').textContent=message},
+    onStatus(message){
+      get('camera').hidden=false;get('cameraStatus').textContent=message;
+      if(dialog.open)get('camera').scrollIntoView({block:'nearest'});
+    },
     onStop(message){
       get('camera').hidden=true;
       if(message){notice=message;get('exchange').open=true}
@@ -122,7 +132,7 @@ export function mountSync(host, adapter){
       if(!entry||entry.accepted||working||entry.state!=='connecting')return null;
       const {code,id}=await readSignal(value,location.href,role==='main'?'answer':'offer');
       if(entry!==current()||entry.id&&entry.id!==id)return null;
-      return ()=>accept(code);
+      return ()=>accept(code,true);
     }
   });
 
@@ -130,19 +140,26 @@ export function mountSync(host, adapter){
   get('delay').value=delay;
   const write=(name,value)=>{const node=get(name);if(node.textContent!==value)node.textContent=value};
   function clearCredentials(){
-    get('user').value=get('secret').value='';
+    get('server').value=get('user').value=get('secret').value='';
   }
   function servers(){
-    const ice=networkServers(get('mode').value,{
-      url:get('server').value,username:get('user').value,credential:get('secret').value
-    });
-    clearCredentials();
-    return ice;
+    try{
+      const ice=networkServers(get('mode').value,{
+        url:get('server').value,username:get('user').value,credential:get('secret').value
+      });
+      clearCredentials();
+      return ice;
+    }catch(error){
+      get('network').open=get('turn').open=true;
+      throw error;
+    }
   }
   get('mode').onchange=()=>{
-    get('turn').hidden=get('mode').value!=='turn';
-    get('privacy').hidden=get('mode').value==='direct';
-    clearCredentials();paint();
+    const mode=get('mode').value;
+    get('turn').hidden=mode==='stun'||mode==='direct';
+    if(get('turn').hidden)clearCredentials();
+    get('turn').open=mode==='turn';
+    paint();
   };
   function progress(entry,main){
     const state=entry?.state;
@@ -172,11 +189,15 @@ export function mountSync(host, adapter){
       ready:admitted?'音声準備完了。合奏前に確認音で実際のずれを確認してください。':'音声準備完了。練習への合流を待っています。'
     };
     write('progress',entry?((candidate&&members.size?'追加端末　':'')+help[state]):'');
-    const route=entry?.peer.path||entry?.peer.gathering||'';
-    get('route').hidden=!route;write('route',route);
+    const check=main?[...members,candidate].filter(Boolean):[entry].filter(Boolean);
+    get('routes').hidden=!check.length;
+    write('route',check.map(({peer,state},i)=>{
+      const label=main?'参加端末 '+(i+1):'ホスト';
+      const path=state==='connecting'?'未確立':state==='unstable'?'通信不安定':peer.path||'経路情報を取得できません';
+      return label+'　'+path+'\n'+(peer.gathering||'接続情報の交換前');
+    }).join('\n'));
     const metrics=clock?.rtt==null||!entry.peer.approved?'':
       `最短往復 ${clock.rtt.toFixed(1)} ms ／ 時刻推定のばらつき ${clock.jitter.toFixed(1)} ms`;
-    const check=main?[...members,candidate].filter(Boolean):[entry].filter(Boolean);
     const warning=check.some(item=>item.peer.clock.rtt>40)?
       '　注意　往復に時間がかかっています。行きと帰りの遅れが違うと音がずれます。合奏前に確認音で比べてください。':'';
     write('clock',metrics+warning);
@@ -190,6 +211,10 @@ export function mountSync(host, adapter){
     const tracked=entry||waiting||[...members][0];
     progress(tracked,main);
     get('network').hidden=Boolean(entry||returnSignal||members.size>=maxGuests);
+    get('privacy').hidden=get('network').hidden;
+    const mode=get('mode').value;
+    write('privacy',mode==='direct'?'直接通信のみ。外部の接続サーバーは使いません。':
+      (mode==='auto'?'自動接続':'この設定')+'ではCloudflareにIPアドレス等が伝わります。外部通信が許可されていない場合は詳細設定で「直接通信のみ」を選んでください。');
     get('cancel').hidden=!main||!candidate||!members.size;
     get('measure').hidden=!main||!tracked?.peer.approved||adapter.playing()||busy()||tracked.state==='measuring';
     if(role==='follower'&&phase==='ready'&&!guest.admitted)phase='preparing';
@@ -200,8 +225,7 @@ export function mountSync(host, adapter){
     for(const node of stops)node.hidden=!active;
     for(const name of ['main','follower'])get(name).hidden=active||Boolean(invitation||returnSignal);
     get('incoming').hidden=!invitation||active;
-    get('join').disabled=working||invitation?.mode==='turn'&&get('mode').value!=='turn'||
-      invitation?.mode==='stun'&&get('mode').value==='direct';
+    get('join').disabled=working;
     get('handoff').hidden=!returnSignal;
     const connected=main?members.size+(candidate&&candidate.state!=='connecting'?1:0):guest&&guest.state!=='connecting'?1:0;
     get('devices').hidden=!connected;
@@ -220,7 +244,7 @@ export function mountSync(host, adapter){
     const exchanging=Boolean(entry&&entry.state==='connecting'&&!entry.accepted);
     get('scan').hidden=!exchanging||camera.active();
     get('scan').disabled=working;
-    write('scan',main?'参加端末のQRコードを読み取る':'QRコードを読み取る');
+    write('scan',main?'応答用QRを読み取って承認':'QRコードを読み取る');
     get('approve').hidden=!main||candidate?.state!=='approval';
     get('audio').hidden=!connected||audioReady;
     get('close').hidden=!active;
@@ -275,7 +299,7 @@ export function mountSync(host, adapter){
   }
   function createEntry(iceServers){
     const entry={state:'connecting',accepted:false,admitted:false,signature:''};
-    entry.peer=createPeerSession({role,revision:adapter.revision+':network1',iceServers,
+    entry.peer=createPeerSession({role,auto:get('mode').value==='auto',revision:adapter.revision+':network1',iceServers,
       onState(next,message){
         entry.state=next;
         if(next==='closed')return closed(entry,message);
@@ -283,6 +307,8 @@ export function mountSync(host, adapter){
           // The link handoff still needs to acknowledge receipt in its other tab.
           clearShare();get('input').value='';camera.stop();
           notice='';
+          if(dialog.open)dialog.scrollTop=0;
+          approveScan(entry);
         }
         if(next==='ready'&&entry===current())notice='';
         // Block new reservations immediately. A transient spike while a score
@@ -328,6 +354,12 @@ export function mountSync(host, adapter){
     get('copyLink').disabled=true;
     get('qr').replaceChildren();get('output').value=get('linkField').value='';
   }
+  function revealQR(){
+    // Progress text and controls above the QR change after the exchange step.
+    requestAnimationFrame(()=>{
+      if(dialog.open&&!get('share').hidden)get('qr').scrollIntoView({block:'center'});
+    });
+  }
   async function share(code,type,entry){
     const offer=type==='offer';
     get('output').value=code;get('outputBox').hidden=false;
@@ -346,6 +378,7 @@ export function mountSync(host, adapter){
       if(entry!==current()||get('output').value!==code)return;
       canvas.setAttribute('role','img');canvas.setAttribute('aria-label',get('shareTitle').textContent);
       get('qr').replaceChildren(canvas);
+      revealQR();
     }catch{
       if(entry===current()&&get('output').value===code)
         write('qr','QRを表示できません。リンクまたはコードを使ってください。');
@@ -355,6 +388,7 @@ export function mountSync(host, adapter){
     if(working||role!=='main'||members.size>=maxGuests)return;
     if(candidate){
       if(!candidate.accepted)get('share').hidden=!get('share').hidden;
+      if(!get('share').hidden)revealQR();
       paint();
       return;
     }
@@ -394,7 +428,7 @@ export function mountSync(host, adapter){
       }
     }catch(error){
       if(role)disconnect(error.message);
-      else notice=error.message;
+      else{notice=error.message;if(dialog.open)dialog.scrollTop=0}
     }finally{paint()}
   }
   get('main').onclick=()=>choose('main');
@@ -407,11 +441,18 @@ export function mountSync(host, adapter){
     notice=detail='';paint();
   };
   get('scan').onclick=()=>{
-    if(role==='follower'&&!unlocked)enableAudio();
+    if(!unlocked)enableAudio();
     camera.start();paint();
   };
   get('cancelScan').onclick=()=>camera.stop('読み取りを中止しました。リンク・コードでも接続できます。');
-  async function accept(value){
+  // Only a deliberate in-app scan of this invitation's answer authorizes
+  // the peer. The handshake may complete before setRemoteDescription resolves.
+  function approveScan(entry){
+    if(entry!==candidate||!entry.scanApproved||entry.state!=='approval')return;
+    if(unlocked)entry.peer.audioReady();
+    entry.peer.approve();
+  }
+  async function accept(value,scanned=false){
     const entry=current(),main=role==='main';
     if(!entry||working||entry.accepted||entry.state!=='connecting')return false;
     working=true;notice='接続情報を確認中…';paint();
@@ -422,6 +463,8 @@ export function mountSync(host, adapter){
         await entry.peer.accept(code);
         if(entry!==current())return false;
         entry.accepted=true;clearShare();
+        if(dialog.open)dialog.scrollTop=0;
+        entry.scanApproved=scanned;approveScan(entry);
         notice='';
       }else{
         const answer=await entry.peer.answer(code);
@@ -505,9 +548,7 @@ export function mountSync(host, adapter){
       if(serial!==linkSerial)return;
       if(signal.type==='offer'){
         if(role)throw Error('この端末で進行中の同期を解除してから、接続リンクを開いてください。');
-        invitation=signal;notice=signal.mode==='direct'?'通信方法を確認して参加してください。':
-          signal.mode==='turn'?'ホストが中継候補を送信しました。管理者指定のTURN設定を確認してください。':
-          'ホストがSTUN候補を送信しました。通信方法を合わせてください。';detail='';
+        invitation=signal;notice='ホストを確認して参加してください。';detail='';
       }else if(role==='main'){
         if(!await accept(signal.code))notice='参加端末の応答を受け取れません。表示中の接続用QRからやり直してください。';
       }
