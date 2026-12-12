@@ -12,7 +12,7 @@ async function listen(){
   return socket;
 }
 // Simulate two endpoint-independent NAT bindings. Only the two test sockets
-// can exchange UDP packets. No route between the host candidates is allowed.
+// can exchange UDP packets through these bindings.
 async function stunFixture(){
   const server=await listen();
   server.on('message',async (data,client)=>{
@@ -37,48 +37,67 @@ async function stunFixture(){
   return {urls:'stun:'+address+':'+server.address().port};
 }
 
-async function run(mode,stun){
-  const {createPeerSession,decodeSignal}=await import('../learning/peer-session.mjs');
+async function run(mode,stun,withTurn=false){
+  const {createPeerSession,decodeSignal,networkServers}=await import('../learning/peer-session.mjs');
   const {signalLink,readSignal}=await import('../learning/sync-links.mjs');
   const connections=[],peers=[],states={};
-  const relay=mode==='relay',nat=mode==='srflx';
-  const servers=mode==='host'?[]:[stun];
-  if(relay)servers.push({urls:'turn:127.0.0.1:'+Number(process.env.UT_TEST_TURN_PORT),
-    username:'fixture',credential:process.env.UT_TEST_TURN_PASSWORD});
+  const relay=mode==='relay',nat=mode==='srflx',blocked=mode==='blocked',oneSide=withTurn==='host';
+  const servers=networkServers('auto',withTurn?{
+    url:'turn:127.0.0.1:'+Number(process.env.UT_TEST_TURN_PORT),
+    username:'fixture',credential:process.env.UT_TEST_TURN_PASSWORD
+  }:undefined);
+  assert.equal(servers[0].urls,'stun:stun.cloudflare.com:3478');
+  servers[0]=stun;
+  const probes=new Set(),ports=new Map(),wrapped=new WeakSet();
+  // Offer every pair to ICE. Fail checks at the fixture's transport boundary
+  // to simulate unreachable LAN addresses, then also unreachable NAT bindings.
+  function observe(pair){
+    const {protocol,remoteCandidate}=pair;
+    ports.set(remoteCandidate.port,remoteCandidate.type);
+    if(!wrapped.has(protocol)){
+      wrapped.add(protocol);
+      const request=protocol.request.bind(protocol);
+      protocol.request=async (message,addr,...args)=>{
+        const type=ports.get(addr[1]);
+        if(!type)return request(message,addr,...args); // STUN gathering itself
+        probes.add(type);
+        const relayed=oneSide?type==='relay'||protocol.localCandidate.type==='relay':
+          type==='relay'&&protocol.localCandidate.type==='relay';
+        if(blocked||(nat&&type==='host')||(relay&&!relayed))
+          throw Error('Unreachable in fixture');
+        return request(message,addr,...args);
+      };
+    }
+    return true;
+  }
   globalThis.RTCPeerConnection=class extends RTCPeerConnection{
     constructor(options){
-      // werift has a public default STUN if none is supplied. Use only a
-      // loopback fallback, disabled before gathering in the host case.
-      super({...options,iceServers:mode==='host'?[stun]:options.iceServers,
-        iceUseIpv4:false,iceUseIpv6:false,iceInterfaceAddresses:{udp4:address},
-        iceAdditionalHostAddresses:[address],iceTransportPolicy:relay?'relay':'all',
-        iceFilterCandidatePair:pair=>pair.remoteCandidate.type===mode});
+      assert.equal(options.iceTransportPolicy,'all');
+      super({...options,iceUseIpv4:false,iceUseIpv6:false,iceInterfaceAddresses:{udp4:address},
+        iceAdditionalHostAddresses:[address],iceFilterCandidatePair:observe});
       connections.push(this);
-    }
-    async setLocalDescription(description){
-      if(mode==='host')for(const ice of this.iceTransports)ice.connection.stunServer=undefined;
-      return super.setLocalDescription(description);
     }
   };
   let commits=0;
   const make=role=>{
-    const p=createPeerSession({role,revision:'network-test',iceServers:servers,
+    const iceServers=oneSide&&role==='follower'?[stun]:servers;
+    const p=createPeerSession({role,auto:true,revision:'network-test',iceServers,
       onState:(s,message)=>{states[role]=s;if(s==='closed'&&message)states[role]=message},
       onControl:data=>{assert.equal(data.kind,'test');return true},onCommit:()=>commits++});
     peers.push(p);
     return p;
   };
   async function until(condition){
-    for(let i=0;i<500;i++){if(condition())return;await wait(20)}
+    for(let i=0;i<(blocked?1200:500);i++){if(condition())return;await wait(20)}
     assert.fail(JSON.stringify(states));
   }
   const host=make('main'),guest=make('follower');
   const root='https://example.test/app/';
   async function exchange(code,type){
     const {sdp}=decodeSignal(code,type);
-    assert(sdp.includes(' typ '+mode),mode+' missing');
-    if(mode==='host')assert(!sdp.includes(' typ srflx'));
-    if(relay)assert(!sdp.includes(process.env.UT_TEST_TURN_PASSWORD));
+    assert(sdp.includes(' typ host')&&sdp.includes(' typ srflx'));
+    assert.equal(sdp.includes(' typ relay'),oneSide?type==='offer':withTurn);
+    if(withTurn)assert(!sdp.includes(process.env.UT_TEST_TURN_PASSWORD));
     const {url}=await signalLink(code,type,root);
     const restored=await readSignal(url,root,type);
     assert.equal(restored.code,code);
@@ -87,11 +106,24 @@ async function run(mode,stun){
   try{
     const offer=await exchange(await host.offer(),'offer');
     await host.accept(await exchange(await guest.answer(offer),'answer'));
+    if(blocked){
+      await until(()=>states.main?.includes('端末間通信を確立できません'));
+      assert(probes.has('host')&&probes.has('srflx'));
+      assert(!host.ready()&&!guest.ready()&&!host.clock.samples.length&&!guest.clock.samples.length);
+      console.log('PASS no usable pair, no TURN configured, no clock measurement');
+      return;
+    }
     await until(()=>states.main==='approval');
     host.audioReady();guest.audioReady();host.approve();
     await until(()=>host.ready()&&guest.ready());
-    const selected=connections.map(c=>c.iceTransports[0].connection.nominated.remoteCandidate.type);
+    const selected=connections.map(c=>{
+      const {localCandidate,remoteCandidate}=c.iceTransports[0].connection.nominated;
+      return localCandidate.type==='relay'?'relay':remoteCandidate.type;
+    });
     assert.deepEqual(selected,[mode,mode]);
+    assert(probes.has('host'));
+    if(relay)assert(probes.has('srflx')&&probes.has('relay'));
+    console.log('auto, TURN configured:',withTurn,'checks:',[...probes],'selected:',selected);
     if(nat){
       assert(forwarded>0);
       assert(guest.clock.rtt>=35);
@@ -110,6 +142,11 @@ async function run(mode,stun){
   try{
     await run('host',stun);
     await run('srflx',stun);
-    if(process.env.UT_TEST_TURN_PORT&&process.env.UT_TEST_TURN_PASSWORD)await run('relay',stun);
+    await run('blocked',stun);
+    if(process.env.UT_TEST_TURN_PORT&&process.env.UT_TEST_TURN_PASSWORD){
+      await run('host',stun,true);
+      await run('relay',stun,true);
+      await run('relay',stun,'host');
+    }
   }finally{for(const socket of sockets)socket.close()}
 })().then(()=>process.exit(0),error=>{console.error(error);process.exit(1)});

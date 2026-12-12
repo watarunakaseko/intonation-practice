@@ -36,13 +36,13 @@ export class PeerClock {
   accurate(at){return this.ready&&at-this.last<1300}
 }
 
-// Each device explicitly chooses its own servers. Never accept ICE configuration from a link.
+// Only local settings supply ICE servers. A remote SDP supplies candidates, never credentials for a server.
 export function networkServers(mode,{url='',username='',credential=''}={}){
   if(mode==='direct')return [];
   const stun={urls:'stun:stun.cloudflare.com:3478'};
-  if(mode==='stun')return [stun];
+  if(mode==='stun'||mode==='auto'&&!url&&!username&&!credential)return [stun];
   const turn=url.trim().match(/^turn(s?):([a-z0-9.-]+|\[[a-f0-9:]+\])(?::(\d{1,5}))?(?:\?transport=(udp|tcp))?$/i);
-  if(mode!=='turn'||!turn||turn[3]&&!(+turn[3]>0&&+turn[3]<=65535)||turn[1]&&turn[4]?.toLowerCase()==='udp'||
+  if(!['auto','turn'].includes(mode)||!turn||turn[3]&&!(+turn[3]>0&&+turn[3]<=65535)||turn[1]&&turn[4]?.toLowerCase()==='udp'||
      !username.trim()||!credential.trim())throw Error('管理者指定のTURNアドレスと一時ユーザー名・一時パスワードを確認してください。');
   return [stun,{urls:url.trim(),username:username.trim(),credential}];
 }
@@ -82,9 +82,9 @@ export function decodeSignal(code,type){
   return data;
 }
 
-export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,now=monotonic,iceServers=[]}){
+export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,now=monotonic,iceServers=[],auto=false}){
   let rtc;
-  try{rtc=new RTCPeerConnection({iceServers})}
+  try{rtc=new RTCPeerConnection({iceServers,iceTransportPolicy:'all'})}
   catch{throw Error('端末間通信を開始できません。ブラウザの制限と通信方法の設定を確認してください。')}
   const main=role==='main', clock=new PeerClock();
   const initial=now(), pings=new Map();
@@ -92,26 +92,41 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
   let connected=false, closed=false, last=0, latestPing=0, serial=0, incoming=0, sequence=0, timer;
   let proposed=0, awaiting=0, remoteQuality='waiting', measuringSince=0, unreadySince=null;
   let deadline=initial+invitationMs, exchanged=false, path='', gathering='', cancelGather, pendingSince=null;
-  const connectionError='端末間通信を確立できません。接続情報の往復、回線の制限やNATを確認し、許可された通信方法で接続し直してください。';
   const hasTurn=iceServers.some(server=>/^turns?:/i.test(server.urls));
+  const connectionError='端末間通信を確立できません。応答を返したか確認し、新しいQRで接続し直してください。'+
+    '回線の制限やNATが原因の場合は、許可された同じWi-Fiを使うか、管理者に相談してください。';
   function checkRemote(sdp){
     const mode=signalMode(sdp);
-    if(mode==='turn'&&!hasTurn||mode==='stun'&&!iceServers.length)
-      throw Error('通信方法が異なります。いったん解除し、相手と同じ通信方法を選択してください。');
+    // A remote allocation is usable without owning a local TURN account.
+    // Respect the explicit limits even when a link advertises more routes.
+    if(mode!=='direct'&&!iceServers.length)
+      throw Error('外部候補が含まれます。両端末を「直接通信のみ」にして新しいQRを交換してください。');
+    if(mode==='turn'&&!auto&&!hasTurn)
+      throw Error('中継候補が含まれます。中継が許可されていれば、接続を中止し「自動接続」でやり直してください。');
   }
+  let nextStats=0,readingStats=false;
   async function selectedPath(){
-    if(!rtc.getStats)return;
+    if(readingStats||closed)return;
+    nextStats=now()+5000;
+    readingStats=true;
     try{
-      const stats=await rtc.getStats();
-      if(closed)return;
-      const values=[...stats.values()];
-      const pair=stats.get(values.find(s=>s.type==='transport')?.selectedCandidatePairId)
-        ??values.find(s=>s.type==='candidate-pair'&&s.selected);
-      if(!pair)return;
-      const types=[stats.get(pair.localCandidateId)?.candidateType,stats.get(pair.remoteCandidateId)?.candidateType];
-      if(types.every(Boolean))path=types.includes('relay')?'TURN中継':
-        types.every(t=>t==='host')?'直接通信':'直接通信（NAT越え候補）';
-    }catch{/* Statistics are optional. Never infer the path from configuration alone. */}
+      const selected=rtc.sctp?.transport?.iceTransport?.getSelectedCandidatePair?.();
+      let types;
+      if(selected){
+        types=[selected.local.type,selected.remote.type];
+      }else{
+        if(!rtc.getStats)return;
+        const stats=await rtc.getStats();
+        if(closed)return;
+        const values=[...stats.values()];
+        const pair=stats.get(values.find(s=>s.type==='transport'&&s.selectedCandidatePairId)?.selectedCandidatePairId)
+          ??values.find(s=>s.type==='candidate-pair'&&s.selected);
+        types=[stats.get(pair?.localCandidateId)?.candidateType,stats.get(pair?.remoteCandidateId)?.candidateType];
+      }
+      path=types.includes('relay')?'TURN中継':types.every(t=>t==='host')?'直接通信（端末候補）':
+        types.every(t=>['host','srflx','prflx'].includes(t))?'直接通信（NAT越え候補）':'';
+    }catch{path=''} // Statistics are optional. Never infer the path from configuration.
+    finally{readingStats=false}
   }
   let state='connecting', text='';
   function status(next,message=''){
@@ -171,6 +186,7 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     }
     if(at-last>timeoutMs)return end('通信が途切れたため、同期を停止しました。',false);
     if(at-latestPing>=heartbeatMs){
+      if(at>=nextStats)selectedPath();
       latestPing=at;pings.set(++serial,at);
       for(const [key,start] of pings)if(at-start>timeoutMs)pings.delete(key);
       if(!send('ping',{seq:serial}))return end('信号を送れないため、同期を停止しました。');
@@ -256,6 +272,9 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
   async function gather(description){
     await rtc.setLocalDescription(description);
     if(closed)throw Error('接続を中止しました。');
+    // Non-trickle signaling. Give late srflx/relay candidates time to arrive.
+    // A blocked server must not prevent a usable local exchange indefinitely.
+    let partial=false;
     if(rtc.iceGatheringState!=='complete'){
       await new Promise((resolve,reject)=>{
         const finish=error=>{
@@ -265,7 +284,7 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
         };
         const change=()=>{if(rtc.iceGatheringState==='complete')finish()};
         cancelGather=()=>finish(Error('接続を中止しました。'));
-        const limit=setTimeout(()=>finish(Error('接続情報を収集できません。回線の制限や通信方法を確認してください。')),12000);
+        const limit=setTimeout(()=>{partial=true;finish()},hasTurn?12000:8000);
         rtc.addEventListener('icegatheringstatechange',change);change();
       });
     }
@@ -273,10 +292,11 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     const types=candidates(sdp);
     signalMode(sdp);
     if(sdp.length>8000)throw Error('通信候補が多すぎます。接続する回線を確認してください。');
-    if(hasTurn&&!types.includes('relay'))gathering='中継候補なし。管理者指定の設定と有効期限を確認してください。';
-    else if(iceServers.length&&!types.includes('srflx')&&!types.includes('relay'))
-      gathering='端末の直接候補のみ。別回線では接続できない場合があります。';
-    else gathering=types.includes('relay')?'中継候補あり':types.includes('srflx')?'STUN候補あり':'端末の直接候補あり';
+    const labels={host:'端末',srflx:'STUN',relay:'TURN'};
+    gathering='この端末の候補　'+Object.keys(labels).filter(t=>types.includes(t)).map(t=>labels[t]).join('・');
+    if(partial)gathering+='（収集時間内の候補で試行）';
+    if(hasTurn&&!types.includes('relay'))gathering+='。中継候補なし。設定と期限を確認してください。';
+    else if(iceServers.length&&types.every(t=>t==='host'))gathering+='。別回線では接続できない場合があります。';
     return sdp;
   }
   function startChecks(timeout){

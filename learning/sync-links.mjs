@@ -1,4 +1,4 @@
-import {decodeSignal,signalMode} from './peer-session.mjs?v=network1';
+import {decodeSignal,signalMode} from './peer-session.mjs?v=network2';
 
 export const signalHash='#ut-sync=';
 const maxCodeLength=12_000;

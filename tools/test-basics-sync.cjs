@@ -144,6 +144,7 @@ async function loopbackTest(modulePath){
           buffered=[];
           constructor({iceServers}){
             this.mode=iceServers.length;
+            this.servers=iceServers;
             this.id=crypto.randomUUID();window.testPeers.set(this.id,this);
           }
           call(action,data){return window.testPeerRelay(action,{from:this.id,target:this.target,data})}
@@ -151,6 +152,13 @@ async function loopbackTest(modulePath){
             return this.channel={readyState:'connecting',label:'ultra-tune-control',ordered:true,bufferedAmount:0,
               send:data=>this.call('message',data).catch(()=>{}),
               close:()=>{this.channel.readyState='closed';this.call('close').catch(()=>{})}};
+          }
+          async getStats(){
+            return new Map([
+              ['t',{type:'transport',selectedCandidatePairId:'p'}],
+              ['p',{type:'candidate-pair',localCandidateId:'l',remoteCandidateId:'r'}],
+              ['l',{candidateType:'host'}],['r',{candidateType:'host'}]
+            ]);
           }
           async description(type){
             await this.call('register');
@@ -231,6 +239,10 @@ async function loopbackTest(modulePath){
       return page;
     };
     const [main,guest]=await Promise.all([initialize(context),initialize(second)]);
+    // Load the two later participants before starting the timed audio test.
+    const third=await browser.newContext({viewport:{width:430,height:844}});
+    const fourth=await browser.newContext({viewport:{width:768,height:900}});
+    const guest2=await initialize(third),guest3=await initialize(fourth);
     const sync=(p,name)=>p.locator('[data-sync='+name+']');
     const b=(p,name)=>p.locator('[data-b='+name+']');
     async function status(p,value){
@@ -247,7 +259,7 @@ async function loopbackTest(modulePath){
     async function pairByLink(){
       delivery=true;
       await open(main);
-      if(!native)await sync(main,'mode').selectOption('stun');
+      assert.equal(await sync(main,'mode').inputValue(),'auto');
       await sync(main,'main').click();
       const offerLink=await waitValue(main,'linkField');
       const offer=await waitValue(main,'output');
@@ -263,11 +275,12 @@ async function loopbackTest(modulePath){
       await sync(invalidPage,'detail').getByText('接続リンクを確認してください。',{exact:false}).waitFor();
       assert.equal(await invalidPage.evaluate(()=>syncAudio.connections.length),0);
       await invalidPage.close();
+      await guest.goto(url+'?fresh'); // Exercise a new document when the invitation opens.
       await guest.goto(offerLink);await sync(guest,'join').waitFor();
       assert.equal(new URL(guest.url()).hash,'');
       assert.equal(await guest.evaluate(()=>syncAudio.connections.length),0);
       assert.equal(await guest.evaluate(()=>syncAudio.events.length),0);
-      if(!native)await sync(guest,'mode').selectOption('stun');
+      assert.equal(await sync(guest,'mode').inputValue(),'auto');
       await sync(guest,'join').click();
       const answerLink=await waitValue(guest,'linkField');
       await sync(guest,'copyLink').click();
@@ -314,16 +327,22 @@ async function loopbackTest(modulePath){
     }
     async function pair(){
       delivery=true;
-      await open(main);await sync(main,'mode').selectOption('direct');await sync(main,'main').click();
+      for(const p of [main,guest]){
+        await open(p);
+        await sync(p,'network').locator('summary').first().click();
+        await sync(p,'mode').selectOption('direct');
+      }
+      await sync(main,'main').click();
       await main.waitForFunction(()=>document.querySelector('[data-sync=output]').value.startsWith('UT1.'));
       const offer=await sync(main,'output').inputValue();
-      await open(guest);await sync(guest,'mode').selectOption('direct');await sync(guest,'follower').click();
+      await sync(guest,'follower').click();
       await sync(guest,'input').fill('invalid');
       await sync(guest,'accept').click();
       await guest.getByText('接続コードを確認してください。',{exact:false}).waitFor();
       await sync(guest,'input').fill(offer);await sync(guest,'accept').click();
       await guest.waitForFunction(()=>document.querySelector('[data-sync=output]').value.startsWith('UT1.'));
       const answer=await sync(guest,'output').inputValue();
+      if(!native)for(const p of [main,guest])assert.deepEqual(await p.evaluate(()=>syncAudio.connections.at(-1).servers),[]);
       await sync(main,'exchange').locator('summary').click();
       await sync(main,'input').fill(answer);await sync(main,'accept').click();
       await status(main,'接続承認待ち');await status(guest,'接続承認待ち');
@@ -333,6 +352,32 @@ async function loopbackTest(modulePath){
       await status(main,'同期完了');await status(guest,'同期完了');
     }
     assert.equal(await main.evaluate(()=>syncAudio.connections.length),0);
+    if(!native){
+      for(const p of [main,guest]){
+        await open(p);
+        assert(await sync(p,'mode').isHidden());
+        assert.equal(await sync(p,'mode').inputValue(),'auto');
+        assert.equal(await p.evaluate(()=>syncAudio.connections.length),0);
+      }
+      await sync(main,'main').click();
+      await sync(guest,'follower').click();
+      await setFrame(guest,await qrImage(main));
+      await sync(guest,'scan').click();
+      await setFrame(main,await qrImage(guest));
+      await sync(main,'scan').click();
+      for(const p of [main,guest]){
+        await status(p,'同期完了');
+        assert(await sync(p,'approve').isHidden());
+        assert.deepEqual(await p.evaluate(()=>syncAudio.connections[0].servers),[{urls:'stun:stun.cloudflare.com:3478'}]);
+        await sync(p,'routes').locator('summary').click();
+        assert.match(await sync(p,'route').innerText(),/直接通信（端末候補）.*\n.*端末・STUN/);
+      }
+      await sync(main,'close').click();
+      await status(guest,'切断');
+      await close(main);
+      await close(guest);
+      console.log('PASS default QR pair, scan approval, automatic audio and selected route distinct from candidates');
+    }
     await pairByLink();
     const events=(p,kind)=>p.evaluate(kind=>syncAudio.events.filter(e=>e.kind===kind).map(e=>e.physical),kind);
     const clear=p=>p.evaluate(()=>{syncAudio.events=[]});
@@ -399,16 +444,27 @@ async function loopbackTest(modulePath){
     await status(main,'同期完了');await status(guest,'同期完了');
     await close(guest);
     console.log('PASS suspended audio advertised as unready and re-enabled by tap');
+    await Promise.all([clear(main),clear(guest)]);
     await b(main,'play').click();await status(main,'再生中');await status(guest,'再生中');
+    // Start the late-join observation after the original count-in has finished.
+    await Promise.all([waitEvents(main,'speech',1),waitEvents(guest,'keyboard',1)]);
     async function qrImage(page){
-      return sync(page,'qr').locator('canvas').evaluate(canvas=>canvas.toDataURL());
+      const qr=sync(page,'qr').locator('canvas');
+      await qr.waitFor();
+      await page.waitForFunction(()=>{
+        const canvas=document.querySelector('[data-sync=qr] canvas');
+        if(!canvas)return false;
+        const box=canvas.getBoundingClientRect(),panel=canvas.closest('dialog').getBoundingClientRect();
+        return box.top>=panel.top&&box.bottom<=panel.bottom;
+      });
+      return qr.evaluate(canvas=>canvas.toDataURL());
     }
     async function setFrame(page,frame){
       await page.evaluate(value=>{window.qrTestFrame=value},frame);
     }
     async function inviteDuringPlayback(client,label){
       await open(main);await status(main,'再生中');
-      await sync(main,'mode').selectOption('direct');await sync(main,'invite').click();
+      await sync(main,'invite').click();
       const invite=await waitValue(main,'linkField');
       const qr=await qrImage(main);
       await sync(main,'invite').click();
@@ -437,15 +493,12 @@ async function loopbackTest(modulePath){
       assert.equal(await client.evaluate(()=>qrTestTrack.readyState),'ended');
       await setFrame(main,answer);
       await sync(main,'scan').click();
-      await sync(main,'approve').click();
+      await main.waitForFunction(()=>qrTestTrack.readyState==='ended'&&!document.querySelector('[data-sync=camera]').offsetHeight);
       assert.equal(await main.evaluate(()=>qrTestTrack.readyState),'ended');
       await status(main,'再生中');await status(client,'再生中');
       assert.equal((await events(client,'speech')).length,0);
       await close(main);await close(client);
     }
-    const third=await browser.newContext({viewport:{width:430,height:844}});
-    const fourth=await browser.newContext({viewport:{width:768,height:900}});
-    const guest2=await initialize(third),guest3=await initialize(fourth);
     await Promise.all([clear(main),clear(guest)]);
     await inviteDuringPlayback(guest2,'score');
     await waitEvents(guest2,'click',3);
@@ -473,7 +526,7 @@ async function loopbackTest(modulePath){
     if(native)await guest.locator('[data-sync-stop]:visible').click();
     else{
       await open(main);await status(main,'同期完了');
-      await sync(main,'mode').selectOption('direct');await sync(main,'invite').click();
+      await sync(main,'invite').click();
       const invite=await waitValue(main,'linkField');
       await guest2.goto(invite);await sync(guest2,'join').click();
       await sync(main,'exchange').locator('summary').click();
