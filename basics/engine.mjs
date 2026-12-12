@@ -82,7 +82,7 @@ export class Playback {
   current() { return this.state === 'playing' ? Math.max(this.originBeat,this.beatAt(this.audio.now())) : this.position; }
   activeBeat() { return Math.max(this.playFrom ?? 0, this.current()); }
 
-  start(position, options) {
+  start(position, options, at) {
     this.cancel();
     this.position = position;
     this.playFrom = position;
@@ -94,7 +94,7 @@ export class Playback {
     this.countFrom = position-this.countSpan;
     this.originBeat = this.countFrom;
     this.spokenCount = this.countSpan ? this.audio.prepareCount?.(60/this.bpm*4/location.denominator,options.count) : null;
-    this.originTime = this.audio.now()+.10;
+    this.originTime = at ?? this.audio.now()+.10;
     this.lastTime = this.timeAt(position);
     this.limit = this.stopAt(position);
     this.state = 'playing';
@@ -166,7 +166,8 @@ export class Playback {
     }
     for (const [id,entry] of this.voices) if (entry.end+.015 < now) this.voices.delete(id);
     for (const entry of this.clicks) if ((entry.node.end??entry.when+.06) < now) this.clicks.delete(entry);
-    const horizon = Math.min(this.limit,this.beatAt(now+.10));
+    const horizon = Math.min(this.limit,this.beatAt(now+(this.audio.lookahead?.()??.10)),
+      this.beatAt(this.audio.deadline?.()??Infinity));
     if (this.plan.notes.length) for (;;) {
       if (this.noteIndex === this.plan.notes.length) {
         if (!this.loop) break;
@@ -198,11 +199,11 @@ export class Playback {
     }
   }
 
-  retime(bpm) {
+  retime(bpm, at) {
     if (this.state !== 'playing' || bpm === this.bpm) return;
-    this.tick();
+    if(at===undefined)this.tick();
     if (this.state !== 'playing') return;
-    const now = this.audio.now(), position = this.current();
+    const now = at ?? this.audio.now(), position = Math.max(this.originBeat,this.beatAt(now));
     this.originTime = Math.max(now,this.originTime);
     this.originBeat = position;
     this.bpm = bpm;
@@ -213,43 +214,44 @@ export class Playback {
         this.voices.delete(id);
       } else if (entry.end > now) {
         entry.end = this.timeAt(entry.to);
-        this.audio.release(entry.voice,entry.end);
+        this.audio.release(entry.voice,entry.end,at);
       }
     }
     this.resetCursors(Math.max(this.playFrom,position));
-    for (const entry of this.clicks) if (entry.node.spoken && entry.when<=now) {
+    for (const entry of this.clicks) if (entry.node.spoken && entry.when<=now && at===undefined) {
       this.audio.cancel(entry.node);
       this.clicks.delete(entry);
     }
-    this.refreshClicks();
+    this.refreshClicks(at);
     this.tick();
   }
 
-  refreshClicks() {
-    const now = this.audio.now();
-    for (const entry of this.clicks) if (entry.when > now) {
+  refreshClicks(at) {
+    const now = at ?? this.audio.now();
+    for (const entry of this.clicks) if (entry.when > now || at!==undefined&&entry.when===now) {
       this.audio.cancel(entry.node);
       this.clicks.delete(entry);
     }
     if (this.state === 'playing') {
-      const from = this.beatAt(now+.003);
+      const from = this.beatAt(now+(at===undefined?.003:0));
       this.nextCountTick = Math.max(0,Math.ceil((from-this.countFrom)*12-epsilon));
       this.nextClick = Math.ceil(Math.max(this.playFrom,from)*12-epsilon);
     }
   }
 
-  halt(state) {
-    if (this.state === 'playing') {
+  halt(state, at, position) {
+    if (at===undefined && this.state === 'playing') {
       this.tick();
       if (this.state === 'playing') this.position = this.activeBeat();
     }
+    if(position!==undefined)this.position=position;
     this.state = state;
-    this.cancel();
+    this.cancel(at);
   }
 
-  cancel() {
-    for (const {voice} of this.voices.values()) this.audio.cancel(voice);
-    for (const {node} of this.clicks) this.audio.cancel(node);
+  cancel(at) {
+    for (const {voice} of this.voices.values()) this.audio.cancel(voice,at);
+    for (const {node} of this.clicks) this.audio.cancel(node,at);
     this.voices.clear(); this.clicks.clear();
   }
 }
