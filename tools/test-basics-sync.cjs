@@ -58,6 +58,7 @@ async function loopbackTest(modulePath){
   let accepted=0, commits=0;
   const make=(role,onControl)=>createPeerSession({role,revision:'fixture',onControl,
     onState:state=>states.set(role,state),onCommit:()=>commits++});
+  const group=[];
   const main=make('main'),guest=make('follower',data=>{
     assert.deepEqual(data,{kind:'test'});accepted++;return true;
   });
@@ -84,7 +85,26 @@ async function loopbackTest(modulePath){
     const rtt=guest.clock.rtt;
     main.close();await until(()=>states.get('follower')==='closed');
     console.log('PASS native WebRTC with compressed offer/answer links ('+offerUrl.length+'/'+answerUrl.length+' URL characters), min RTT '+rtt.toFixed(2)+' ms');
-  }finally{main.close();guest.close();delete globalThis.RTCPeerConnection}
+    const acknowledged=new Set(), committed=new Set();
+    const pairs=Array.from({length:3},(_,i)=>{
+      const hub=createPeerSession({role:'main',revision:'fixture',onAck:()=>acknowledged.add(i),
+        onState:state=>{if(state==='approval'){hub.audioReady();hub.approve()}}});
+      const limb=createPeerSession({role:'follower',revision:'fixture',onControl:()=>true,onCommit:()=>committed.add(i)});
+      group.push(hub,limb);
+      return {hub,limb};
+    });
+    for(const {hub,limb} of pairs){
+      await hub.accept(await limb.answer(await hub.offer()));
+      limb.audioReady();
+    }
+    await until(()=>group.every(peer=>peer.ready()));
+    for(const {hub} of pairs)assert(hub.control({kind:'test'},true));
+    await until(()=>acknowledged.size===3);
+    assert.equal(committed.size,0);
+    for(const {hub} of pairs)assert(hub.commit());
+    await until(()=>committed.size===3);
+    console.log('PASS native WebRTC: three simultaneous guests, all acknowledgements before committing');
+  }finally{[main,guest,...group].forEach(peer=>peer.close());delete globalThis.RTCPeerConnection}
 }
 
 (async()=>{
@@ -96,48 +116,83 @@ async function loopbackTest(modulePath){
     const context=await browser.newContext({viewport:{width:1024,height:900}});
     const second=await browser.newContext({viewport:{width:390,height:844}});
     for(const client of [context,second])await client.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(url).origin});
-    const errors=[], endpoints=new Map();
+    const errors=[], registered=new Map();
     const native=process.env.UT_SYNC_NATIVE==='1';
-    let delivery=true, paired=false;
-    const handshakes=[];
-    const initialize=async (context,id)=>{
-      await context.exposeBinding('testPeerRelay',async (_source,action,data)=>{
-        const other=endpoints.get(id==='main'?'follower':'main');
+    let delivery=true, skipAckFrom=null;
+    const initialize=async context=>{
+      async function deliver(target,action,data){
+        const endpoint=registered.get(target);
+        if(endpoint)await endpoint.evaluate(({target,action,data})=>window.testPeers.get(target)?.[action](data),
+          {target,action,data});
+      }
+      await context.exposeBinding('testPeerRelay',async ({page},action,{from,target,data})=>{
+        if(action==='register')registered.set(from,page);
         if(action==='connect'){
-          await Promise.all([other,endpoints.get(id)].map(page=>page.evaluate(()=>window.testPeer.open())));
-          for(const [page,value] of handshakes)await page.evaluate(v=>window.testPeer.receive(v),value);
-          paired=true;
+          await Promise.all([deliver(from,'attach',target),deliver(target,'attach',from)]);
+          await deliver(from,'open');await deliver(target,'open');
         }
-        if(action==='message'&&delivery){
-          if(!paired)handshakes.push([other,data]);
-          else await other.evaluate(value=>window.testPeer.receive(value),data);
-        }
-        if(action==='close'&&delivery)await other.evaluate(()=>window.testPeer.drop());
+        if(action==='message'&&delivery&&!(page===skipAckFrom&&JSON.parse(data).type==='ack'))
+          await deliver(target,'receive',data);
+        if(action==='close'&&delivery)await deliver(target,'drop');
       });
       if(!native)await context.addInitScript(()=>{
+        window.testPeers=new Map();
         const fakeSdp='v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=candidate:1 1 udp 1 127.0.0.1 9 typ host\r\n';
-        function channel(){
-          return {readyState:'connecting',label:'ultra-tune-control',ordered:true,bufferedAmount:0,
-            send(data){window.testPeerRelay('message',data).catch(()=>{})},
-            close(){this.readyState='closed';window.testPeerRelay('close').catch(()=>{})}};
-        }
         window.RTCPeerConnection=class {
           connectionState='new';
           iceGatheringState='complete';
-          constructor(){window.testPeer=this}
-          createDataChannel(){return this.channel=channel()}
-          createOffer(){return {type:'offer',sdp:fakeSdp}}
-          createAnswer(){return {type:'answer',sdp:fakeSdp}}
-          async setLocalDescription(value){this.localDescription=value}
-          async setRemoteDescription(value){if(value.type==='answer')await window.testPeerRelay('connect')}
-          open(){
-            if(!this.channel){this.channel=channel();this.ondatachannel({channel:this.channel})}
-            this.connectionState='connected';this.channel.readyState='open';
-            this.channel.onopen();this.onconnectionstatechange();
+          buffered=[];
+          constructor(){this.id=crypto.randomUUID();window.testPeers.set(this.id,this)}
+          call(action,data){return window.testPeerRelay(action,{from:this.id,target:this.target,data})}
+          createDataChannel(){
+            return this.channel={readyState:'connecting',label:'ultra-tune-control',ordered:true,bufferedAmount:0,
+              send:data=>this.call('message',data).catch(()=>{}),
+              close:()=>{this.channel.readyState='closed';this.call('close').catch(()=>{})}};
           }
-          receive(data){this.channel.onmessage({data})}
+          async description(type){
+            await this.call('register');
+            return {type,sdp:fakeSdp+'a=mock-peer:'+this.id+'\r\n'};
+          }
+          createOffer(){return this.description('offer')}
+          createAnswer(){return this.description('answer')}
+          async setLocalDescription(value){this.localDescription=value}
+          async setRemoteDescription(value){
+            this.target=value.sdp.match(/^a=mock-peer:([^\r\n]+)/m)[1];
+            if(value.type==='answer')await this.call('connect');
+          }
+          attach(other){
+            this.target=other;
+            if(!this.channel)this.ondatachannel({channel:this.createDataChannel()});
+            this.connectionState='connected';
+          }
+          open(){
+            this.channel.readyState='open';this.channel.onopen();this.onconnectionstatechange();
+            for(const message of this.buffered)this.receive(message);
+            this.buffered=[];
+          }
+          receive(data){
+            if(this.channel?.readyState!=='open'){this.buffered.push(data);return}
+            this.channel.onmessage({data});
+          }
           drop(){if(this.connectionState==='closed')return;this.connectionState='closed';this.channel.onclose()}
           close(){this.connectionState='closed'}
+        };
+      });
+      await context.addInitScript(()=>{
+        navigator.mediaDevices.getUserMedia=async constraints=>{
+          if(constraints.audio!==false)throw Error('Camera requested audio');
+          if(!window.qrTestFrame)throw new DOMException('Camera denied for test','NotAllowedError');
+          const canvas=document.createElement('canvas');
+          const image=new Image();image.src=window.qrTestFrame;await image.decode();
+          canvas.width=canvas.height=740;
+          const draw=canvas.getContext('2d');draw.fillStyle='white';draw.fillRect(0,0,740,740);
+          draw.imageSmoothingEnabled=false;draw.drawImage(image,45,45,650,650);
+          const stream=canvas.captureStream(12);
+          const timer=setInterval(()=>draw.drawImage(image,45,45,650,650),75);
+          const track=stream.getVideoTracks()[0],orig=track.stop.bind(track);
+          track.stop=()=>{clearInterval(timer);orig()};
+          window.qrTestTrack=track;
+          return stream;
         };
       });
       await context.addInitScript(()=>{
@@ -164,14 +219,14 @@ async function loopbackTest(modulePath){
           watch(this,at,this.buffer.duration>1?'speech':'click');return sample.call(this,at,...args)
         };
       });
-      const page=await context.newPage();endpoints.set(id,page);
+      const page=await context.newPage();
       page.on('pageerror',e=>errors.push(e.message));
       await page.goto(url);await page.locator('#utSplash').waitFor({state:'hidden'});
       await page.locator('[data-screen=basics]').click();
       await page.locator('[data-b=all]').click();
       return page;
     };
-    const [main,guest]=await Promise.all([initialize(context,'main'),initialize(second,'follower')]);
+    const [main,guest]=await Promise.all([initialize(context),initialize(second)]);
     const sync=(p,name)=>p.locator('[data-sync='+name+']');
     const b=(p,name)=>p.locator('[data-b='+name+']');
     async function status(p,value){
@@ -186,7 +241,7 @@ async function loopbackTest(modulePath){
       return sync(page,name).inputValue();
     }
     async function pairByLink(){
-      paired=false;handshakes.length=0;delivery=true;
+      delivery=true;
       await open(main);await sync(main,'main').click();
       const offerLink=await waitValue(main,'linkField');
       const offer=await waitValue(main,'output');
@@ -243,7 +298,7 @@ async function loopbackTest(modulePath){
       console.log('PASS QR/link routing, one-tap follower audio, same-browser answer handoff, fallback and four viewport widths');
     }
     async function pair(){
-      paired=false;handshakes.length=0;delivery=true;
+      delivery=true;
       await open(main);await sync(main,'main').click();
       await main.waitForFunction(()=>document.querySelector('[data-sync=output]').value.startsWith('UT1.'));
       const offer=await sync(main,'output').inputValue();
@@ -330,7 +385,92 @@ async function loopbackTest(modulePath){
     await close(guest);
     console.log('PASS suspended audio advertised as unready and re-enabled by tap');
     await b(main,'play').click();await status(main,'再生中');await status(guest,'再生中');
-    await guest.locator('[data-sync-stop]:visible').click();
+    async function qrImage(page){
+      return sync(page,'qr').locator('canvas').evaluate(canvas=>canvas.toDataURL());
+    }
+    async function setFrame(page,frame){
+      await page.evaluate(value=>{window.qrTestFrame=value},frame);
+    }
+    async function inviteDuringPlayback(client,label){
+      await open(main);await sync(main,'invite').click();
+      const invite=await waitValue(main,'linkField');
+      const qr=await qrImage(main);
+      await sync(main,'invite').click();
+      assert(await sync(main,'share').isHidden());
+      await sync(main,'invite').click();
+      assert.equal(await sync(main,'linkField').inputValue(),invite);
+      await open(client);await sync(client,'follower').click();
+      if(label==='score'){
+        // Camera denied, then a real MediaStream with a generated QR as its frame.
+        await sync(client,'scan').click();
+        await client.getByText('カメラを利用できません。',{exact:false}).waitFor();
+        assert(await sync(client,'input').isVisible());
+        await setFrame(client,await client.evaluate(async ()=>{
+          const unrelated=await UTLearning.makeQR('https://example.invalid/');
+          return unrelated.toDataURL();
+        }));
+        await sync(client,'scan').click();
+        await client.getByText('このQRコードは使えません。',{exact:false}).waitFor();
+        assert.equal(await client.evaluate(()=>qrTestTrack.readyState),'live');
+        await sync(client,'cancelScan').click();
+        assert.equal(await client.evaluate(()=>qrTestTrack.readyState),'ended');
+      }
+      await setFrame(client,qr);
+      await sync(client,'scan').click();
+      const answer=await qrImage(client);
+      assert.equal(await client.evaluate(()=>qrTestTrack.readyState),'ended');
+      await setFrame(main,answer);
+      await sync(main,'scan').click();
+      await sync(main,'approve').click();
+      assert.equal(await main.evaluate(()=>qrTestTrack.readyState),'ended');
+      await status(main,'再生中');await status(client,'再生中');
+      assert.equal((await events(client,'speech')).length,0);
+      await close(main);await close(client);
+    }
+    const third=await browser.newContext({viewport:{width:430,height:844}});
+    const fourth=await browser.newContext({viewport:{width:768,height:900}});
+    const guest2=await initialize(third),guest3=await initialize(fourth);
+    await Promise.all([clear(main),clear(guest)]);
+    await inviteDuringPlayback(guest2,'score');
+    await waitEvents(guest2,'click',3);
+    const matchingDelta=(local,remote)=>Math.max(...remote.map(at=>Math.min(...local.map(host=>Math.abs(host-at)))));
+    const scoreDelta=matchingDelta(await events(main,'click'),(await events(guest2,'click')).slice(0,2));
+    assert(scoreDelta<30,'Late score click phase '+scoreDelta+' ms');
+    assert.equal((await events(main,'speech')).length,0,'Invitation restarted host count-in');
+    await status(guest,'再生中');
+    await b(main,'play').click();
+    await Promise.all([main,guest,guest2].map(page=>status(page,'同期完了')));
+    await b(main,'soloToggle').click();
+    await Promise.all([main,guest,guest2].map(page=>status(page,'再生中')));
+    await inviteDuringPlayback(guest3,'solo');
+    await waitEvents(guest3,'click',3);
+    const soloDelta=matchingDelta(await events(main,'click'),(await events(guest3,'click')).slice(0,2));
+    assert(soloDelta<30,'Late solo click phase '+soloDelta+' ms');
+    await open(main);assert(await sync(main,'invite').isHidden());
+    await main.getByText('サブ端末 3台 接続済み',{exact:false}).waitFor();await close(main);
+    await guest3.locator('[data-sync-stop]:visible').click();
+    await status(guest3,'切断');await status(main,'再生中');await status(guest2,'再生中');
+    await guest2.locator('[data-sync-stop]:visible').click();
+    await status(guest2,'切断');await status(main,'再生中');await status(guest,'再生中');
+    await b(main,'soloToggle').click();await status(main,'同期完了');await status(guest,'同期完了');
+    console.log('PASS camera QR frames decoded in both directions, permission fallback, cancellation, 4 devices, late score/solo phase, and isolated departures: '+scoreDelta.toFixed(2)+' / '+soloDelta.toFixed(2)+' ms');
+    if(native)await guest.locator('[data-sync-stop]:visible').click();
+    else{
+      await open(main);await sync(main,'invite').click();
+      const invite=await waitValue(main,'linkField');
+      await guest2.goto(invite);await sync(guest2,'join').click();
+      await sync(main,'exchange').locator('summary').click();
+      await sync(main,'input').fill(await waitValue(guest2,'output'));
+      await sync(main,'accept').click();await sync(main,'approve').click();
+      await status(guest2,'同期完了');
+      await Promise.all([clear(main),clear(guest),clear(guest2)]);
+      skipAckFrom=guest2;
+      await close(main);await b(main,'play').click();
+      await status(guest2,'切断');
+      for(const page of [main,guest,guest2])assert.equal((await events(page,'keyboard')).length,0);
+      skipAckFrom=null;
+      console.log('PASS lost group ACK: none of the devices started a partial play command');
+    }
     await status(main,'切断');await status(guest,'切断');
     assert(await b(main,'keyboard').isChecked());
     assert(await b(guest,'syncClick').isChecked());

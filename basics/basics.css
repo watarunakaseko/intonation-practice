@@ -217,3 +217,9 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
  display: block; width: min(100%, 27rem); height: auto; aspect-ratio: 1;
  margin: 0 auto .65rem; image-rendering: pixelated;
 }
+
+.basics-sync [data-sync="camera"] { margin-block: .8rem; }
+.basics-sync [data-sync="video"] {
+ display: block; width: 100%; max-height: 38dvh; min-height: 5rem;
+ margin: .5rem 0; object-fit: contain; background: #172b40; border-radius: .6rem;
+}
