@@ -1,0 +1,82 @@
+"""Check the app help, versioned link, canonical shared guide and PDF in Chromium."""
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+import shutil
+from threading import Thread
+from urllib.parse import urljoin
+
+from playwright.sync_api import sync_playwright
+from manual import (ROOT, MODEL, GUIDE, app_guide_href, baseline, chapters, chapter_text, checksum,
+                    guide_url, pdf_name)
+
+
+def check_chapters(text, model):
+    for section in chapters(model):
+        for value in chapter_text(section):
+            assert value in text, value
+
+
+def check(browser, root, model):
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    page.set_default_timeout(15000)
+    page.goto(root)
+    page.locator("#utSplash").wait_for(state="hidden")
+    assert page.locator('meta[name="app-version"]').get_attribute("content") == str(model["release"]["build"])
+    href = app_guide_href(model)
+    assert page.locator("[data-development-guide]").get_attribute("href") == href
+    page.locator('[data-home-tool="help"]').click()
+    for topic in ("basics", "development"):
+        page.locator(f'[data-help-topic="{topic}"]').click()
+        panel = page.locator(f'[data-help-panel="{topic}"]')
+        panel.wait_for()
+        if topic == "development":
+            for section in chapters(model):
+                panel.get_by_text(section["title"], exact=True).click()
+            assert baseline(model) in panel.inner_text()
+        check_chapters(panel.inner_text(), model)
+        assert panel.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), topic
+    panel.get_by_text("開発説明書を開く").click()
+    page.wait_for_url(urljoin(root, href))
+    canonical = guide_url(model)
+    assert page.locator('link[rel="canonical"]').get_attribute("href") == canonical
+    page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {
+        configurable:true, value:{writeText:async text=>{window.copied=text}}})""")
+    page.locator("#copy-url").click()
+    assert page.evaluate("window.copied") == canonical
+    page.evaluate("() => {navigator.clipboard.writeText = async () => {throw Error()}}")
+    page.locator("#copy-url").click()
+    page.locator("#manual-url").wait_for()
+    assert page.locator("#manual-url").input_value() == canonical
+    check_chapters(page.locator("main").inner_text(), model)
+    # Use a fresh context so a previous visit cannot supply the shared page.
+    shared = browser.new_page()
+    shared.goto(urljoin(root, model["guidePath"]))
+    for width, height in [(320, 640), (844, 390), (1280, 800)]:
+        shared.set_viewport_size({"width": width, "height": height})
+        assert shared.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        text = shared.locator("main").inner_text()
+        assert baseline(model) in text
+        check_chapters(text, model)
+        shared.locator('.guide-jumps a[href="#sync"]').click()
+        assert shared.locator("#sync h2").bounding_box()["y"] >= shared.locator(".toolbar").bounding_box()["height"]
+    for view in (page, shared):
+        with view.expect_download() as download:
+            view.locator("a[download]").click()
+        name = pdf_name(model)
+        assert download.value.suggested_filename == name
+        assert checksum(download.value.path().read_bytes()) == checksum((GUIDE / name).read_bytes())
+    print("PASS", baseline(model), root, "help, development, share, copy/fallback, viewports, PDF")
+
+
+if __name__ == "__main__":
+    model = json.loads(MODEL.read_text(encoding="utf-8"))
+    with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=ROOT)) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        root = os.environ.get("UT_TEST_URL", f"http://127.0.0.1:{server.server_port}/")
+        with sync_playwright() as pw:
+            exe = os.environ.get("CHROMIUM") or shutil.which("chromium") or shutil.which("google-chrome")
+            chromium = pw.chromium.launch(executable_path=exe)
+            check(chromium, root, model)
+            chromium.close()

@@ -25,6 +25,9 @@ MODEL = ROOT / "docs/product.json"
 GUIDE = ROOT / "development-guide"
 MATERIALS = ROOT / "materials"
 MANIFEST = ROOT / "docs/manual-artifacts.json"
+BASICS_BLOCK = "BASICS HELP"
+BASICS_CHAPTERS = ("practice", "sync", "technology")
+PAGE_COUNT = 6 + len(BASICS_CHAPTERS)
 APP_BLOCK = "DEVELOPMENT GUIDE"
 HISTORY_BLOCK = "RELEASE HISTORY"
 CHANGE_BLOCK = "RELEASE ENTRIES"
@@ -149,7 +152,7 @@ def qr(url, label):
 
 
 def footer(page):
-    return f'<footer><span>ULTRA TUNE ｜ 開発説明書</span><span>{page} / 6</span></footer>'
+    return f'<footer><span>ULTRA TUNE ｜ 開発説明書</span><span>{page} / {PAGE_COUNT}</span></footer>'
 
 
 def sheet(page, anchor, title, subtitle, body):
@@ -356,13 +359,48 @@ def features_html(features):
     ) + "</ul>"
 
 
+def chapters(model):
+    return [model["basicsGuide"][key] for key in BASICS_CHAPTERS]
+
+
+def chapter_text(section):
+    yield section["title"]
+    yield section["subtitle"]
+    for item in section["items"]:
+        yield item["title"]
+        yield item["text"]
+
+
+def chapter_body(chapter, css):
+    steps = "".join(
+        f'<li><strong>{escape(item["title"])}</strong><p>{escape(item["text"])}</p></li>'
+        for item in chapter["items"]
+    )
+    return f'<ol class="{css}">{steps}</ol>'
+
+
+def basics_help(model):
+    return '<section data-help-panel="basics" hidden>' + "".join(
+        f'<h3>{escape(section["title"])}</h3><p class="help-lead">{escape(section["subtitle"])}</p>'
+        + chapter_body(section, "help-steps") for section in chapters(model)
+    ) + "</section>"
+
+
+def app_guide_href(model):
+    # Only in-app navigation is build-specific. QR and copy keep the permanent URL.
+    return f'./{escape(model["guidePath"])}?v={model["release"]["build"]}'
+
+
 def guide_html(model):
     d, data = model["development"], model["dataPractices"]
     url = guide_url(model)
     brand, heading = model["title"].rsplit(" ", 1)
     cover = (f'<section class="sheet cover" id="cover">{icon("logo", "cover-mark")}'
              f'<h1><span>{escape(brand)}</span> {escape(heading)}</h1>'
-             f'<p class="subtitle">{escape(model["summary"])}</p></section>')
+             f'<p class="subtitle">{escape(model["summary"])}</p>'
+             f'<nav class="guide-jumps" aria-label="ULTRA BASICSの目次"><strong>{baseline(model)}</strong>'
+             + "".join(f'<a href="#{key}">{escape(item["title"])}</a>'
+                       for key, item in zip(BASICS_CHAPTERS, chapters(model))) + '</nav></section>')
     practices = '<div class="split">' + card(d["owner"], "tint") + card(data["account"], "blue") + "</div>"
     practices += '<section class="data-block"><h3>利用端末のブラウザ内</h3><div class="flow">' + "".join(
         card(item) for item in data["flow"]
@@ -385,8 +423,10 @@ def guide_html(model):
         sheet(2, "development", DEVELOPMENT_HEADING, "相談から動作確認、公開まで", development_html(model)),
         sheet(3, "cycle", "新しい機能ができるまで", "例｜リズムトレーニングの機能追加", cycle_html(d)),
         sheet(4, "features", FEATURES_HEADING, "現在の機能一覧｜概要と仕様", features_html(model["features"])),
-        sheet(5, "data", "学校での利用とデータの取扱い", "開発時のAI利用と、利用端末での処理", practices),
-        sheet(6, "links", LINKS_HEADING, "Webアプリと開発説明書｜URL・QRコード", references),
+        *(sheet(number, key, item["title"], item["subtitle"], chapter_body(item, "guide-steps"))
+          for number, (key, item) in enumerate(zip(BASICS_CHAPTERS, chapters(model)), 5)),
+        sheet(PAGE_COUNT - 1, "data", "学校での利用とデータの取扱い", "開発時のAI利用と、利用端末での処理", practices),
+        sheet(PAGE_COUNT, "links", LINKS_HEADING, "Webアプリと開発説明書｜URL・QRコード", references),
     ])
     template = (ROOT / "tools/manual.html").read_text(encoding="utf-8")
     values = {"title": escape(model["title"]), "guide_url": escape(url, quote=True),
@@ -417,6 +457,7 @@ def product_groups(model):
         ("開発と公開", flow),
         ("利用サービス", [item for group in model["services"] for item in group["items"]]
          + [{"title": "開発時と利用時", "text": model["serviceNote"]}]),
+        *((section["title"], section["items"]) for section in chapters(model)),
         ("データの取扱い", [practices["account"], *practices["flow"], practices["storage"], practices["network"], practices["safety"]]),
         ("確認したこと・未確認のこと", [
             {"title": "確認済み", "text": " ".join(model["verification"]["confirmed"])},
@@ -429,7 +470,8 @@ def app_facts(model):
     sections = []
     for title, items in product_groups(model):
         summary = "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>' for i in items)
-        sections.append(f"<details><summary>{escape(title)}</summary><ul>{summary}</ul></details>")
+        intro = next((f'<p>{escape(c["subtitle"])}</p>' for c in chapters(model) if c["title"] == title), "")
+        sections.append(f"<details><summary>{escape(title)}</summary>{intro}<ul>{summary}</ul></details>")
     d = model["development"]
     examples = "".join(
         f'<li><strong>{escape(phase["title"])}</strong>{dialogue_html(phase["dialogue"])}'
@@ -440,7 +482,7 @@ def app_facts(model):
     links = "<ul>" + "".join(f'<li>{link(r["url"], r["label"])}</li>' for r in model["publicReferences"]) + "</ul>"
     return (f'<section data-help-panel="development" hidden><h3>{escape(model["title"])}</h3>'
             f'<p>確認基準 {escape(baseline(model))}</p>'
-            f'<p><a href="./{escape(model["guidePath"])}">開発説明書を開く</a>（PDF・QRコード）</p>'
+            f'<p><a href="{app_guide_href(model)}">開発説明書を開く</a>（PDF・QRコード）</p>'
             f'<details><summary>機能と仕様</summary>{feature_details(model)}</details>'
             + "".join(sections) + more
             + f"<details><summary>{LINKS_HEADING}</summary>{links}</details></section>")
@@ -470,7 +512,7 @@ def sync_app(source, model, normalize=False):
          f"const SIGHT_SINGING_PUBLIC={json.dumps(model['featureAvailability']['sightSinging'])};"),
         (r"const publicAppURL='[^']+';", f"const publicAppURL='{model['appUrl']}';"
          if not normalize else "const publicAppURL='@public-url';"),
-        (r'data-development-guide href="[^"]+"', f'data-development-guide href="./{escape(model["guidePath"])}"'
+        (r'data-development-guide href="[^"]+"', f'data-development-guide href="{app_guide_href(model)}"'
          if not normalize else 'data-development-guide href="@guide-path"'),
     ]:
         source = replace_once(source, pattern, value)
@@ -480,6 +522,7 @@ def sync_app(source, model, normalize=False):
             line = f'Ver.{row["version"]}（Build {row["build"]}） — {row["change"]}'
             history.append(f"addReleaseHistory({json.dumps(line, ensure_ascii=False)});")
     source = generated_block(source, HISTORY_BLOCK, "\n".join(history))
+    source = generated_block(source, BASICS_BLOCK, "" if normalize else basics_help(model))
     return generated_block(source, APP_BLOCK, "" if normalize else app_facts(model))
 
 
@@ -511,6 +554,9 @@ def specification(model):
     lines.extend(f'| {i["title"]} | {i["detail"]} |' for i in model["features"])
     for title, items in product_groups(model):
         lines.extend(("", f"## {title}", ""))
+        for section in chapters(model):
+            if section["title"] == title:
+                lines.extend((section["subtitle"], ""))
         lines.extend(f'- **{i["title"]}**　{i["text"]}' for i in items)
     lines.extend(("", f"## {LINKS_HEADING}", ""))
     lines.extend(f'- [{r["label"]}]({r["url"]})' for r in model["publicReferences"])
@@ -663,8 +709,8 @@ def render_pdf(html):
 
 def validate_pdf(path, model):
     doc = PdfReader(path)
-    if len(doc.pages) != 6 or doc.metadata.title != model["title"]:
-        raise ValueError(f"Expected six pages and the official title, got {len(doc.pages)} and {doc.metadata.title}")
+    if len(doc.pages) != PAGE_COUNT or doc.metadata.title != model["title"]:
+        raise ValueError(f"Expected {PAGE_COUNT} pages and the official title, got {len(doc.pages)} and {doc.metadata.title}")
     for page in doc.pages:
         if abs(float(page.mediabox.width)-595.28) > 1 or abs(float(page.mediabox.height)-841.89) > 1:
             raise ValueError("PDF must use A4 portrait")
@@ -674,10 +720,11 @@ def validate_pdf(path, model):
     texts = [re.sub(r"\s+", "", page) for page in extracted.split("\f") if page.strip()]
     normalize = lambda s: re.sub(r"\s+", "", s)
     for title, page in zip([model["title"], DEVELOPMENT_HEADING, "新しい機能ができるまで",
-                            FEATURES_HEADING, "学校での利用とデータの取扱い", LINKS_HEADING], texts):
+                            FEATURES_HEADING, *(c["title"] for c in chapters(model)),
+                            "学校での利用とデータの取扱い", LINKS_HEADING], texts):
         if normalize(title) not in page or "\ufffd" in page:
             raise ValueError(f"Missing or malformed text on PDF page: {title}")
-    if len(texts) != 6:
+    if len(texts) != PAGE_COUNT:
         raise ValueError("Every PDF page must contain extractable text")
     raw = subprocess.check_output(["pdftotext", "-raw", str(path), "-"], text=True, encoding="utf-8")
     development_page, cycle_page, feature_page = map(normalize, raw.split("\f")[1:4])
@@ -708,30 +755,50 @@ def validate_pdf(path, model):
         for field in ("title", "summary", "detail"):
             if normalize(feature[field]) not in feature_page:
                 raise ValueError(f"Missing feature text on PDF page 4: {feature['title']} / {field}")
+    # Check actual content on the intended pages, including data practices.
+    pages = [normalize(page) for page in raw.split("\f") if page.strip()]
+    for number, section in enumerate(chapters(model), 5):
+        expected_text = [section["subtitle"], *(i["title"] + i["text"] for i in section["items"])]
+        for value in expected_text:
+            if normalize(value) not in pages[number - 1]:
+                raise ValueError(f"Missing PDF text on page {number}: {value}")
+    for title, items in product_groups(model):
+        if title in ("データの取扱い", "確認したこと・未確認のこと"):
+            for item in items:
+                if any(normalize(item[key]) not in pages[-2] for key in ("title", "text")):
+                    raise ValueError(f"Missing PDF data practice or verification: {item['title']}")
     ref = normalize(baseline(model))
-    if ref not in texts[4] or any(ref in p for i, p in enumerate(texts) if i != 4):
+    if ref not in texts[-2] or any(ref in p for p in texts[:-2] + texts[-1:]):
         raise ValueError("The version and build belong in the verification section only")
     for number, page in enumerate(doc.pages, 1):
         annotations = Counter(
             str(entry.get_object().get("/A", {}).get("/URI", ""))
             for entry in page.get("/Annots", [])
         )
-        if annotations != Counter(expected if number == 6 else ()):
+        if annotations != Counter(expected if number == PAGE_COUNT else ()):
             raise ValueError(f"Unexpected or missing PDF link annotations on page {number}: {annotations}")
-    if not all(url in texts[5] for url in expected) or any(url in text for text in texts[:5] for url in expected):
+    if not all(url in texts[-1] for url in expected) or any(url in text for text in texts[:-1] for url in expected):
         raise ValueError("Both public URLs must appear in print on the last page only")
     with tempfile.TemporaryDirectory() as tmp:
-        for page in range(1, 7):
+        for page in range(1, PAGE_COUNT + 1):
             prefix = Path(tmp) / f"page-{page}"
             subprocess.run(["pdftoppm", "-png", "-r", "220", "-f", str(page), "-l", str(page),
                             "-singlefile", str(path), str(prefix)], check=True, capture_output=True)
             with Image.open(prefix.with_suffix(".png")) as image:
-                decoded = Counter(c.text for c in zxingcpp.read_barcodes(image))
-            if decoded != Counter(expected if page == 6 else ()):
+                # Dense Japanese type can be mistaken for numeric GS1 DataBar symbols.
+                # Check all QR variants and reject URLs in any other barcode as well.
+                formats = zxingcpp.BarcodeFormat
+                qr_types = {formats.QRCode, formats.MicroQRCode, formats.RMQRCode}
+                decoded = Counter(c.text for c in zxingcpp.read_barcodes(image)
+                                  if c.format in qr_types or WEB_URL.search(c.text))
+            if decoded != Counter(expected if page == PAGE_COUNT else ()):
                 raise ValueError(f"Unexpected or missing QR codes on PDF page {page}: {decoded}")
 
 
 def validate_model(model):
+    for section in chapters(model):
+        if not section["items"] or not all(value.strip() for value in chapter_text(section)):
+            raise ValueError("Empty ULTRA BASICS guide content")
     version = model["release"]
     if (not all(re.fullmatch(r"\d+\.\d+\.\d+", version[key]) for key in ("version", "nextVersion"))
             or not version["change"].strip() or version["nextBuild"] != version["build"] + 1):
@@ -750,12 +817,50 @@ def validate_model(model):
     validate_public_text(json.dumps(model, ensure_ascii=False), public_urls(model), "Product data")
 
 
+def check_review(base, model, paths):
+    """A new checksum alone does not document a change in behavior."""
+    runtime_changed = base["review"]["fingerprint"] != model["review"]["fingerprint"]
+    released = base["release"] != model["release"]
+    if not runtime_changed and not released:
+        return
+    if base["review"]["scope"].strip() == model["review"]["scope"].strip():
+        raise ValueError("Describe this change in review.scope before recording the review")
+    if released and model.get("previousReleases", [])[:1] != [base["release"]]:
+        raise ValueError("Keep the previous release at the front of previousReleases")
+    # Internal refactors may have no observable effect. Record why, per change.
+    reason = model["review"].get("unchangedReason", "").strip()
+    if reason and reason != base["review"].get("unchangedReason", "").strip():
+        print("Review required: public behavior unchanged:", reason)
+        return
+    fields = ("features", "services", "serviceNote", "development", "dataPractices", "basicsGuide")
+    if all(base.get(key) == model[key] for key in fields):
+        raise ValueError("Update the public guide content, not just the version, notes or history")
+    old = base.get("basicsGuide", {})
+    changed = {key for key in BASICS_CHAPTERS if old.get(key) != model["basicsGuide"][key]}
+    if any(path.startswith("basics/") and path.endswith((".mjs", ".json")) for path in paths) and not changed:
+        raise ValueError("Review the affected ULTRA BASICS chapter in basicsGuide")
+    sync_paths = {"basics/sync.mjs", "learning/peer-session.mjs", "learning/sync-links.mjs",
+                  "learning/qr-camera.mjs", "learning/qr-worker.js", "learning/vendor/jsQR.js"}
+    if sync_paths.intersection(paths) and not changed.intersection({"sync", "technology"}):
+        raise ValueError("Update the sync or technology chapter for the connection change")
+
+
+def check_against_commit(ref, model):
+    commit = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], cwd=ROOT, text=True
+    ).strip()
+    base = json.loads(subprocess.check_output(["git", "show", commit + ":docs/product.json"], cwd=ROOT))
+    paths = subprocess.check_output(["git", "diff", "--name-only", "-z", commit], cwd=ROOT, text=True).split("\0")
+    check_review(base, model, paths)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--write", action="store_true", help="Regenerate outputs and the print PDF")
     action.add_argument("--check", action="store_true", help="Verify all generated outputs and PDF links/QR codes")
     parser.add_argument("--record-review", action="store_true", help="Record a completed runtime/description review (with --write)")
+    parser.add_argument("--base", help="Compare the documented changes with a base Git commit")
     args = parser.parse_args()
     if args.record_review and not args.write:
         parser.error("--record-review requires --write")
@@ -765,7 +870,8 @@ def main():
     fingerprint = runtime_fingerprint(model)
     if args.record_review:
         model["review"]["fingerprint"] = fingerprint
-        MODEL.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if args.base:
+        check_against_commit(args.base, model)
     if not model["review"]["scope"].strip() or model["review"]["fingerprint"] != fingerprint:
         raise ValueError("Runtime changed: review the shared description, then run --write --record-review")
 
@@ -784,6 +890,13 @@ def main():
         validate_public_text(page, allowed | {SVG_NAMESPACE}, path.name)
         PublicHTMLLinks(page_url, model["appUrl"]).feed(page)
     validate_public_text(outputs[ROOT / "SPECIFICATION.md"].decode("utf-8"), allowed, "Specification")
+    # specificationNotes is for developer details. Verify the public projections independently.
+    spec = outputs[ROOT / "SPECIFICATION.md"].decode("utf-8")
+    projections = (app_facts(model), basics_help(model), html.decode("utf-8"))
+    for section in chapters(model):
+        for value in chapter_text(section):
+            if value not in spec or any(escape(value) not in page for page in projections):
+                raise ValueError(f"Missing ULTRA BASICS content: {value}")
     material_files = sync_materials(model)
     outputs.update(material_files)
     obsolete_qr = set(MATERIALS.glob("*/qr/*.svg")) - material_files.keys()
@@ -798,6 +911,8 @@ def main():
             candidate = Path(tmp) / "candidate.pdf"
             candidate.write_bytes(data)
             validate_pdf(candidate, model)
+        if args.record_review:
+            MODEL.write_text(json.dumps(model, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         pdf.write_bytes(data)
         for old in GUIDE.glob("ULTRA_TUNE_Ver.*_開発説明書.pdf"):
             if old != pdf:

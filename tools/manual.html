@@ -164,7 +164,19 @@ h3{font-size:1.06em;line-height:1.35}
  .cycle-route li+li::before{content:"↓";top:-20px;left:50%;transform:translateX(-50%);font-size:16px}
 }
 @page{size:A4 portrait;margin:10mm 11mm}
+.guide-jumps{display:grid;gap:.45em;margin-top:1.6em;text-align:left;font-size:.93em}
+.guide-jumps strong{text-align:center;color:var(--muted);margin-bottom:.3em}
+.guide-jumps a{padding:.5em .85em;border-radius:6px;background:white;border:1px solid var(--line)}
+.sheet,.reference{scroll-margin-top:10rem}
+.guide-steps{display:grid;gap:1em;padding:0;margin:0;list-style:none;counter-reset:step;overflow-wrap:anywhere}
+.guide-steps li{counter-increment:step;display:grid;grid-template-columns:2.3em minmax(0,1fr);gap:.24em .65em;break-inside:avoid}
+.guide-steps li::before{content:counter(step,decimal-leading-zero);grid-row:span 2;background:var(--pale);color:#006268;font-weight:700;text-align:center;align-self:start;border-radius:6px;padding:.2em}
+.guide-steps strong{color:var(--blue);font-size:1.1em}
+.guide-steps p{grid-column:2}
 @media print{
+ .guide-jumps{display:none}
+ .guide-steps{gap:4mm;font-size:10.5pt;line-height:1.5}
+ .guide-steps li{column-gap:3mm}
  html,body{margin:0;padding:0;background:#fff;color:var(--ink);font-size:10.5pt;line-height:1.52;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .toolbar{display:none!important}
  main{max-width:none;margin:0;padding:0}
