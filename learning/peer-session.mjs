@@ -47,7 +47,7 @@ export function decodeSignal(code,type){
   return data;
 }
 
-export function createPeerSession({role,revision,onState,onControl,onCommit,onTick,now=monotonic}){
+export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,now=monotonic}){
   const rtc=new RTCPeerConnection({iceServers:[]}), main=role==='main', clock=new PeerClock();
   const initial=now(), pings=new Map();
   let channel, id=main?token():null, approved=false, audio=false, remoteReady=false;
@@ -121,8 +121,8 @@ export function createPeerSession({role,revision,onState,onControl,onCommit,onTi
         }
       }catch{return end('同期指示を適用できないため停止しました。')}
     }else if(m.type==='ack'&&valid('seq')&&main&&approved&&awaiting&&m.seq===awaiting){
-      if(!send('commit',{seq:m.seq}))return end('同期予約を確定できないため停止しました。');
-      awaiting=0;onCommit?.();
+      if(onAck)onAck();
+      else if(!commit())return end('同期予約を確定できないため停止しました。');
     }else if(m.type==='commit'&&valid('seq')&&!main&&approved&&proposed&&m.seq===proposed){
       proposed=0;onCommit?.();
     }else return end('未承認、互換性のない、または無効な同期データを拒否しました。');
@@ -179,8 +179,12 @@ export function createPeerSession({role,revision,onState,onControl,onCommit,onTi
     if(answer.id!==id)throw Error('別のセッションの応答コードです。');
     await rtc.setRemoteDescription({type:answer.type,sdp:answer.sdp});
   }
+  function commit(){
+    if(!awaiting||!send('commit',{seq:awaiting}))return false;
+    awaiting=0;onCommit?.();return true;
+  }
   return {
-    offer,answer,accept,close:end,ready,clock,
+    offer,answer,accept,close:end,ready,clock,commit,
     sessionTime:()=>now()+(main?0:clock.offset),
     localTime:at=>at-(main?0:clock.offset),
     approve(){if(main&&connected&&!approved){approved=true;send('approve');readyMessage();update()}},

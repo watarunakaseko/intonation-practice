@@ -31,3 +31,7 @@
 - [VOICEVOX Nemo 利用規約](https://voicevox.hiroshiba.jp/nemo/term/)
 - [Kokoro モデルとライセンス](https://github.com/hexgrad/kokoro)
 - [kokoro-onnx v1.0 の変換済みモデル](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+
+## 端末間同期のローカルQR読み取り
+
+- [jsQR 1.4.0](https://www.npmjs.com/package/jsqr/v/1.4.0) の配布ファイルとApache 2.0ライセンスを同梱。実行時はアプリと同じ配信元から読み込む。

@@ -484,12 +484,12 @@ export function mount(host, score, conductor, api) {
     playback.tick();render();
     if (record && api.clock()-record.start >= recordLimit) finishRecord();
   }
-  function beginPlayback(position,at){
+  function beginPlayback(position,at,options=settings){
     keyboardBus ??= api.gain();
     updateKeyboard();
     api.masterVolume(preferences.master/100,true);
     lastSeen=-Infinity;
-    playback.start(position,settings,at);
+    playback.start(position,options,at);
     if (!animation) animation=setInterval(update,24);
     requestWake();
   }
@@ -863,13 +863,13 @@ export function mount(host, score, conductor, api) {
     if(sync?.active()){sync.command('solo',{meter:soloBeats()});return}
     startSoloLocal();
   }
-  function startSoloLocal(meter=soloBeats(),at){
+  function startSoloLocal(meter=soloBeats(),at,tick=0){
     useScorePractice();render();
     api.metroSoloStart(meter,()=>{
       keyboardBus??=api.gain();
       updateKeyboard();
       api.masterVolume(preferences.master/100,true);
-    },sync?.active()?sync:null,at);
+    },sync?.active()?sync:null,at,tick);
     if(sync?.active())api.metroSoloMix(clickMix());
   }
   act('soloToggle',()=>{
@@ -1120,6 +1120,18 @@ export function mount(host, score, conductor, api) {
         return {settings:select(settings,practiceFields),meter:soloBeats(),position:playback.position,
           selected:scoreStart?.start??null,state:playback.state};
       },
+      planJoin(earliest){
+        const snapshot=adapter.snapshot();
+        if(metroSoloRunning){
+          const phase=api.metroSoloJoin(earliest);
+          return phase&&{snapshot,command:{kind:'joinSolo',data:{meter:phase.meter,tick:phase.tick},at:phase.at}};
+        }
+        const position=Math.max(playback.playFrom,Math.ceil(playback.beatAt(earliest)-1e-7));
+        const at=playback.timeAt(position);
+        if(position>=playback.limit-1e-7||at>earliest+1.501)return null;
+        snapshot.position=position;snapshot.state='ready';
+        return {snapshot,command:{kind:'join',data:{position,selected:snapshot.selected},at}};
+      },
       validateSnapshot(data){
         if(!matches(data,['settings','meter','position','selected','state'])||!matches(data.settings,practiceFields)||
           ![2,3,4,6].includes(data.meter)||!['ready','paused','boundary','done'].includes(data.state))
@@ -1143,6 +1155,10 @@ export function mount(host, score, conductor, api) {
         if(kind==='start'&&matches(data,['position','selected'],['reset'])&&
           validPosition(data.position)&&plan.total>0&&(settings.loop||data.position<plan.total)&&
           validSelection(data.selected)&&(data.reset===undefined||typeof data.reset==='boolean'))return packet;
+        if(kind==='join'&&matches(data,['position','selected'])&&positionValid(data.position,plan,settings.loop)&&
+          (settings.loop||data.position<plan.total)&&validSelection(data.selected))return packet;
+        if(kind==='joinSolo'&&matches(data,['meter','tick'])&&[2,3,4,6].includes(data.meter)&&
+          whole(data.tick,0,data.meter*(data.meter===6?6:12)-1))return packet;
         if(kind==='halt'&&matches(data,['state','position','selected'])&&['ready','paused'].includes(data.state)&&
           (data.position===null||validPosition(data.position))&&validSelection(data.selected))return packet;
         if(kind==='solo'&&matches(data,['meter'])&&[2,3,4,6].includes(data.meter))return packet;
@@ -1165,16 +1181,16 @@ export function mount(host, score, conductor, api) {
         }
         const played=playing()?Math.max(playback.playFrom,Math.min(playback.limit,playback.beatAt(at))):playback.position;
         api.metroSoloStop(at);metroStamp='';
-        if(kind==='solo'){
+        if(kind==='solo'||kind==='joinSolo'){
           playback.halt('paused',at,played);
           if(sync.follower())remoteSoloMeter=data.meter;
-          startSoloLocal(data.meter,at);return;
+          startSoloLocal(data.meter,at,kind==='joinSolo'?data.tick:0);return;
         }
         scoreStart=plan.measures.find(m=>m.start===data.selected)??null;
         playback.halt(kind==='halt'?data.state:'ready',at,data.position??played);
-        if(kind==='start'){
+        if(kind==='start'||kind==='join'){
           if(data.reset||played>=plan.total&&!settings.loop){playback.seconds=0;ranges=[]}
-          prepareOutput();beginPlayback(data.position,at);
+          prepareOutput();beginPlayback(data.position,at,kind==='join'?{...settings,count:0}:settings);
         }
         render();
       }
@@ -1182,7 +1198,7 @@ export function mount(host, score, conductor, api) {
     let syncLoading;
     openSync=async(fragment)=>{
       try{
-        syncLoading??=import('./sync.mjs').then(({mountSync})=>{sync=mountSync(host,adapter)});
+        syncLoading??=import('./sync.mjs?v='+api.build).then(({mountSync})=>{sync=mountSync(host,adapter)});
         await syncLoading;
         if(!host.getClientRects().length)return;
         if(fragment)await sync.openLink(fragment);
