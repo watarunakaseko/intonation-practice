@@ -3,7 +3,7 @@ from copy import deepcopy
 import json
 import unittest
 
-from manual import MODEL, check_review
+from manual import MODEL, check_review, guide_html, validate_model
 
 
 class ManualReview(unittest.TestCase):
@@ -23,6 +23,37 @@ class ManualReview(unittest.TestCase):
         self.model["specificationNotes"] += "Only developer notes changed"
         with self.assertRaisesRegex(ValueError, "public guide"):
             check_review(self.base, self.model, ["index.html"])
+
+    def test_workflow_only_still_requires_review(self):
+        self.model["review"] = deepcopy(self.base["review"])
+        self.model["development"]["recommendation"] += " changed"
+        with self.assertRaisesRegex(ValueError, "review.scope"):
+            check_review(self.base, self.model, ["docs/product.json"])
+
+    def test_preview_needs_explicit_handoff(self):
+        self.model["development"]["routes"]["preview"]["resume"] = "そのまま公開します。"
+        with self.assertRaisesRegex(ValueError, "workflow"):
+            validate_model(self.model)
+
+    def test_data_change_requires_relevant_text(self):
+        self.model["review"]["scope"] = "New review"
+        self.model["features"][0]["detail"] += " unrelated"
+        with self.assertRaisesRegex(ValueError, "dataPractices"):
+            check_review(self.base, self.model, ["index.html"], data_changed=True)
+        self.model["dataPractices"]["network"]["text"] += " updated"
+        check_review(self.base, self.model, ["index.html"], data_changed=True)
+
+    def test_visual_metadata_is_not_a_text_change(self):
+        self.model["review"]["scope"] = "New review"
+        self.model["features"][0]["icon"] = "keyboard"
+        with self.assertRaisesRegex(ValueError, "public guide"):
+            check_review(self.base, self.model, ["index.html"])
+
+    def test_renamed_chapter_updates_contents_and_body(self):
+        self.model["basicsGuide"]["sync"]["title"] = "New heading"
+        page = guide_html(self.model)
+        self.assertIn('<a href="#sync"><span><strong>New heading</strong>', page)
+        self.assertIn("<h2>New heading</h2>", page)
 
     def test_sync_requires_relevant_chapter(self):
         self.model["review"]["scope"] = "New review"

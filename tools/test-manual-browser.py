@@ -9,7 +9,7 @@ from urllib.parse import urljoin
 
 from playwright.sync_api import sync_playwright
 from manual import (ROOT, MODEL, GUIDE, app_guide_href, baseline, chapters, chapter_text, checksum,
-                    guide_url, pdf_name)
+                    guide_plan, guide_url, pdf_name, workflow_text)
 
 
 def check_chapters(text, model):
@@ -18,12 +18,58 @@ def check_chapters(text, model):
             assert value in text, value
 
 
+def check_workflow(view, model):
+    assert view.locator(".cycle > li").count() == 5
+    content = "".join(view.inner_text().split())
+    for value in workflow_text(model["development"]):
+        assert "".join(value.split()) in content, value
+    assert view.locator(".branches").count() == 2
+    for group in view.locator(".branches").all():
+        normal = group.locator(".normal").bounding_box()
+        preview = group.locator(".preview").bounding_box()
+        assert (preview["x"] >= normal["x"] + normal["width"] - 1 or
+                preview["y"] >= normal["y"] + normal["height"] - 1)
+
+
+def check_navigation(page, model, width, height):
+    plan = guide_plan(model)
+    ids = page.locator("main > .sheet").evaluate_all("nodes => nodes.map(e => e.id)")
+    assert ids == ["cover", "contents", *(key for key, _, _ in plan)]
+    cover = page.locator("#cover")
+    assert cover.locator("a").count() == 0 and cover.locator("svg").is_visible()
+    assert model["summary"] in cover.inner_text() and baseline(model) in cover.inner_text()
+    links = page.locator("#contents a")
+    assert links.count() == len(plan)
+    for i, (key, title, subtitle) in enumerate(plan):
+        link = links.nth(i)
+        assert link.get_attribute("href") == "#" + key
+        assert link.locator("strong").inner_text() == title
+        assert link.locator("small").inner_text() == subtitle
+        assert link.locator("b").inner_text() == str(i + 3)
+        link.click()
+        page.wait_for_url("**/#" + key)
+        heading = page.locator(f"#{key} h2")
+        assert heading.inner_text() == title
+        y = heading.bounding_box()["y"]
+        assert page.locator(".toolbar").bounding_box()["height"] <= y < height, (width, key, y)
+    page.locator('.toolbar a[href="#guide-qr"]').click()
+    page.wait_for_url("**/#guide-qr")
+    qr = page.locator("#guide-qr svg").bounding_box()
+    assert qr["y"] >= page.locator(".toolbar").bounding_box()["height"] and qr["y"] + qr["height"] <= height + 1
+    check_workflow(page.locator("#cycle"), model)
+
+
 def check(browser, root, model):
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.set_default_timeout(15000)
     page.goto(root)
     page.locator("#utSplash").wait_for(state="hidden")
     assert page.locator('meta[name="app-version"]').get_attribute("content") == str(model["release"]["build"])
+    groups = page.locator("#timbre optgroup").evaluate_all("gs => gs.map(g => [g.label, g.children.length])")
+    ensemble = dict(groups)["合奏"]
+    instruments = sum(count for name, count in groups if name != "合奏")
+    keyboard = next(f for f in model["features"] if f["title"] == "88鍵盤")
+    assert f"楽器音色{instruments}種類と合奏用{ensemble}種類" in keyboard["detail"]
     href = app_guide_href(model)
     assert page.locator("[data-development-guide]").get_attribute("href") == href
     page.locator('[data-home-tool="help"]').click()
@@ -35,6 +81,9 @@ def check(browser, root, model):
             for section in chapters(model):
                 panel.get_by_text(section["title"], exact=True).click()
             assert baseline(model) in panel.inner_text()
+            example = panel.locator("details").filter(has=page.locator(".cycle"))
+            example.locator("summary").click()
+            check_workflow(example, model)
         check_chapters(panel.inner_text(), model)
         assert panel.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), topic
     panel.get_by_text("開発説明書を開く").click()
@@ -53,21 +102,20 @@ def check(browser, root, model):
     # Use a fresh context so a previous visit cannot supply the shared page.
     shared = browser.new_page()
     shared.goto(urljoin(root, model["guidePath"]))
-    for width, height in [(320, 640), (844, 390), (1280, 800)]:
+    for width, height in [(320, 640), (844, 390), (768, 1024), (1280, 800)]:
         shared.set_viewport_size({"width": width, "height": height})
         assert shared.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         text = shared.locator("main").inner_text()
         assert baseline(model) in text
         check_chapters(text, model)
-        shared.locator('.guide-jumps a[href="#sync"]').click()
-        assert shared.locator("#sync h2").bounding_box()["y"] >= shared.locator(".toolbar").bounding_box()["height"]
+        check_navigation(shared, model, width, height)
     for view in (page, shared):
         with view.expect_download() as download:
             view.locator("a[download]").click()
         name = pdf_name(model)
         assert download.value.suggested_filename == name
         assert checksum(download.value.path().read_bytes()) == checksum((GUIDE / name).read_bytes())
-    print("PASS", baseline(model), root, "help, development, share, copy/fallback, viewports, PDF")
+    print("PASS", baseline(model), root, "help, workflow, contents, share, copy/fallback, QR, viewports, PDF")
 
 
 if __name__ == "__main__":
