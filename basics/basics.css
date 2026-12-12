@@ -201,7 +201,7 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
 .basics-sync header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .basics-sync h2 { font-size: 1.15rem; margin: 0; }
 .basics-sync p { line-height: 1.5; margin: .6rem 0; }
-.basics-sync textarea {
+.basics-sync textarea:not([hidden]) {
  display: block; width: 100%; box-sizing: border-box; margin: .3rem 0 .6rem;
  font: .82rem monospace; overflow-wrap: anywhere;
 }
@@ -209,3 +209,11 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
 .basics-sync-timing { border-top: 1px solid var(--line); margin-top: .8rem; }
 .basics-sync [data-sync="delay"] { width: 5rem; min-height: 2.25rem; }
 [data-sync-stop]:not([hidden]) { border-color: #bc3b40; }
+
+.basics-sync [data-sync="share"], .basics-sync details { margin-block: .85rem; }
+.basics-sync h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.basics-sync summary { cursor: pointer; padding-block: .55rem; }
+.basics-sync-qr canvas {
+ display: block; width: min(100%, 27rem); height: auto; aspect-ratio: 1;
+ margin: 0 auto .65rem; image-rendering: pixelated;
+}

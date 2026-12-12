@@ -27,7 +27,7 @@ export function mount(host, score, conductor, api) {
     count:4,repeats:0,law:'auto',wait:'none',loop:false,keyboard:true,volume:65,click:true,
     mix:[80,0,0,0],tone:'organ',reference:api.reference()
   });
-  let sync, syncedLocal, remoteSoloMeter;
+  let sync, openSync, syncedLocal, remoteSoloMeter;
   let settings = defaults(), showing = false, taskSettings, playback, plan, keyboardBus;
   let animation, settingBusy = false, startSerial = 0, playError = '';
   let record, recording, take, recordSerial = 0, recordSections = [];
@@ -41,6 +41,7 @@ export function mount(host, score, conductor, api) {
     master:percent(stored.master)?stored.master:100,
     guide:stored.guide!==false,follow:typeof stored.follow==='boolean'?stored.follow:null,view:stored.view==='system'?'system':'page',
     presentation:stored.presentation==='score'?'score':'progress',
+    syncOutputs:{keyboard:stored.syncOutputs?.keyboard!==false,click:stored.syncOutputs?.click!==false},
     soloMeter:[2,3,4,6].includes(stored.soloMeter)?stored.soloMeter:null
   };
   if(percent(stored.volume)) settings.volume=stored.volume;
@@ -231,7 +232,17 @@ export function mount(host, score, conductor, api) {
     get(name).value=value;
     put(name+'Value',value+'%');
   }
-  function toggleMetro(){settings.click=!settings.click;if(playing())playback.refreshClicks();if(sync?.active())api.metroSoloMix(clickMix());render()}
+  function saveSyncOutputs(){
+    if(!sync?.active())return;
+    preferences.syncOutputs={keyboard:settings.keyboard,click:settings.click};
+    saveControls();
+  }
+  function toggleMetro(){
+    settings.click=!settings.click;
+    if(playing())playback.refreshClicks();
+    if(sync?.active())api.metroSoloMix(clickMix());
+    saveSyncOutputs();render();
+  }
   get('syncClick').onchange=toggleMetro;
   get('syncVoice').onchange=()=>{if(playing())playback.refreshClicks();saveControls()};
   get('master').oninput=event=>{
@@ -578,7 +589,7 @@ export function mount(host, score, conductor, api) {
     else render();
   };
   get('loop').onchange=()=>{settings.loop=get('loop').checked;changePlan()};
-  get('keyboard').onchange=()=>{settings.keyboard=get('keyboard').checked;updateKeyboard()};
+  get('keyboard').onchange=()=>{settings.keyboard=get('keyboard').checked;updateKeyboard();saveSyncOutputs()};
   get('volume').oninput=()=>{settings.volume=Number(get('volume').value);setFader('volume',settings.volume);saveControls();updateKeyboard()};
   act('defaults',()=>{
     const {mode,categories,reference}=settings;
@@ -1083,7 +1094,7 @@ export function mount(host, score, conductor, api) {
     }
     const testVoices=new Set();
     const adapter={
-      revision:score.revision,
+      revision:score.revision, makeQR:(...args)=>api.learning.makeQR(...args),
       playing:()=>playing()||metroSoloRunning,
       paint:render, audioAt:api.audioAt,audioClock:api.clock,audioRunning:api.audioRunning,
       async enable(){await api.enable(false);prepareOutput()},
@@ -1092,6 +1103,7 @@ export function mount(host, score, conductor, api) {
         if(!showing)choose('all');
         haltLocal();api.metroSoloStop();useScorePractice();
         syncedLocal={...settings};
+        Object.assign(settings,preferences.syncOutputs);
       },
       disconnect(){
         startSerial++;settingBusy=false;
@@ -1168,20 +1180,23 @@ export function mount(host, score, conductor, api) {
       }
     };
     let syncLoading;
-    for(const button of host.querySelectorAll('[data-sync-open]'))button.onclick=async()=>{
+    openSync=async(fragment)=>{
       try{
         syncLoading??=import('./sync.mjs').then(({mountSync})=>{sync=mountSync(host,adapter)});
         await syncLoading;
-        if(host.getClientRects().length)sync.open();
+        if(!host.getClientRects().length)return;
+        if(fragment)await sync.openLink(fragment);
+        else sync.open();
       }catch{
         syncLoading=null;
         alert('同期機能を読み込めませんでした。通常の練習は引き続き利用できます。');
       }
     };
+    for(const button of host.querySelectorAll('[data-sync-open]'))button.onclick=()=>openSync();
   }else for(const button of host.querySelectorAll('[data-sync-open]'))button.hidden=true;
 
   return {
-    capture,describe,restore,leaveTask,leave,render,playing,projectScore,showMetroSolo,showMetroBeat,
+    capture,describe,restore,leaveTask,leave,render,playing,projectScore,showMetroSolo,showMetroBeat,openSync,
     transportBusy:()=>playing()||settingBusy,
     tempo:setTempo,
     mix:setMix,
