@@ -170,6 +170,35 @@ at+=610;tick();assert.equal(state,'closed');assert.match(message,/途切れ/);
 assert.equal(intervals.size,0);
 console.log('PASS ICE completion, partial fallback, automatic and restricted modes, selected pair, no credential in SDP, exchange/ICE timeouts, early hello, missed pongs, high RTT, remeasure, audio gate, loss');
 
+// Quality can change while an untimed, approved settings snapshot is in
+// transit. A snapshot must never start playback or lift the practice gate.
+{
+  const seen=[];
+  session=createPeerSession({role:'follower',iceServers:stun,auto:true,revision:'fixture',now:()=>at,
+    onState:s=>{state=s},onControl:packet=>{seen.push(packet.kind);return false}});
+  await session.answer(offer);
+  const channel=Object.assign(rtc.createDataChannel(),{label:'ultra-tune-control',ordered:true,readyState:'open'});
+  rtc.connectionState='connected';
+  rtc.ondatachannel({channel});
+  const deliver=(type,data={})=>channel.onmessage({data:JSON.stringify({v:1,id:info.id,type,...data})});
+  deliver('hello',{revision:'fixture'});deliver('approve');session.audioReady();
+  deliver('ready',{value:true,quality:'ok'});
+  for(let i=0;i<6;i++){
+    at+=300;tick();
+    const midpoint=at+60+(i===5?32:0);
+    at+=120;deliver('pong',{seq:rtc.ping,t1:midpoint,t2:midpoint});
+    if(i===4)assert(session.ready());
+  }
+  assert.equal(state,'check');
+  deliver('control',{seq:1,data:{kind:'snapshot',data:{}}});
+  assert.deepEqual(seen,['snapshot']);assert(!session.ready());assert.equal(state,'check');
+  deliver('control',{seq:2,data:{kind:'start',data:{}}});
+  assert.deepEqual(seen,['snapshot']);assert.equal(state,'closed');
+  assert.equal(intervals.size,0);
+  console.log('PASS in-flight settings during a precision change, practice still blocked');
+}
+
+
 for(const [forward,back] of [[20,20],[15,25],[10,70]]){
   const clock=new PeerClock();
   let max=0;

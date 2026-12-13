@@ -260,7 +260,9 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     }else if(m.type==='output'&&valid()&&main&&approved){
       onOutputChange?.();
     }else if(m.type==='control'&&valid('seq','data')&&!main&&approved&&audio&&fresh()&&
-      (m.data?.kind==='test'?canProbe(quality()):clock.accurate(received))&&
+      // An untimed settings snapshot may arrive after the clock rating has
+      // changed. The application validates it separately and cannot play it.
+      (m.data?.kind==='snapshot'||(m.data?.kind==='test'?canProbe(quality()):clock.accurate(received)))&&
       Number.isSafeInteger(m.seq)&&m.seq===incoming+1){
       try{
         const reserved=onControl(m.data);
