@@ -109,7 +109,7 @@ export function decodeSignal(code,type){
   return data;
 }
 
-export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,onOutputChange,now=monotonic,iceServers=[],auto=false}){
+export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,onOutputChange,onJoined,onGroup,now=monotonic,iceServers=[],auto=false}){
   let rtc;
   try{rtc=new RTCPeerConnection({iceServers,iceTransportPolicy:'all'})}
   catch{throw Error('端末間通信を開始できません。ブラウザの制限と通信方法の設定を確認してください。')}
@@ -257,6 +257,11 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     }else if(m.type==='ready'&&valid('value','quality')&&connected&&approved&&typeof m.value==='boolean'&&
         ['waiting','missing','poor','check','caution','ok'].includes(m.quality)){
       remoteReady=m.value;remoteQuality=m.quality;
+    }else if(m.type==='joined'&&valid()&&main&&approved){
+      onJoined?.();
+    }else if(m.type==='group'&&valid('count','state')&&!main&&approved&&
+        Number.isSafeInteger(m.count)&&m.count>=2&&m.count<=4&&['waiting','attention','ready'].includes(m.state)){
+      onGroup?.(m.count,m.state);
     }else if(m.type==='output'&&valid()&&main&&approved){
       onOutputChange?.();
     }else if(m.type==='control'&&valid('seq','data')&&!main&&approved&&audio&&fresh()&&
@@ -374,6 +379,9 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
   return {
     offer,answer,accept,close:end,ready,canTest,clock,commit,
     get caution(){return quality()==='caution'||remoteQuality==='caution'},
+    // UI coordination only. These messages cannot reserve, acknowledge or start playback.
+    joined:()=>!main&&approved&&send('joined'),
+    group:(count,state)=>main&&approved&&send('group',{count,state}),
     outputChanged(){if(!main&&approved)send('output')},
     sessionTime:()=>now()+(main?0:clock.offset),
     localTime:at=>at-(main?0:clock.offset),

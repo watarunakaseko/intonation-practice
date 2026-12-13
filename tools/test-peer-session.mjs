@@ -130,7 +130,11 @@ for(const [type,path] of [['host','端末候補'],['srflx','NAT越え'],['relay'
 rtc.sctp={transport:{iceTransport:{getSelectedCandidatePair:()=>({local:{type:'host'},remote:{type:'host'}})}}};
 rtc.oniceconnectionstatechange();
 assert.match(session.path,/端末候補/);
+assert(!session.group(2,'ready'));
 session.approve();session.audioReady();
+assert(!session.joined()&&session.group(2,'waiting'));
+receive('joined');
+assert(!session.ready(),'Admission notification must not authorize playback');
 assert.equal(state,'measuring');
 function sample(rtt,enabled=true,offset=0,quality='ok'){
   at+=400;tick();
@@ -173,15 +177,23 @@ console.log('PASS ICE completion, partial fallback, automatic and restricted mod
 // Quality can change while an untimed, approved settings snapshot is in
 // transit. A snapshot must never start playback or lift the practice gate.
 {
-  const seen=[];
+  const seen=[],groups=[];
   session=createPeerSession({role:'follower',iceServers:stun,auto:true,revision:'fixture',now:()=>at,
+    onGroup:(count,state)=>groups.push([count,state]),
     onState:s=>{state=s},onControl:packet=>{seen.push(packet.kind);return false}});
   await session.answer(offer);
   const channel=Object.assign(rtc.createDataChannel(),{label:'ultra-tune-control',ordered:true,readyState:'open'});
   rtc.connectionState='connected';
   rtc.ondatachannel({channel});
   const deliver=(type,data={})=>channel.onmessage({data:JSON.stringify({v:1,id:info.id,type,...data})});
-  deliver('hello',{revision:'fixture'});deliver('approve');session.audioReady();
+  deliver('hello',{revision:'fixture'});
+  assert(!session.joined(),'An unapproved peer cannot signal admission');
+  deliver('approve');session.audioReady();
+  assert(!session.group(2,'ready'),'A participant cannot broadcast group state');
+  deliver('group',{count:2,state:'waiting'});
+  deliver('group',{count:4,state:'ready'});
+  assert.deepEqual(groups,[[2,'waiting'],[4,'ready']]);
+  assert(!session.ready()&&!session.canTest(),'Group status must not override clock or audio checks');
   deliver('ready',{value:true,quality:'ok'});
   for(let i=0;i<6;i++){
     at+=300;tick();
@@ -190,6 +202,8 @@ console.log('PASS ICE completion, partial fallback, automatic and restricted mod
     if(i===4)assert(session.ready());
   }
   assert.equal(state,'check');
+  deliver('group',{count:3,state:'ready'});
+  assert(!session.ready()&&session.canTest());
   deliver('control',{seq:1,data:{kind:'snapshot',data:{}}});
   assert.deepEqual(seen,['snapshot']);assert(!session.ready());assert.equal(state,'check');
   deliver('control',{seq:2,data:{kind:'start',data:{}}});
