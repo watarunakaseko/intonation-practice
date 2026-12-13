@@ -551,14 +551,6 @@ async function loopbackTest(modulePath){
     await guest.waitForFunction(()=>document.querySelector('[data-b=soloToggle]').getAttribute('aria-pressed')==='true');
     assert.equal(await b(guest,'soloMeter').inputValue(),'3');
     await b(main,'soloToggle').click();await status(main,'同期完了');await status(guest,'同期完了');
-    await open(guest);
-    await guest.evaluate(()=>syncAudio.context.suspend());
-    await status(main,'音チェック');await status(guest,'音チェック');
-    await guest.getByText('この端末の音声は未有効化',{exact:false}).waitFor();
-    await sync(guest,'audio').click();
-    await status(main,'同期完了');await status(guest,'同期完了');
-    await close(guest);
-    console.log('PASS suspended audio advertised as unready and re-enabled by tap');
     await Promise.all([clear(main),clear(guest)]);
     await b(main,'play').click();await status(main,'再生中');await status(guest,'再生中');
     // Start the late-join observation after the original count-in has finished.
@@ -642,6 +634,16 @@ async function loopbackTest(modulePath){
     await status(guest2,'切断');await status(main,'再生中');await status(guest,'再生中');
     await b(main,'soloToggle').click();await status(main,'同期完了');await status(guest,'同期完了');
     console.log('PASS camera QR frames decoded in both directions, permission fallback, cancellation, 4 devices, late score/solo phase, and isolated departures: '+scoreDelta.toFixed(2)+' / '+soloDelta.toFixed(2)+' ms');
+    // Suspending a device can change output latency. Test uninterrupted
+    // joins first, then require a warning to hold the next setup open.
+    await open(guest);
+    await guest.evaluate(()=>syncAudio.context.suspend());
+    await status(main,'音チェック');await status(guest,'音チェック');
+    await guest.getByText('この端末の音声は未有効化',{exact:false}).waitFor();
+    await sync(guest,'audio').click();
+    await status(main,'同期完了');await status(guest,'同期完了');
+    await close(guest);
+    console.log('PASS suspended audio advertised as unready and re-enabled by tap');
     if(native)await guest.locator('[data-sync-stop]:visible').click();
     else{
       await open(main);await status(main,'同期完了');
@@ -652,6 +654,13 @@ async function loopbackTest(modulePath){
       await sync(main,'input').fill(await waitValue(guest2,'output'));
       await sync(main,'accept').click();await sync(main,'approve').click();
       await status(guest2,'同期完了');
+      await guest.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+      await main.waitForTimeout(2000);
+      for(const p of [main,guest2]){
+        assert(await dialog(p).isVisible());
+        assert.match(await trigger(p).textContent(),/注意/);
+      }
+      console.log('PASS output change on another device prevents automatic closing');
       await Promise.all([clear(main),clear(guest),clear(guest2)]);
       skipAckFrom=guest2;
       await close(main);await b(main,'play').click();
