@@ -120,8 +120,8 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
   let lastRequest=-Infinity, proposed=0, awaiting=0, remoteQuality='waiting', measuringSince=0, unreadySince=null;
   let deadline=initial+invitationMs, exchanged=false, path='', gathering='', cancelGather, pendingSince=null;
   const hasTurn=iceServers.some(server=>/^turns?:/i.test(server.urls));
-  const connectionError='端末間通信を確立できません。応答を返したか確認し、新しいQRで接続し直してください。'+
-    '回線の制限やNATが原因の場合は、許可された同じWi-Fiを使うか、管理者に相談してください。';
+  const connectionError='端末間通信を確立できません。応答用QRをホストで読み取ったか確認してください。'+
+    '回線の制限やNATの影響が考えられます。許可された回線を使うか管理者に相談してください。';
   function checkRemote(sdp){
     const mode=signalMode(sdp);
     // A remote allocation is usable without owning a local TURN account.
@@ -206,10 +206,10 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     if(at-initial>sessionMs)return end('セッションの有効期限が切れました。');
     if(!connected){
       if(pendingSince!==null&&at-pendingSince>15000)return end('接続情報を準備できません。通信方法を確認し、接続をやり直してください。');
-      if(at>=deadline)end(exchanged?connectionError:'接続情報の交換が完了しませんでした。新しいQRでやり直してください。');
+      if(at>=deadline)end(exchanged?connectionError:'接続情報の交換が完了しませんでした。');
       return;
     }
-    if(!approved&&at>=deadline)return end('承認待ちの時間を超えました。新しいQRで接続してください。');
+    if(!approved&&at>=deadline)return end('承認待ちの時間を超えました。');
     if(approved){
       if(ready())unreadySince=null;
       // A bad estimate does not invalidate a live, authenticated channel.

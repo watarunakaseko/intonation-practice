@@ -10,7 +10,7 @@ const delayKey='ut-basics-output-delay';
 const statusLabel={
   idle:'未接続',connecting:'接続中',approval:'接続承認待ち',joining:'合流を確認中',preparing:'音声の準備が必要です',
   measuring:'時間差を測定中',missing:'時間差を測定できません',poor:'同期精度が不足しています',
-  timeout:'時間差の測定が時間切れです',check:'同期精度不足（練習は保留）',ready:'同期完了',unstable:'通信不安定',closed:'切断'
+  timeout:'時間差の測定が時間切れです',check:'同期精度不足（練習は保留）',ready:'同期完了',unstable:'通信不安定',closed:'切断',failed:'接続できませんでした'
 };
 const clampDelay=value=>Math.max(-150,Math.min(150,Math.round(Number(value)||0)));
 
@@ -353,7 +353,7 @@ export function mountSync(host, adapter){
     const summary=adding?'追加中':state;
     const label=active?'端末間同期 · '+summary+(count?' '+count+'台':'')+
       (caution?'・注意':'')+(departure?'・離脱あり':''):
-      stage==='closed'?'端末間同期 · 切断':'端末間同期（試験運用）';
+      stage==='failed'?'端末間同期 · 接続失敗':stage==='closed'?'端末間同期 · 切断':'端末間同期（試験運用）';
     for(const node of triggers)if(node.textContent!==label)node.textContent=label;
     for(const node of stops)node.hidden=!active;
     for(const name of ['main','follower'])get(name).hidden=active||Boolean(invitation||returnSignal);
@@ -399,7 +399,7 @@ export function mountSync(host, adapter){
     get('clearAuto').hidden=!sound.value;
     get('clearAuto').disabled=get('delay').disabled=calibrating||adapter.playing()||busy();
 
-    write('detail',[notice,retryRole?'通信が終了したため、新しい接続用QR・リンク・コードでつなぎ直してください。':'',detail].filter(Boolean).join(' '));
+    write('detail',[notice,retryRole?'新しいQR・リンク・コードでつなぎ直してください。':'',detail].filter(Boolean).join(' '));
   }
 
   function clearInvitation(){
@@ -409,7 +409,7 @@ export function mountSync(host, adapter){
   function clearRequest(){
     requestUntil=0;write('response','');
   }
-  function disconnect(message='接続を解除しました。',retry=null){
+  function disconnect(message='接続を解除しました。',retry=null,failed=false){
     if(!role)return;
     const links=[...members,candidate,guest].filter(Boolean);
     setReturnTarget();departure=false;retryRole=retry;checkingUntil=0;clearRequest();
@@ -421,16 +421,16 @@ export function mountSync(host, adapter){
     clearCredentials();clearInvitation();camera.stop();get('exchange').open=false;
     for(const entry of links)entry.peer.close(message);
     adapter.disconnect();
-    stage='closed';notice=message;detail='';paint();adapter.paint();
+    stage=failed?'failed':'closed';notice=message;detail='';paint();adapter.paint();
     if(dialog.open)dialog.scrollTop=0;
   }
   function closed(entry,message){
     setReturnTarget();
     const retry=entry.cancelled?null:role;
-    if(!entry.cancelled&&!entry.joined)message='接続できませんでした。'+message;
-    if(entry===guest)return disconnect(message,retry);
+    if(entry===guest)return disconnect(message,retry,!entry.joined);
     if(entry===candidate){
-      if(!members.size)return disconnect(message,retry);
+      if(!members.size)return disconnect(message,retry,true);
+      if(retry)message='追加接続に失敗しました。'+message;
       retryRole=retry;
       candidate=null;clearInvitation();camera.stop();working=false;
       if(pending?.joining===entry)pending=null;
@@ -574,7 +574,7 @@ export function mountSync(host, adapter){
     }catch(error){
       if(entry&&entry===candidate)entry.peer.close(error.message);
       else if(!entry){
-        if(!members.size)disconnect(error.message,'main');
+        if(!members.size)disconnect(error.message,'main',true);
         else{notice=error.message;paint()}
       }
     }finally{if(entry===candidate){working=false;paint()}}
@@ -599,7 +599,7 @@ export function mountSync(host, adapter){
         }
       }
     }catch(error){
-      if(role)disconnect(error.message,roleName);
+      if(role)disconnect(error.message,roleName,true);
       else{notice=error.message;if(dialog.open)dialog.scrollTop=0}
     }finally{paint()}
   }

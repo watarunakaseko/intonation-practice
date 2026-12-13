@@ -547,8 +547,8 @@ async function loopbackTest(modulePath){
           pc.iceConnectionState='failed';pc.oniceconnectionstatechange();
         });
         await fail();
-        await status(p,'切断');
-        assert.match(await sync(p,'detail').textContent(),/接続できませんでした/);
+        await status(p,'接続できませんでした');
+        assert.match(await sync(p,'detail').textContent(),/新しいQR/);
         await sync(p,'retry').click();
         await status(p,'接続中');
         if(p===main)await waitValue(p,'output');
