@@ -899,7 +899,8 @@ def check_review(base, model, paths, data_changed=False):
         raise ValueError("Review dataPractices or technology for changes to inputs, storage or communication")
     if any(path.startswith("basics/") and path.endswith((".mjs", ".json")) for path in paths) and not changed:
         raise ValueError("Review the affected ULTRA BASICS chapter in basicsGuide")
-    sync_paths = {"basics/sync.mjs", "learning/peer-session.mjs", "learning/sync-links.mjs",
+    sync_paths = {"basics/sync.mjs", "basics/output-timing.mjs", "basics/calibration.mjs",
+                  "learning/peer-session.mjs", "learning/sync-links.mjs",
                   "learning/qr-camera.mjs", "learning/qr-worker.js", "learning/vendor/jsQR.js"}
     if sync_paths.intersection(paths) and not changed.intersection({"sync", "technology"}):
         raise ValueError("Update the sync or technology chapter for the connection change")
