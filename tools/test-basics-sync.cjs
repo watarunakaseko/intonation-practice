@@ -203,7 +203,7 @@ async function loopbackTest(modulePath){
       });
       await context.addInitScript(()=>{
         navigator.mediaDevices.getUserMedia=async constraints=>{
-          if(constraints.audio!==false)throw Error('Camera requested audio');
+          if(constraints.audio!==false){window.micRequested=true;throw Error('Camera requested audio')}
           if(!window.qrTestFrame)throw new DOMException('Camera denied for test','NotAllowedError');
           const canvas=document.createElement('canvas');
           const image=new Image();image.src=window.qrTestFrame;await image.decode();
@@ -277,6 +277,7 @@ async function loopbackTest(modulePath){
       try{
         await sync(p,'progress').getByText('同期準備完了',{exact:false}).waitFor({timeout:9000});
         assert(await dialog(p).isVisible());
+        assert(!await p.evaluate(()=>window.micRequested));
         await p.locator('.basics-sync').waitFor({state:'hidden',timeout:10000});
         assert((await trigger(p).textContent()).includes(count+'台'));
         assert(await b(p,'practice').isVisible());
@@ -355,7 +356,8 @@ async function loopbackTest(modulePath){
       assert(await sync(guest,'audio').isHidden());
       await sync(main,'approve').click();
       await status(main,'同期完了');await status(guest,'同期完了');
-      assert.equal(await sync(main,'steps').locator('[data-status="完了"]').count(),5);
+      await sync(main,'progress').getByText('練習を開始できます',{exact:false}).waitFor();
+      assert.equal(await sync(main,'steps').locator('[data-status="完了"]').count(),4);
       await sync(main,'measure').click();
       await status(main,'時間差を測定中');await status(guest,'時間差を測定中');
       assert(await sync(main,'test').isDisabled());
@@ -376,7 +378,8 @@ async function loopbackTest(modulePath){
       await sync(guest,'input').fill('invalid');
       await sync(guest,'accept').click();
       await guest.getByText('接続コードを確認してください。',{exact:false}).waitFor();
-      await sync(guest,'input').fill(offer);await sync(guest,'accept').click();
+      assert(await sync(guest,'retry').isVisible());
+      await sync(guest,'input').fill(offer);await sync(guest,'retry').click();
       await guest.waitForFunction(()=>document.querySelector('[data-sync=output]').value.startsWith('UT1.'));
       const answer=await sync(guest,'output').inputValue();
       if(!native)for(const p of [main,guest])assert.deepEqual(await p.evaluate(()=>syncAudio.connections.at(-1).servers),[]);
@@ -404,12 +407,22 @@ async function loopbackTest(modulePath){
       await sync(main,'scan').click();
       if(diagnostics){
         for(const p of [main,guest]){
-          await status(p,'音チェック（練習は保留）');
+          await status(p,'同期精度不足（練習は保留）');
           assert(await b(p,'play').isDisabled());
-          assert.equal(await sync(p,'steps').locator('[aria-current]').textContent(),'音チェック');
+          assert.equal(await sync(p,'steps').locator('[aria-current]').textContent(),'時間差の測定・補正');
         }
-        assert(await sync(main,'test').isEnabled());
-        await sync(main,'test').click();
+        for(const p of [main,guest]){
+          assert.equal(await sync(p,'steps').locator('li').count(),4);
+          assert(await sync(p,'return').isHidden());
+          assert(await sync(p,'measure').isEnabled());
+          assert(!await p.evaluate(()=>window.micRequested));
+          await sync(p,'measure').click();
+          for(const q of [main,guest])await status(q,'時間差を測定中');
+          for(const q of [main,guest])await status(q,'同期精度不足（練習は保留）');
+        }
+        assert(await sync(guest,'test').isEnabled());
+        await guest.waitForTimeout(1100);
+        await sync(guest,'test').click();
         for(const p of [main,guest]){
           await p.waitForFunction(()=>syncAudio.events.filter(e=>e.kind==='click').length===4);
           assert(await b(p,'play').isDisabled());
@@ -421,8 +434,29 @@ async function loopbackTest(modulePath){
         for(const page of [main,guest]){
           assert(await dialog(page).isVisible()&&(await trigger(page).textContent()).includes('注意'));
         }
+        for(const p of [main,guest]){
+          await sync(p,'return').waitFor();
+          assert.match(await sync(p,'progress').textContent(),/同期準備完了.*練習を開始できます/);
+          assert.match(await sync(p,'quality').textContent(),/発音がずれる/);
+          assert.equal(await p.evaluate(()=>syncAudio.connections.length),1);
+          assert(!await p.evaluate(()=>window.micRequested));
+          assert(await sync(p,'measure').isEnabled()&&await sync(p,'test').isEnabled());
+          assert(await sync(p,'calibrate').isHidden());
+          if(process.env.UT_SYNC_SCREEN)await p.screenshot({path:'../attention198-'+p.viewportSize().width+'.png'});
+          await sync(p,'return').click();
+          assert(await dialog(p).isHidden()&&(await trigger(p).textContent()).includes('注意'));
+        }
+        const count=pings.get(guest);
+        await b(main,'play').click();
+        for(const p of [main,guest])await status(p,'再生中');
+        await main.waitForTimeout(1400);
+        assert(pings.get(guest)>count);
+        await b(main,'play').click();
+        for(const p of [main,guest]){await status(p,'同期完了');await open(p)}
         forceCaution=false;
-        await sync(main,'progress').getByText('同期準備完了',{exact:false}).waitFor();
+        await main.waitForTimeout(2500);
+        for(const p of [main,guest])assert(await dialog(p).isVisible());
+        await sync(main,'advanced').locator('summary').click();
         console.log('PASS check-only reservation before admission, practice blocked, automatic recovery');
         await sync(main,'calibrate').click();
         await sync(main,'result').getByText('マイクを利用できません。',{exact:false}).waitFor();
@@ -456,7 +490,12 @@ async function loopbackTest(modulePath){
         });
         await sync(main,'calibrate').click();
         await main.waitForTimeout(2350);
-        assert(await dialog(main).isVisible()&&await dialog(guest).isVisible());
+        for(const p of [main,guest]){
+          assert(await dialog(p).isVisible());
+          await status(p,'実音を測定中');
+          assert.equal(await sync(p,'steps').locator('[data-status="完了"]').count(),4);
+          assert(await sync(p,'measure').isHidden());
+        }
         await main.waitForFunction(()=>document.querySelector('[data-sync=calibrate]').textContent!=='測定を中止');
         const result=await sync(main,'result').textContent();
         assert.match(result,/ホストに .24 ms を適用/);
@@ -464,11 +503,22 @@ async function loopbackTest(modulePath){
         const probes=await guest.evaluate(()=>syncAudio.events.filter(e=>Math.abs(e.node.buffer?.duration-.024)<.0001).length);
         assert([8,12,16].includes(probes));
         assert(!await main.evaluate(()=>localStorage.getItem('ut-basics-output-delay')));
-        await Promise.all([returned(main,2),returned(guest,2)]);
-        await open(main);
+        await main.waitForTimeout(2000);
+        for(const p of [main,guest])assert(await dialog(p).isVisible());
+        await sync(guest,'measure').click();
+        for(const p of [main,guest])await status(p,'時間差を測定中');
+        for(const p of [main,guest])await status(p,'同期完了');
+        await close(main);await open(main);
         assert.equal(await sync(main,'result').textContent(),result);
         await main.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
         assert.match(await sync(main,'result').textContent(),/変わりました/);
+        for(const p of [main,guest]){
+          if(!await sync(p,'delay').isVisible())await sync(p,'advanced').locator('summary').click();
+          await sync(p,'delay').fill('8');await sync(p,'delay').press('Tab');
+          await sync(p,'return').click();await open(p);
+          assert.equal(await sync(p,'delay').inputValue(),'8');
+          assert.equal(await p.evaluate(()=>localStorage.getItem('ut-basics-output-delay')),'8');
+        }
         assert.deepEqual(errors,[]);
         console.log('PASS microphone denial, synthetic MediaStream, worklet, two rounds, release and route reset',result);
         return;
@@ -488,6 +538,24 @@ async function loopbackTest(modulePath){
       }
       await sync(main,'close').click();
       await status(guest,'切断');
+      // Closed ICE transports need a fresh offer. Retry must preserve roles.
+      await sync(main,'main').click();await waitValue(main,'output');
+      await sync(guest,'retry').click();
+      for(const p of [main,guest]){
+        const fail=()=>p.evaluate(()=>{
+          const pc=syncAudio.connections.at(-1);
+          pc.iceConnectionState='failed';pc.oniceconnectionstatechange();
+        });
+        await fail();
+        await status(p,'切断');
+        assert.match(await sync(p,'detail').textContent(),/接続できませんでした/);
+        await sync(p,'retry').click();
+        await status(p,'接続中');
+        if(p===main)await waitValue(p,'output');
+        else assert(await sync(p,'scan').isVisible());
+        await sync(p,'close').click();
+      }
+      console.log('PASS failed ICE retry for both roles with fresh connection information');
       assert((await trigger(guest).textContent()).includes('切断'));
       await close(main);
       await close(guest);
@@ -618,7 +686,7 @@ async function loopbackTest(modulePath){
       assert.equal((await events(client,'speech')).length,0);
       const count=label==='score'?3:4;
       if(!fixedLatency)await main.waitForFunction(()=>
-        document.querySelector('[data-sync=progress]').textContent.includes('同期準備完了')||
+        document.querySelector('[data-sync=progress]').textContent.includes('練習画面に戻ります')||
         document.querySelector('[data-sync=result]').textContent.includes('出力先や補正が変わりました'));
       if(!fixedLatency&&(await sync(main,'result').textContent()).includes('出力先や補正が変わりました')){
         await main.waitForTimeout(2000);
@@ -663,7 +731,7 @@ async function loopbackTest(modulePath){
     // joins first, then require a warning to hold the next setup open.
     await open(guest);
     await guest.evaluate(()=>syncAudio.context.suspend());
-    await status(main,'音チェック');await status(guest,'音チェック');
+    await status(main,'音声の準備が必要です');await status(guest,'音声の準備が必要です');
     await guest.getByText('この端末の音声は未有効化',{exact:false}).waitFor();
     await sync(guest,'audio').click();
     await status(main,'同期完了');await status(guest,'同期完了');

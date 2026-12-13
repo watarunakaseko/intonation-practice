@@ -239,5 +239,8 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
 .basics-sync li[data-status="完了"]::before { content:"✓ "; }
 .basics-sync li[aria-current="step"] { border:2px solid currentColor; font-weight:bold; }
 .basics-sync li[aria-current="step"]::before { content:"▶ "; }
+.basics-sync [data-sync="return"]:not([hidden]) { display:block; width:100%; margin-block:.6rem; }
+.basics-sync [data-sync="checkPanel"] .basics-actions { flex-wrap:wrap; gap:.5rem; }
+.basics-sync [data-sync="clock"] { font-size:.875rem; }
 .basics-sync [data-sync="progress"] { font-weight:650; }
 .basics-sync [data-sync="detail"] { overflow-wrap:anywhere; }
