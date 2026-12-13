@@ -41,9 +41,10 @@ globalThis.RTCPeerConnection=class extends EventTarget{
   close(){this.closed=true}
 };
 let state,message;
+const requests=[];
 function make(iceServers=direct,role='main',auto=false){
   state='connecting';message='';
-  return createPeerSession({role,iceServers,auto,revision:'fixture',now:()=>at,onState:(s,msg)=>{state=s;message=msg}});
+  return createPeerSession({role,iceServers,auto,onRequest:action=>requests.push(action),revision:'fixture',now:()=>at,onState:(s,msg)=>{state=s;message=msg}});
 }
 let session=make(turn);
 rtc.iceGatheringState='gathering';
@@ -111,6 +112,14 @@ await accepted();
 at+=19000;tick();assert.equal(state,'connecting');
 assert.equal(session.clock.samples.length,0);
 at+=1001;tick();assert.equal(state,'closed');assert.match(message,/NAT/);
+for(const [approved,action] of [[false,'test'],[true,'start']]){
+  const receiveRequest=await accepted();
+  receiveRequest('hello',{revision:'fixture'});
+  rtc.connectionState='connected';rtc.channel.readyState='open';rtc.channel.onopen();
+  if(approved)session.approve();
+  receiveRequest('request',{action});
+  assert.equal(state,'closed');assert.deepEqual(requests,[]);
+}
 const receive=await accepted();
 receive('hello',{revision:'fixture'});
 assert.equal(state,'connecting');
@@ -133,6 +142,11 @@ assert.match(session.path,/端末候補/);
 assert(!session.group(2,'ready'));
 session.approve();session.audioReady();
 assert(!session.joined()&&session.group(2,'waiting'));
+assert(!session.request('test'));
+receive('request',{action:'test'});
+receive('request',{action:'test'});
+assert.deepEqual(requests,['test']);
+assert(!session.ready());
 receive('joined');
 assert(!session.ready(),'Admission notification must not authorize playback');
 assert.equal(state,'measuring');
@@ -147,7 +161,11 @@ function sample(rtt,enabled=true,offset=0,quality='ok'){
 }
 for(let i=0;i<21;i++)sample(null);
 assert.equal(state,'missing');assert(!session.ready());
-session.remeasure();
+for(let i=0;i<135;i++)sample(null);
+assert.equal(state,'timeout');assert(!session.ready());
+assert(!rtc.closed&&session.remeasure());
+assert.equal(state,'measuring');
+console.log('PASS measurement timeout allows remeasurement without replacing a healthy peer');
 for(let i=0;i<17;i++)sample(160);
 assert.equal(state,'ready');assert(session.ready()&&session.caution);
 assert(session.clock.lead>.9);

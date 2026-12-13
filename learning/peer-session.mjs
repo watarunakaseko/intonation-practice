@@ -109,7 +109,7 @@ export function decodeSignal(code,type){
   return data;
 }
 
-export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,onOutputChange,onJoined,onGroup,now=monotonic,iceServers=[],auto=false}){
+export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,onOutputChange,onJoined,onGroup,onRequest,now=monotonic,iceServers=[],auto=false}){
   let rtc;
   try{rtc=new RTCPeerConnection({iceServers,iceTransportPolicy:'all'})}
   catch{throw Error('端末間通信を開始できません。ブラウザの制限と通信方法の設定を確認してください。')}
@@ -117,11 +117,11 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
   const initial=now(), pings=new Map();
   let channel, id=main?token():null, approved=false, audio=false, remoteReady=false;
   let connected=false, closed=false, last=0, latestPing=0, serial=0, incoming=0, sequence=0, timer;
-  let proposed=0, awaiting=0, remoteQuality='waiting', measuringSince=0, unreadySince=null;
+  let lastRequest=-Infinity, proposed=0, awaiting=0, remoteQuality='waiting', measuringSince=0, unreadySince=null;
   let deadline=initial+invitationMs, exchanged=false, path='', gathering='', cancelGather, pendingSince=null;
   const hasTurn=iceServers.some(server=>/^turns?:/i.test(server.urls));
-  const connectionError='端末間通信を確立できません。応答を返したか確認し、新しいQRで接続し直してください。'+
-    '回線の制限やNATが原因の場合は、許可された同じWi-Fiを使うか、管理者に相談してください。';
+  const connectionError='端末間通信を確立できません。応答用QRをホストで読み取ったか確認してください。'+
+    '回線の制限やNATの影響が考えられます。許可された回線を使うか管理者に相談してください。';
   function checkRemote(sdp){
     const mode=signalMode(sdp);
     // A remote allocation is usable without owning a local TURN account.
@@ -193,6 +193,7 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     if(!approved)return status(connected?'approval':'connecting');
     if(!fresh())return status('unstable');
     const estimates=[quality(),remoteQuality];
+    if(unreadySince!==null&&now()-unreadySince>=60000&&estimates.some(q=>!stable(q)))return status('timeout');
     if(estimates.includes('missing'))return status('missing');
     if(estimates.includes('poor'))return status('poor');
     if(estimates.includes('waiting'))return status('measuring');
@@ -205,15 +206,15 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     if(at-initial>sessionMs)return end('セッションの有効期限が切れました。');
     if(!connected){
       if(pendingSince!==null&&at-pendingSince>15000)return end('接続情報を準備できません。通信方法を確認し、接続をやり直してください。');
-      if(at>=deadline)end(exchanged?connectionError:'接続情報の交換が完了しませんでした。新しいQRでやり直してください。');
+      if(at>=deadline)end(exchanged?connectionError:'接続情報の交換が完了しませんでした。');
       return;
     }
-    if(!approved&&at>=deadline)return end('承認待ちの時間を超えました。新しいQRで接続してください。');
+    if(!approved&&at>=deadline)return end('承認待ちの時間を超えました。');
     if(approved){
       if(ready())unreadySince=null;
-      else if(at-(unreadySince??=at)>=60000)
-        return end(state==='preparing'?'音声の準備が完了しません。音声を確認して再接続してください。':
-          '時間差の測定または同期精度の確認が完了しません。回線を確認して再接続してください。');
+      // A bad estimate does not invalidate a live, authenticated channel.
+      // Keep heartbeats and recovery active until disconnect or session expiry.
+      else unreadySince??=at;
     }
     if(at-last>timeoutMs)return end('通信が途切れたため、同期を停止しました。',false);
     if(at-latestPing>=(approved&&clock.samples.length<7?200:heartbeatMs)){
@@ -246,6 +247,12 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
       remoteHello=true;handshake();return;
     }else if(m.type==='approve'&&valid()&&!main&&connected&&!approved){
       approved=true;measure();
+    }else if(m.type==='request'&&valid('action')&&main&&approved&&['measure','test'].includes(m.action)){
+      // Only the host may initiate reservations. Ignore duplicate or stale requests.
+      if(fresh()&&received-lastRequest>=1000){
+        lastRequest=received;
+        onRequest?.(m.action);
+      }
     }else if(m.type==='measure'&&valid()&&!main&&approved&&!proposed){
       measure();
     }else if(m.type==='ping'&&valid('seq')&&connected&&Number.isSafeInteger(m.seq)&&m.seq>0){
@@ -260,7 +267,7 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     }else if(m.type==='joined'&&valid()&&main&&approved){
       onJoined?.();
     }else if(m.type==='group'&&valid('count','state')&&!main&&approved&&
-        Number.isSafeInteger(m.count)&&m.count>=2&&m.count<=4&&['waiting','attention','ready'].includes(m.state)){
+        Number.isSafeInteger(m.count)&&m.count>=2&&m.count<=4&&['waiting','calibrating','attention','ready'].includes(m.state)){
       onGroup?.(m.count,m.state);
     }else if(m.type==='output'&&valid()&&main&&approved){
       onOutputChange?.();
@@ -386,7 +393,11 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     sessionTime:()=>now()+(main?0:clock.offset),
     localTime:at=>at-(main?0:clock.offset),
     approve(){if(main&&connected&&!approved){approved=true;send('approve');measure()}},
-    remeasure(){if(main&&approved&&!awaiting&&send('measure'))measure()},
+    request(action){return !main&&approved&&fresh()&&['measure','test'].includes(action)&&send('request',{action})},
+    remeasure(){
+      if(!main||!approved||awaiting||!fresh()||!send('measure'))return false;
+      measure();return true;
+    },
     get path(){return path},
     get gathering(){return gathering},
     get approved(){return approved},
