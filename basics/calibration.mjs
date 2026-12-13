@@ -3,7 +3,7 @@ import {outputTiming,soundDifference,slots,gap,sweep,trialShift,verifiedShift} f
 // One host microphone and two speakers only. No input data, analysis results
 // or correction values are exchanged. The peer only schedules its own tones.
 export function calibration(adapter,{schedule,eligible,refresh}){
-  let run=null,correction=0,message='',observed=null;
+  let run=null,correction=0,review=false,message='',observed=null;
   const voices=new Set();
   const timing=()=>outputTiming(adapter.audioContext(),performance.now());
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -14,7 +14,7 @@ export function calibration(adapter,{schedule,eligible,refresh}){
     job.capture=null;
   };
   function reset(reason=''){
-    correction=0;message=reason;observed=null;
+    correction=0;review=Boolean(reason);message=reason;observed=null;
     if(run){
       clearTimeout(run.limit);
       run.controller.abort();
@@ -101,7 +101,7 @@ export function calibration(adapter,{schedule,eligible,refresh}){
       message='2台の測定音を4組ずつ比べています。静かにお待ちください。';refresh();
       const before=await round(job,0),trial=trialShift(before);
       if(!trial){
-        if(Math.abs(before)<4){message='測定した差は4 ms未満です。追加補正はしていません。';return}
+        if(Math.abs(before)<4){review=false;message='測定した差は4 ms未満です。追加補正はしていません。';return}
         throw Error('測定した差が自動補正の範囲を超えました。');
       }
       message='試しに補正して、もう一度4組の音を測っています。';refresh();
@@ -112,6 +112,7 @@ export function calibration(adapter,{schedule,eligible,refresh}){
       if(Math.abs(original.lag-timing().lag)>20)throw Error('マイク終了時に出力遅延が変わりました。');
       correction=verifiedShift(before,after);
       if(!correction)throw Error('再測定で十分な改善を確認できません。');
+      review=false;
       message='測定位置での差 '+Math.abs(before).toFixed(1)+' → '+Math.abs(after).toFixed(1)+
         ' ms。ホストに '+(correction>0?'+':'')+correction+' ms を適用しました。出力先を変えたら再測定してください。';
     }catch(error){
@@ -123,6 +124,7 @@ export function calibration(adapter,{schedule,eligible,refresh}){
     }
   }
   return {start,play,reset,timing,
+    get needsReview(){return review&&!run},
     get running(){return Boolean(run)},get value(){return correction},get message(){return message},
     observe(){
       const lag=timing().lag;

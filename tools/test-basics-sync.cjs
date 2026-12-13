@@ -119,7 +119,8 @@ async function loopbackTest(modulePath){
     const errors=[], registered=new Map();
     const native=process.env.UT_SYNC_NATIVE==='1';
     const diagnostics=process.env.UT_SYNC_DIAGNOSTICS==='1';
-    let forceCheck=diagnostics;
+    let forceCheck=diagnostics,forceCaution=false;
+    const pings=new Map();
     let delivery=true, skipAckFrom=null;
     const initialize=async context=>{
       async function deliver(target,action,data){
@@ -133,10 +134,11 @@ async function loopbackTest(modulePath){
           await Promise.all([deliver(from,'attach',target),deliver(target,'attach',from)]);
           await deliver(from,'open');await deliver(target,'open');
         }
-        if(action==='message'&&forceCheck){
+        if(action==='message'&&data.includes('"type":"ping"'))pings.set(page,(pings.get(page)||0)+1);
+        if(action==='message'&&(forceCheck||forceCaution)){
           const packet=JSON.parse(data);
           if(packet.type==='ready'&&['ok','caution'].includes(packet.quality))
-            data=JSON.stringify({...packet,quality:'check'});
+            data=JSON.stringify({...packet,quality:forceCheck?'check':'caution'});
         }
         if(action==='message'&&delivery&&!(page===skipAckFrom&&JSON.parse(data).type==='ack'))
           await deliver(target,'receive',data);
@@ -259,6 +261,23 @@ async function loopbackTest(modulePath){
     const dialog=p=>p.getByRole('dialog',{name:'端末間同期（試験運用）'});
     const open=p=>p.locator('[data-sync-open]:visible').click();
     const close=p=>dialog(p).getByRole('button',{name:'閉じる',exact:true}).click();
+    const trigger=p=>p.locator('[data-b=practice] .basics-actions > [data-sync-open]').first();
+    async function returned(p,count){
+      try{
+        await sync(p,'progress').getByText('同期準備完了',{exact:false}).waitFor({timeout:9000});
+        assert(await dialog(p).isVisible());
+        await p.locator('.basics-sync').waitFor({state:'hidden',timeout:10000});
+        assert((await trigger(p).textContent()).includes(count+'台'));
+        assert(await b(p,'practice').isVisible());
+        assert(await trigger(p).evaluate(el=>{
+          const box=el.getBoundingClientRect();
+          return box.left>=0&&box.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1;
+        }),'The sync button must fit the practice screen');
+      }catch(error){
+        for(const page of new Set([p,main,guest]))console.error('Group:',await trigger(page).textContent(),await sync(page,'result').textContent(),await sync(page,'quality').textContent());
+        throw Error(error.message+' / '+await p.locator('.basics-sync').innerText({timeout:1500}));
+      }
+    }
     async function waitValue(page,name){
       await page.waitForFunction(name=>Boolean(document.querySelector('[data-sync='+name+']')?.value),name);
       return sync(page,name).inputValue();
@@ -384,12 +403,21 @@ async function loopbackTest(modulePath){
           await p.waitForFunction(()=>syncAudio.events.filter(e=>e.kind==='click').length===4);
           assert(await b(p,'play').isDisabled());
         }
-        forceCheck=false;
+        assert(await dialog(main).isVisible()&&await dialog(guest).isVisible());
+        forceCheck=false;forceCaution=true;
         await status(main,'同期完了');await status(guest,'同期完了');
+        await main.waitForTimeout(2000);
+        for(const page of [main,guest]){
+          assert(await dialog(page).isVisible()&&(await trigger(page).textContent()).includes('注意'));
+        }
+        forceCaution=false;
+        await sync(main,'progress').getByText('同期準備完了',{exact:false}).waitFor();
         console.log('PASS check-only reservation before admission, practice blocked, automatic recovery');
         await sync(main,'calibrate').click();
         await sync(main,'result').getByText('マイクを利用できません。',{exact:false}).waitFor();
         assert(await sync(main,'clearAuto').isHidden());
+        await main.waitForTimeout(1800);
+        assert(await dialog(main).isVisible()&&await dialog(guest).isVisible());
         // Inject two identifiable sweeps into a local MediaStream, including
         // 24 ms simulated lag in the first round. No physical microphone.
         await main.evaluate(async()=>{
@@ -416,6 +444,8 @@ async function loopbackTest(modulePath){
           };
         });
         await sync(main,'calibrate').click();
+        await main.waitForTimeout(2350);
+        assert(await dialog(main).isVisible()&&await dialog(guest).isVisible());
         await main.waitForFunction(()=>document.querySelector('[data-sync=calibrate]').textContent!=='測定を中止');
         const result=await sync(main,'result').textContent();
         assert.match(result,/ホストに .24 ms を適用/);
@@ -423,13 +453,22 @@ async function loopbackTest(modulePath){
         const probes=await guest.evaluate(()=>syncAudio.events.filter(e=>Math.abs(e.node.buffer?.duration-.024)<.0001).length);
         assert([8,12,16].includes(probes));
         assert(!await main.evaluate(()=>localStorage.getItem('ut-basics-output-delay')));
+        await Promise.all([returned(main,2),returned(guest,2)]);
+        await open(main);
+        assert.equal(await sync(main,'result').textContent(),result);
         await main.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
         assert.match(await sync(main,'result').textContent(),/変わりました/);
         assert.deepEqual(errors,[]);
         console.log('PASS microphone denial, synthetic MediaStream, worklet, two rounds, release and route reset',result);
         return;
       }
+      await Promise.all([returned(main,2),returned(guest,2)]);
+      const before=pings.get(guest);
+      await Promise.all([open(main),open(guest)]);
+      await main.waitForTimeout(2000);
+      assert(pings.get(guest)>before+1,'Clock sampling must continue');
       for(const p of [main,guest]){
+        assert(await dialog(p).isVisible());
         await status(p,'同期完了');
         assert(await sync(p,'approve').isHidden());
         assert.deepEqual(await p.evaluate(()=>syncAudio.connections[0].servers),[{urls:'stun:stun.cloudflare.com:3478'}]);
@@ -438,6 +477,7 @@ async function loopbackTest(modulePath){
       }
       await sync(main,'close').click();
       await status(guest,'切断');
+      assert((await trigger(guest).textContent()).includes('切断'));
       await close(main);
       await close(guest);
       console.log('PASS default QR pair, scan approval, automatic audio and selected route distinct from candidates');
@@ -452,7 +492,17 @@ async function loopbackTest(modulePath){
     const testDelta=Math.max(...clickA.map((value,i)=>Math.abs(value-clickB[i])));
     assert(testDelta<20,'Scheduled click delta '+testDelta);
     await status(main,'同期完了');await status(guest,'同期完了');
-    await close(main);await close(guest);
+    await sync(main,'progress').getByText('同期準備完了',{exact:false}).waitFor();
+    const guestReturn=returned(guest,2);
+    await sync(main,'invite').click();
+    await waitValue(main,'linkField');
+    await guestReturn;await main.waitForTimeout(600);
+    assert(await dialog(main).isVisible()&&await sync(main,'cancel').isVisible());
+    await sync(main,'cancel').click();
+    await main.waitForTimeout(1850);
+    assert(await dialog(main).isVisible());
+    await close(main);
+    console.log('PASS new invitation supersedes the previous automatic return, cancellation keeps the dialog open');
     await b(main,'keyboard').uncheck();
     await b(guest,'syncClick').uncheck();
     await b(guest,'syncVoice').uncheck();
@@ -531,6 +581,7 @@ async function loopbackTest(modulePath){
       await open(main);await status(main,'再生中');
       await sync(main,'invite').click();
       const invite=await waitValue(main,'linkField');
+      await status(main,'追加端末の準備中');
       const qr=await qrImage(main);
       await sync(main,'invite').click();
       assert(await sync(main,'share').isHidden());
@@ -562,7 +613,9 @@ async function loopbackTest(modulePath){
       assert.equal(await main.evaluate(()=>qrTestTrack.readyState),'ended');
       await status(main,'再生中');await status(client,'再生中');
       assert.equal((await events(client,'speech')).length,0);
-      await close(main);await close(client);
+      const count=label==='score'?3:4;
+      await Promise.all([returned(main,count),returned(client,count)]);
+      assert((await trigger(guest).textContent()).includes(count+'台'));
     }
     await Promise.all([clear(main),clear(guest)]);
     await inviteDuringPlayback(guest2,'score');
@@ -584,6 +637,7 @@ async function loopbackTest(modulePath){
     await main.getByText('サブ端末 3台 接続済み',{exact:false}).waitFor();await close(main);
     await guest3.locator('[data-sync-stop]:visible').click();
     await status(guest3,'切断');await status(main,'再生中');await status(guest2,'再生中');
+    assert.match(await trigger(main).textContent(),/3台.*離脱/);
     await guest2.locator('[data-sync-stop]:visible').click();
     await status(guest2,'切断');await status(main,'再生中');await status(guest,'再生中');
     await b(main,'soloToggle').click();await status(main,'同期完了');await status(guest,'同期完了');
@@ -614,13 +668,14 @@ async function loopbackTest(modulePath){
     assert(!await b(guest,'syncClick').isChecked());
     assert(!await b(guest,'syncVoice').isChecked());
     await Promise.all([clear(main),clear(guest)]);
-    await close(main);await close(guest);
+    await Promise.all([returned(main,2),returned(guest,2)]);
     assert.equal((await events(guest,'keyboard')).length,0,'Reconnection started audio');
     await b(main,'play').click();
     await status(main,'再生中');await status(guest,'再生中');
     if(native)await guest.locator('[data-sync-stop]:visible').click();
     else delivery=false;
     await status(main,'切断');await status(guest,'切断');
+    for(const page of [main,guest])assert.match(await trigger(page).textContent(),/切断/);
     assert(await b(main,'play').isEnabled());assert(await b(guest,'play').isEnabled());
     assert.deepEqual(errors,[]);
     console.log('PASS two browser contexts, approval, clock reservation, split audio, pause/resume and safe stop. Click '+testDelta.toFixed(2)+' ms, keyboard '+Math.abs(startA-startB).toFixed(2)+' ms (browser estimates, '+(native?'native WebRTC':'simulated data link')+')');

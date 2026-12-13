@@ -1,8 +1,8 @@
-import {createPeerSession,networkServers} from '../learning/peer-session.mjs?v=clock196';
+import {createPeerSession,networkServers} from '../learning/peer-session.mjs?v=ready197';
 import {createQrCamera} from '../learning/qr-camera.mjs';
-import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs?v=clock196';
+import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs?v=ready197';
 
-import {calibration} from './calibration.mjs?v=196';
+import {calibration} from './calibration.mjs?v=197';
 import {probeDuration} from './output-timing.mjs?v=196';
 
 const horizon=.36, dispatchAhead=.28, maxGuests=3;
@@ -126,7 +126,16 @@ export function mountSync(host, adapter){
   let candidate, guest, role=null, stage='idle', unlocked=false, working=false, pending=null, applying=false;
   let notice='', detail='', generation=0, delay=0, readyAfter=0, deferredSnapshot=null;
   let invitation=null, returnSignal=null, linkSerial=0, stopReceiving=()=>{};
-  let nextPaint=0;
+  let nextPaint=0,returnEntry=null,returnTimer=null,departure=false;
+  // Only a new invitation/participation arms a return. Reopening a completed
+  // connection or refreshing the clock never arms another one.
+  function cancelReturn(){
+    clearTimeout(returnTimer);returnTimer=null;
+  }
+  function setReturnTarget(entry=null){
+    cancelReturn();
+    returnEntry=dialog.open?entry:null;
+  }
   const clockNow=()=>performance.now()/1000;
   const time=()=>role==='follower'&&guest ? guest.peer.sessionTime()/1000 : clockNow();
   const current=()=>role==='main'?candidate:guest;
@@ -200,7 +209,48 @@ export function mountSync(host, adapter){
     get('turn').open=mode==='turn';
     paint();
   };
-  function progress(entry,main){
+  // Admission is later than clock readiness. During playback the new device
+  // must actually apply its scheduled join before either dialog may close.
+  function groupStatus(){
+    if(role==='follower'){
+      if(guest?.admitted&&!guest.joined&&!busy()&&!applying&&!deferredSnapshot&&ready())
+        guest.joined=guest.peer.joined();
+      return guest?.group??'waiting';
+    }
+    if(!members.size)return 'waiting';
+    const peers=[...members];
+    // Keep UI traffic out of the reservation/commit path. A new participant
+    // is included in the displayed total only after its join is applied.
+    if(applying||reserved()||peers.some(e=>!e.joined))return 'waiting';
+    const state=peers.some(e=>e.peer.caution)||sound.needsReview?'attention':
+      !ready()||sound.running?'waiting':'ready';
+    const key=members.size+':'+state;
+    for(const e of peers){
+      if(e.sentGroup!==key&&e.peer.group(members.size+1,state))e.sentGroup=key;
+    }
+    return state;
+  }
+  function canReturn(group){
+    return returnEntry&&dialog.open&&!document.hidden&&!candidate&&!working&&!applying&&
+      !busy()&&!deferredSnapshot&&!sound.needsReview&&unlocked&&adapter.audioRunning()&&
+      group==='ready'&&ready()&&returnEntry.joined&&!returnEntry.peer.caution&&
+      (role==='main'?members.has(returnEntry):returnEntry===guest);
+  }
+  function updateReturn(group){
+    if(!canReturn(group)){cancelReturn();return}
+    if(returnTimer!==null)return;
+    const target=returnEntry;
+    dialog.scrollTop=0;
+    returnTimer=setTimeout(()=>{
+      if(target!==returnEntry)return;
+      cancelReturn();
+      if(canReturn(groupStatus())){
+        setReturnTarget();
+        dialog.close();
+      }else paint();
+    },1600);
+  }
+  function progress(entry,main,group){
     const state=entry?.state;
     const clock=entry?.peer.clock;
     const admitted=entry&&(main?members.has(entry):entry.admitted);
@@ -228,7 +278,7 @@ export function mountSync(host, adapter){
       preparing:'各端末で音声を有効にしてください。準備が整うと同期できます。',
       ready:admitted?'音声準備完了。':'音声準備完了。練習への合流を待っています。'
     };
-    write('progress',entry?((candidate&&members.size?'追加端末　':'')+help[state]):'');
+    write('progress',returnTimer!==null?'同期準備完了　練習画面に戻ります。':entry?((candidate&&members.size?'追加端末　':'')+help[state]):'');
     const check=main?[...members,candidate].filter(Boolean):[entry].filter(Boolean);
     get('routes').hidden=!check.length;
     write('route',check.map(({peer,state},i)=>{
@@ -240,9 +290,17 @@ export function mountSync(host, adapter){
       `最短往復 ${clock.rtt.toFixed(1)} ms ／ 時刻推定のばらつき ${clock.jitter.toFixed(1)} ms`;
     const caution=check.some(item=>item.peer.caution);
     const testing=check.some(item=>item.state==='check');
-    const quality=check.some(item=>item.state==='poor')?'同期困難':testing?'注意　音チェックのみ':
-      state==='ready'?(caution?'注意　通信の往路と復路で遅れが違うと、音がずれることがあります。':'通常利用可能'):'';
-    const prompt=canTest()?'合奏前に確認音で実際のずれを比べてください。':'';
+    let quality='';
+    if(check.some(item=>item.state==='poor'))quality='同期困難';
+    else if(testing)quality='注意　音チェックのみ';
+    else if(state==='ready'){
+      if(caution)quality='注意　通信の往路と復路で遅れが違うと、音がずれることがあります。';
+      else if(sound.needsReview)quality='注意　出力先と音のずれを確認してください。';
+      else if(group==='attention')quality='注意　ほかの端末の同期状態や出力を確認してください。';
+      else if(group==='waiting'&&!busy())quality='ほかの端末の準備を確認しています。';
+      else quality='通常利用可能';
+    }
+    const prompt=returnTimer===null&&canTest()?'合奏前に確認音で実際のずれを比べてください。':'';
     write('quality',[quality,prompt].filter(Boolean).join('　'));
     write('clock',metrics);
   }
@@ -253,7 +311,9 @@ export function mountSync(host, adapter){
     if(main&&members.size)phase=ready()?'ready':waiting?.state??'preparing';
     else if(main&&phase==='ready')phase='preparing';
     const tracked=entry||waiting||[...members][0];
-    progress(tracked,main);
+    const group=groupStatus();
+    updateReturn(group);
+    progress(tracked,main,group);
     get('network').hidden=Boolean(entry||returnSignal||members.size>=maxGuests);
     get('privacy').hidden=get('network').hidden;
     const mode=get('mode').value;
@@ -262,10 +322,16 @@ export function mountSync(host, adapter){
     get('cancel').hidden=!main||!candidate||!members.size;
     get('measure').hidden=!main||!tracked?.peer.approved||adapter.playing()||busy()||tracked.state==='measuring';
     if(role==='follower'&&phase==='ready'&&!guest.admitted)phase='preparing';
-    const state=sound.running?'実音を測定中':phase==='ready'?(adapter.playing()?'再生中':busy()?'再生予約中':'同期完了'):statusLabel[phase];
+    const adding=main&&candidate&&members.size;
+    const state=adding?'追加端末の準備中':sound.running?'実音を測定中':phase==='ready'?(adapter.playing()?'再生中':busy()?'再生予約中':'同期完了'):statusLabel[phase];
     write('status',state);
-    const caution=phase==='ready'&&(main?[...members]:[guest]).some(e=>e?.peer.caution);
-    const label=active?'端末間同期 · '+state+(caution?'（注意）':''):'端末間同期（試験運用）';
+    const joined=main&&[...members].filter(e=>e.joined).length;
+    const count=main?(joined?joined+1:0):guest?.count;
+    const caution=group==='attention'||sound.needsReview||tracked?.peer.caution;
+    const summary=adding?'追加中':state;
+    const label=active?'端末間同期 · '+summary+(count?' '+count+'台':'')+
+      (caution?'・注意':'')+(departure?'・離脱あり':''):
+      stage==='closed'?'端末間同期 · 切断':'端末間同期（試験運用）';
     for(const node of triggers)if(node.textContent!==label)node.textContent=label;
     for(const node of stops)node.hidden=!active;
     for(const name of ['main','follower'])get(name).hidden=active||Boolean(invitation||returnSignal);
@@ -319,6 +385,7 @@ export function mountSync(host, adapter){
   function disconnect(message='接続を解除しました。'){
     if(!role)return;
     const links=[...members,candidate,guest].filter(Boolean);
+    setReturnTarget();departure=false;
     sound.reset();
     adapter.audioContext()?.removeEventListener?.('sinkchange',outputChanged);
     role=null;candidate=guest=null;members.clear();
@@ -331,6 +398,7 @@ export function mountSync(host, adapter){
     if(dialog.open)dialog.scrollTop=0;
   }
   function closed(entry,message){
+    setReturnTarget();
     if(entry===guest)return disconnect(message);
     if(entry===candidate){
       if(!members.size)return disconnect(message);
@@ -340,6 +408,7 @@ export function mountSync(host, adapter){
       return;
     }
     if(!members.delete(entry))return;
+    departure=true;
     if(sound.value||sound.running)sound.reset('参加端末が変わったため自動補正を解除しました。');
     if(!members.size||pending?.targets.has(entry))return disconnect(message);
     notice=message;paint();adapter.paint();
@@ -354,8 +423,14 @@ export function mountSync(host, adapter){
   }
   function createEntry(iceServers){
     const entry={state:'connecting',accepted:false,admitted:false,signature:''};
-    entry.peer=createPeerSession({role,auto:get('mode').value==='auto',revision:adapter.revision+':clock2',iceServers,
+    entry.peer=createPeerSession({role,auto:get('mode').value==='auto',revision:adapter.revision+':ready3',iceServers,
       onOutputChange:outputChanged,
+      onJoined(){entry.joined=true;paint()},
+      onGroup(count,state){
+        if(entry.count&&count<entry.count)departure=true;
+        if(count>entry.count)departure=false;
+        entry.count=count;entry.group=state;paint();
+      },
       onState(next,message){
         entry.state=next;
         if(next==='closed')return closed(entry,message);
@@ -452,9 +527,10 @@ export function mountSync(host, adapter){
       paint();
       return;
     }
+    setReturnTarget();
     let entry;
     try{
-      entry=createEntry(iceServers??servers());candidate=entry;notice=detail='';working=true;paint();
+      entry=createEntry(iceServers??servers());candidate=entry;setReturnTarget(entry);notice=detail='';working=true;paint();
       const code=await entry.peer.offer();
       if(entry!==candidate)return;
       notice='参加端末で接続用QRを読み取ってください。続いて、ホストで応答用QRを読み取ります。招待は10分間有効です。';
@@ -479,7 +555,7 @@ export function mountSync(host, adapter){
       write('outputLabel',main?'参加端末へ渡す接続コード':'ホストへ戻す応答コード');
       if(main)await invite(iceServers);
       else{
-        guest=createEntry(iceServers);
+        guest=createEntry(iceServers);setReturnTarget(guest);
         if(initial){enableAudio();await accept(initial.code)}
         else{
           notice='接続用QRを読み取るか、接続リンク・コードを入力してください。';
@@ -603,6 +679,7 @@ export function mountSync(host, adapter){
   get('returnCopy').onclick=()=>copy(get('returnField'),'応答をコピーしました。元の端末同期画面に貼り付けてください。');
   async function openLink(fragment){
     const serial=++linkSerial;
+    if(!candidate&&ready())setReturnTarget();
     open();
     if(!role){invitation=null;returnSignal=null;get('returnField').value='';get('returnField').hidden=true;paint()}
     try{
@@ -623,9 +700,11 @@ export function mountSync(host, adapter){
     paint();
   }
   dialog.addEventListener('close',()=>{
+    setReturnTarget();
     if(sound.running){sound.reset('測定を中止しました。');adapter.paint()}
     clearCredentials();camera.stop();linkSerial++;invitation=null;returnSignal=null;get('returnField').value='';get('returnField').hidden=true;
   });
+  get('delay').onfocus=()=>{setReturnTarget();paint()};
   get('delay').onchange=()=>{
     if(adapter.playing()||busy())return;
     delay=clampDelay(get('delay').value);get('delay').value=delay;
@@ -645,7 +724,13 @@ export function mountSync(host, adapter){
   get('clearAuto').onclick=()=>{sound.reset('実音の自動補正を解除しました。');paint()};
   get('close').onclick=()=>disconnect();
   for(const node of stops)node.onclick=()=>disconnect('緊急停止しました。再接続後は手動で開始してください。');
-  function open(){paint();if(!dialog.open)dialog.showModal()}
+  function open(){
+    if(!dialog.open){
+      if(ready()&&!candidate)setReturnTarget();
+      dialog.showModal();
+    }
+    paint();
+  }
   for(const node of triggers)node.onclick=open;
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden)return;
@@ -677,7 +762,7 @@ export function mountSync(host, adapter){
     }catch(error){detail=error.message;paint();return false}
   }
   function admit(entry){
-    members.add(entry);
+    members.add(entry);departure=false;
     candidate=null;clearInvitation();
     notice='参加端末が合流しました。';paint();adapter.paint();
   }
