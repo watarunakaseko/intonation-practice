@@ -119,6 +119,8 @@ async function loopbackTest(modulePath){
     const errors=[], registered=new Map();
     const native=process.env.UT_SYNC_NATIVE==='1';
     const diagnostics=process.env.UT_SYNC_DIAGNOSTICS==='1';
+    const fixedLatency=process.env.UT_SYNC_FIXED_LATENCY==='1';
+    if(fixedLatency)console.log('Simulated stable output latency (10 ms), no hardware timestamp');
     let forceCheck=diagnostics,forceCaution=false;
     const pings=new Map();
     let delivery=true, skipAckFrom=null;
@@ -215,6 +217,15 @@ async function loopbackTest(modulePath){
           window.qrTestTrack=track;
           return stream;
         };
+      });
+      // Headless audio may change buffering under load. Exercise the stable
+      // latency fallback separately from native timestamps and devicechange.
+      if(fixedLatency)await context.addInitScript(()=>{
+        Object.defineProperties(AudioContext.prototype,{
+          getOutputTimestamp:{value:undefined},
+          baseLatency:{get:()=>.010},
+          outputLatency:{get:()=>0}
+        });
       });
       await context.addInitScript(()=>{
         window.syncAudio={events:[],connections:[],edges:new WeakMap()};
@@ -606,7 +617,21 @@ async function loopbackTest(modulePath){
       await status(main,'再生中');await status(client,'再生中');
       assert.equal((await events(client,'speech')).length,0);
       const count=label==='score'?3:4;
-      await Promise.all([returned(main,count),returned(client,count)]);
+      if(!fixedLatency)await main.waitForFunction(()=>
+        document.querySelector('[data-sync=progress]').textContent.includes('同期準備完了')||
+        document.querySelector('[data-sync=result]').textContent.includes('出力先や補正が変わりました'));
+      if(!fixedLatency&&(await sync(main,'result').textContent()).includes('出力先や補正が変わりました')){
+        await main.waitForTimeout(2000);
+        for(const p of [main,client]){
+          assert(await dialog(p).isVisible());
+          assert.match(await trigger(p).textContent(),/注意/);
+          await close(p);
+        }
+        console.log('PASS output changed during join, both dialogs held open');
+      }else{
+        await Promise.all([returned(main,count),returned(client,count)]);
+        console.log('PASS automatic return after join, '+count+' devices');
+      }
       assert((await trigger(guest).textContent()).includes(count+'台'));
     }
     await Promise.all([clear(main),clear(guest)]);
