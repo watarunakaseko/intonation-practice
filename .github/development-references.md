@@ -41,3 +41,8 @@
 - [WebRTC 仕様](https://www.w3.org/TR/webrtc/) と [ICE](https://www.rfc-editor.org/rfc/rfc8445) を参照。候補収集、接続経路、データチャンネルの確立を分けて扱う。
 - [Cloudflare Realtime TURN 仕様](https://developers.cloudflare.com/realtime/turn/) と [FAQ](https://developers.cloudflare.com/realtime/turn/faq/) でSTUNのUDP 3478、無料・無制限の記載を確認。STUNは中継を提供しない。Cloudflareの管理型TURNは未採用。検討時点では月間の無料枠に関する条件と超過時の課金（送出1 GB当たり0.05米ドル）を要確認。契約や認証情報発行の仕組みは別途判断する。
 - [プライバシーポリシー](https://www.cloudflare.com/privacypolicy/) と [セルフサービス契約](https://www.cloudflare.com/terms/) を参照。外部通信にはIP等の処理を伴う。無料サービスの提供継続や匿名STUNのログ保持期間は保証しない。運用変更時に再確認する。
+
+## 時計差と実音の補正
+
+- [Web Audio API](https://www.w3.org/TR/webaudio/) の AudioContext、getOutputTimestamp、baseLatency、outputLatency、AudioWorklet。出力時刻を利用できるときに遅延を再加算しない。
+- [Media Capture and Streams](https://www.w3.org/TR/mediacapture-streams/) の getUserMedia、入力処理の設定、機器の変更通知、MediaStreamTrackの終了。通知だけでは音響経路の変更をすべて識別できない。

@@ -132,20 +132,34 @@ rtc.oniceconnectionstatechange();
 assert.match(session.path,/端末候補/);
 session.approve();session.audioReady();
 assert.equal(state,'measuring');
-function sample(rtt,enabled=true){
+function sample(rtt,enabled=true,offset=0,quality='ok'){
   at+=400;tick();
   if(rtt){
-    const middle=at+rtt/2;
+    const middle=at+rtt/2+offset;
     at+=rtt;
     receive('pong',{seq:rtc.ping,t1:middle,t2:middle});
   }
-  receive('ready',{value:enabled,quality:'ok'});
+  receive('ready',{value:enabled,quality});
 }
 for(let i=0;i<21;i++)sample(null);
 assert.equal(state,'missing');assert(!session.ready());
 session.remeasure();
 for(let i=0;i<17;i++)sample(160);
-assert.equal(state,'poor');assert(!session.control({kind:'test'}));
+assert.equal(state,'ready');assert(session.ready()&&session.caution);
+assert(session.clock.lead>.9);
+session.remeasure();
+for(let i=0;i<9;i++)sample(120,true,i%2?24:-24);
+assert.equal(state,'check');assert(!session.ready());assert(session.canTest());
+assert(!session.control({kind:'start'},true));
+assert(session.control({kind:'test'},true));
+receive('ack',{seq:1});
+session.remeasure();
+for(let i=0;i<7;i++)sample(140,true,0,'check');
+assert.equal(state,'check');assert(!session.ready());assert(session.canTest());
+sample(140,true,0,'poor');assert(!session.canTest());
+session.remeasure();
+for(let i=0;i<7;i++)sample(210,true,i%2?90:-90);
+assert.equal(state,'poor');assert(!session.canTest());assert(!session.control({kind:'test'},true));
 session.remeasure();
 for(let i=0;i<6;i++)sample(30,false);
 assert.equal(state,'preparing');
@@ -169,5 +183,53 @@ for(const [forward,back] of [[20,20],[15,25],[10,70]]){
   if(forward===20)assert(max<5);else if(forward===15)assert(max<10);else assert(max>25);
   console.log('Simulated one-way delays',forward,back,'ms + jitter; max offset error',max.toFixed(2),'ms');
   for(let i=0;i<5;i++)clock.sample(60000+i*400,61080+i*400,61080+i*400,60160+i*400);
-  assert(!clock.ready);
+  if(forward===10)assert.equal(clock.rating,'check'); // Abrupt offset shift after strong asymmetry.
+  else assert(clock.ready&&clock.rating==='caution');
+}
+
+// Reconstruct the reported minima and scatter. The original raw samples
+// are unavailable. Four later RTTs above 100 ms tripped the old recent gate.
+for(const [min,jitter] of [[90,8.5],[89,3]]){
+  const c=new PeerClock();
+  for(const [i,d] of [0,jitter,-jitter,1,-1].entries()){
+    const start=i*400,rtt=i?100+i*4:min;
+    c.sample(start,start+rtt/2+d,start+rtt/2+d,start+rtt);
+  }
+  assert.equal(c.rtt,min);assert.equal(c.jitter,jitter);
+  assert.equal(c.rating,'caution');assert(c.ready&&c.lead>.9);
+  console.log('PASS simulated iPhone statistics',min,jitter,'ms, estimated offset',c.offset,'ms');
+}
+const variable=new PeerClock();
+for(let i=0;i<40;i++){
+  const t=i*400,rtt=i%2?155:90,d=i===9?42:0;
+  variable.sample(t,t+rtt/2+d,t+rtt/2+d,t+rtt);
+  if(i>=4)assert(variable.ready);
+}
+assert(Math.abs(variable.offset)<1);
+assert(!variable.sample(20000,20100,20100,20600));
+assert(!variable.accurate(20600));
+
+// 37:48, 100 ppm drift, independent queueing spikes and lost probes.
+// Only the simulation knows the true offset. A stable asymmetric path
+// can have consistently wrong estimates even if scatter is small.
+for(const [forward,back] of [[45,45],[80,80],[10,70],[2,2]]){
+  const clock=new PeerClock(),errors=[];
+  let seed=29;
+  const random=()=>{seed=seed*16807%2147483647;return seed/2147483647};
+  const queue=()=>random()*6+(random()<.06?random()*35:0);
+  const truth=t=>1500+t*.0001;
+  for(let t=0;t<2268000;t+=400){
+    if(random()<.015)continue;
+    const received=t+forward+queue(),sent=received+.4,end=sent+back+queue();
+    clock.sample(t,received+truth(received),sent+truth(sent),end);
+    if(t<4000)continue;
+    assert(clock.ready);
+    if(forward+back>40)assert.equal(clock.rating,'caution');
+    errors.push(Math.abs(truth(end)-clock.offset));
+  }
+  errors.sort((a,b)=>a-b);
+  const p95=errors[Math.floor(errors.length*.95)],peak=errors.at(-1);
+  if(forward===back)assert(p95<2&&peak<3);
+  else assert(p95>25&&peak<35);
+  console.log('PASS simulated 37:48',forward,back,'ms, offset errors p95',p95.toFixed(2),'max',peak.toFixed(2),'ms');
 }

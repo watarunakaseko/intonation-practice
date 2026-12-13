@@ -1096,7 +1096,9 @@ export function mount(host, score, conductor, api) {
     const adapter={
       revision:score.revision, makeQR:(...args)=>api.learning.makeQR(...args),
       playing:()=>playing()||metroSoloRunning,
-      paint:render, audioAt:api.audioAt,audioClock:api.clock,audioRunning:api.audioRunning,
+      paint:render, audioContext:api.audioContext,audioClock:api.clock,audioRunning:api.audioRunning,
+      capture:api.capture,captureWindow:api.captureWindow,discardCapture:api.discardCapture,
+      probeOutput:api.probeOutput,
       async enable(){await api.enable(false);prepareOutput()},
       connect(){
         if(record||recording||get('reviewDialog').open)throw Error('録音・振り返りを終了してから接続してください。');
@@ -1163,7 +1165,7 @@ export function mount(host, score, conductor, api) {
           (data.position===null||validPosition(data.position))&&validSelection(data.selected))return packet;
         if(kind==='solo'&&matches(data,['meter'])&&[2,3,4,6].includes(data.meter))return packet;
         if(kind==='tempo'&&matches(data,['bpm'])&&whole(data.bpm,40,240))return packet;
-        if(kind==='test'&&matches(data,[]))return packet;
+        if((kind==='test'||kind==='probe')&&matches(data,[]))return packet;
         throw Error('この同期指示を適用できません。');
       },
       apply({kind,data,at}){

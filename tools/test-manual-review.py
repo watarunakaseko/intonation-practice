@@ -58,9 +58,11 @@ class ManualReview(unittest.TestCase):
     def test_sync_requires_relevant_chapter(self):
         self.model["review"]["scope"] = "New review"
         self.model["features"][0]["detail"] += " unrelated"
-        paths = ["learning/peer-session.mjs"]
-        with self.assertRaisesRegex(ValueError, "sync or technology"):
-            check_review(self.base, self.model, paths)
+        self.model["basicsGuide"]["practice"]["items"][0]["text"] += " unrelated"
+        paths = ["learning/peer-session.mjs", "basics/calibration.mjs", "basics/output-timing.mjs"]
+        for path in paths:
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "sync or technology"):
+                check_review(self.base, self.model, [path])
         self.model["basicsGuide"]["sync"]["items"][0]["text"] += " updated"
         check_review(self.base, self.model, paths)
 

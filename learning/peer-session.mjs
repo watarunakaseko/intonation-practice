@@ -5,35 +5,62 @@ const fields=(obj,names)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&
 const monotonic=()=>performance.now();
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 
+const median=values=>{
+  const sorted=values.sort((a,b)=>a-b),mid=Math.floor(sorted.length/2);
+  return sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+};
+const within=(x,limit)=>Math.max(-limit,Math.min(limit,x));
+
 export class PeerClock {
   constructor(){this.reset()}
-  reset(){this.samples=[];this.offset=0;this.rtt=null;this.jitter=null;this.last=null}
+  reset(){
+    this.samples=[];this.offset=0;this.rtt=null;this.jitter=null;this.last=null;
+    this.rate=0;this.recentRTT=0;this.rating='waiting';
+  }
   sample(t0,t1,t2,t3){
     const rtt=t3-t0-(t2-t1), offset=(t1-t0+t2-t3)/2;
-    if(!Number.isFinite(rtt)||!Number.isFinite(offset)||rtt< -2||rtt>500||t2<t1||t3<=t0)return false;
-    this.samples=this.samples.filter(s=>s.at>t3-12_000);
+    if(!Number.isFinite(rtt)||!Number.isFinite(offset)||rtt< -2||rtt>500||t2<t1||t3<=t0||
+       this.last!==null&&t3<=this.last)return false;
+    if(this.last!==null&&t3-this.last>=1300)this.reset();
+    this.samples=this.samples.filter(s=>s.at>t3-12000);
     this.samples.push({at:t3,rtt:Math.max(0,rtt),offset});
-    const selected=[...this.samples].sort((a,b)=>a.rtt-b.rtt).slice(0,5);
-    const middle=selected.map(s=>s.offset).sort((a,b)=>a-b)[Math.floor(selected.length/2)];
-    this.rtt=selected[0].rtt;
-    this.jitter=Math.max(...selected.map(s=>Math.abs(s.offset-middle)));
-    // Adopt the first estimate before scheduling. Slew later updates so that
-    // clock correction does not move a future onset abruptly.
-    if(this.samples.length<5)this.offset=middle;
+    const fastest=[...this.samples].sort((a,b)=>a.rtt-b.rtt).slice(0,7);
+    this.rtt=fastest[0].rtt;
+    // Track slow clock drift using separated groups. Do not extrapolate
+    // an apparent step or a path change as a large oscillator error.
+    const recent=this.samples.slice(-5);
+    const earlier=this.samples.filter(s=>t3-s.at>=6000);
+    if(earlier.length>=5){
+      const center=list=>median(list.map(s=>s.offset));
+      const date=list=>median(list.map(s=>s.at));
+      const slope=(center(recent)-center(earlier))/(date(recent)-date(earlier));
+      this.rate+=.08*(within(slope,.00025)-this.rate);
+    }
+    const estimate=s=>s.offset+(t3-s.at)*this.rate;
+    const middle=median(fastest.map(estimate));
+    const errors=fastest.map(s=>Math.abs(estimate(s)-middle)).sort((a,b)=>a-b);
+    // With seven independent samples tolerate one isolated outlier only.
+    this.jitter=errors[errors.length===7?5:errors.length-1];
+    if(this.samples.length<=5)this.offset=middle;
     else{
-      const slew=Math.min(.9,Math.max(0,(t3-this.last)*.0015));
-      this.offset+=Math.max(-slew,Math.min(slew,middle-this.offset));
+      const elapsed=t3-this.last;
+      this.offset+=elapsed*this.rate;
+      this.offset+=within(middle-this.offset,Math.min(.9,elapsed*.0015));
     }
     this.last=t3;
+    const matches=limit=>recent.filter(s=>Math.abs(estimate(s)-this.offset)<=limit).length;
+    const delays=this.samples.slice(-10).map(s=>s.rtt).sort((a,b)=>a-b);
+    this.recentRTT=delays[Math.ceil(delays.length*.9)-1];
+    const stable=this.jitter<=20&&matches(20)>=3&&Math.abs(middle-this.offset)<=20;
+    const caution=this.recentRTT>40||this.jitter>8||matches(20)<5;
+    this.rating=recent.length<5?'waiting':stable?(caution?'caution':'ok'):
+      this.jitter<=65&&matches(65)>=3?'check':'poor';
     return true;
   }
-  get ready(){
-    // A single fast packet from earlier in the window must not mask sustained delay.
-    const recent=this.samples.slice(-5);
-    return recent.length===5&&this.rtt<=100&&this.jitter<=20&&
-      recent.filter(s=>s.rtt<=100&&Math.abs(s.offset-this.offset)<=20).length>=3;
-  }
+  get ready(){return this.rating==='ok'||this.rating==='caution'}
   accurate(at){return this.ready&&at-this.last<1300}
+  // Extra time for the reservation round trip and the subsequent commit.
+  get lead(){return Math.min(1.45,.9+Math.max(0,this.recentRTT-40)*.002)}
 }
 
 // Only local settings supply ICE servers. A remote SDP supplies candidates, never credentials for a server.
@@ -82,7 +109,7 @@ export function decodeSignal(code,type){
   return data;
 }
 
-export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,now=monotonic,iceServers=[],auto=false}){
+export function createPeerSession({role,revision,onState,onControl,onAck,onCommit,onTick,onOutputChange,now=monotonic,iceServers=[],auto=false}){
   let rtc;
   try{rtc=new RTCPeerConnection({iceServers,iceTransportPolicy:'all'})}
   catch{throw Error('端末間通信を開始できません。ブラウザの制限と通信方法の設定を確認してください。')}
@@ -146,11 +173,14 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
   const fresh=()=>connected&&now()-last<1_300&&(rtc.connectionState==='connected'||
     !rtc.connectionState&&['connected','completed'].includes(rtc.iceConnectionState));
   function quality(){
-    if(clock.accurate(now()))return 'ok';
-    if(now()-measuringSince<8000)return 'waiting';
-    return clock.samples.length<5||now()-clock.last>=1300?'missing':'poor';
+    if(clock.samples.length>=5&&now()-clock.last<1300)return clock.rating;
+    return now()-measuringSince<8000?'waiting':'missing';
   }
-  const ready=()=>!closed&&approved&&audio&&remoteReady&&fresh()&&quality()==='ok'&&remoteQuality==='ok';
+  const stable=q=>q==='ok'||q==='caution';
+  const canProbe=q=>stable(q)||q==='check';
+  const available=()=>!closed&&approved&&audio&&remoteReady&&fresh();
+  const ready=()=>available()&&stable(quality())&&stable(remoteQuality);
+  const canTest=()=>available()&&canProbe(quality())&&canProbe(remoteQuality);
   function readyMessage(){
     if(approved)send('ready',{value:audio,quality:quality()});
   }
@@ -166,7 +196,8 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     if(estimates.includes('missing'))return status('missing');
     if(estimates.includes('poor'))return status('poor');
     if(estimates.includes('waiting'))return status('measuring');
-    status(ready()?'ready':'preparing');
+    if(!audio||!remoteReady)return status('preparing');
+    status(estimates.includes('check')?'check':'ready');
   }
   function pulse(){
     if(closed)return;
@@ -185,7 +216,7 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
           '時間差の測定または同期精度の確認が完了しません。回線を確認して再接続してください。');
     }
     if(at-last>timeoutMs)return end('通信が途切れたため、同期を停止しました。',false);
-    if(at-latestPing>=heartbeatMs){
+    if(at-latestPing>=(approved&&clock.samples.length<7?200:heartbeatMs)){
       if(at>=nextStats)selectedPath();
       latestPing=at;pings.set(++serial,at);
       for(const [key,start] of pings)if(at-start>timeoutMs)pings.delete(key);
@@ -224,9 +255,12 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
       if(approved)clock.sample(pings.get(m.seq),m.t1,m.t2,received);
       pings.delete(m.seq);
     }else if(m.type==='ready'&&valid('value','quality')&&connected&&approved&&typeof m.value==='boolean'&&
-        ['waiting','missing','poor','ok'].includes(m.quality)){
+        ['waiting','missing','poor','check','caution','ok'].includes(m.quality)){
       remoteReady=m.value;remoteQuality=m.quality;
-    }else if(m.type==='control'&&valid('seq','data')&&!main&&approved&&audio&&clock.accurate(received)&&
+    }else if(m.type==='output'&&valid()&&main&&approved){
+      onOutputChange?.();
+    }else if(m.type==='control'&&valid('seq','data')&&!main&&approved&&audio&&fresh()&&
+      (m.data?.kind==='test'?canProbe(quality()):clock.accurate(received))&&
       Number.isSafeInteger(m.seq)&&m.seq===incoming+1){
       try{
         const reserved=onControl(m.data);
@@ -336,7 +370,9 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     awaiting=0;onCommit?.();return true;
   }
   return {
-    offer,answer,accept,close:end,ready,clock,commit,
+    offer,answer,accept,close:end,ready,canTest,clock,commit,
+    get caution(){return quality()==='caution'||remoteQuality==='caution'},
+    outputChanged(){if(!main&&approved)send('output')},
     sessionTime:()=>now()+(main?0:clock.offset),
     localTime:at=>at-(main?0:clock.offset),
     approve(){if(main&&connected&&!approved){approved=true;send('approve');measure()}},
@@ -346,7 +382,7 @@ export function createPeerSession({role,revision,onState,onControl,onAck,onCommi
     get approved(){return approved},
     audioReady(value=true){audio=value;readyMessage();update()},
     control(data,reserve=false){
-      if(!main||!ready()||awaiting||!send('control',{seq:sequence+1,data}))return false;
+      if(!main||!(reserve&&data?.kind==='test'?canTest():ready())||awaiting||!send('control',{seq:sequence+1,data}))return false;
       sequence++;
       if(reserve)awaiting=sequence;
       return true;

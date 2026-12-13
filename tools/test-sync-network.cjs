@@ -5,7 +5,7 @@ const {once}=require('node:events');
 const {setTimeout:wait}=require('node:timers/promises');
 const {RTCPeerConnection,Message,classes,methods,parseMessage}=require(process.env.UT_SYNC_RTC_MODULE);
 const address='127.0.0.1', sockets=[], mappings=new Map();
-let forwarded=0;
+let forwarded=0,oneWay=43;
 async function listen(){
   const socket=dgram.createSocket('udp4');
   sockets.push(socket);socket.bind(0,address);await once(socket,'listening');
@@ -26,7 +26,7 @@ async function stunFixture(){
         if(source.address!==address||!origin||origin===mapped)return;
         forwarded++;
         // Introduce a different delay on successive packets in either direction.
-        setTimeout(()=>origin.send(payload,client.port,address),20+forwarded%5);
+        setTimeout(()=>origin.send(payload,client.port,address),oneWay+forwarded%5);
       });
     }
     const remote=mappings.get(client.port).address();
@@ -126,8 +126,8 @@ async function run(mode,stun,withTurn=false){
     console.log('auto, TURN configured:',withTurn,'checks:',[...probes],'selected:',selected);
     if(nat){
       assert(forwarded>0);
-      assert(guest.clock.rtt>=35);
-      console.log('Simulated NAT, 20–24 ms each way; same-process clock offset estimate',guest.clock.offset.toFixed(2),'ms');
+      assert(guest.clock.rtt>=2*oneWay-4&&guest.caution&&guest.clock.lead>.9);
+      console.log('Simulated NAT',oneWay,'to',oneWay+4,'ms per direction, estimated offset',guest.clock.offset.toFixed(2),'ms');
     }
     assert(host.control({kind:'test'},true));
     await until(()=>commits===2);
@@ -141,6 +141,8 @@ async function run(mode,stun,withTurn=false){
   const stun=await stunFixture();
   try{
     await run('host',stun);
+    await run('srflx',stun);
+    oneWay=80;
     await run('srflx',stun);
     await run('blocked',stun);
     if(process.env.UT_TEST_TURN_PORT&&process.env.UT_TEST_TURN_PASSWORD){

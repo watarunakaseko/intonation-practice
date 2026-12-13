@@ -118,6 +118,8 @@ async function loopbackTest(modulePath){
     for(const client of [context,second])await client.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(url).origin});
     const errors=[], registered=new Map();
     const native=process.env.UT_SYNC_NATIVE==='1';
+    const diagnostics=process.env.UT_SYNC_DIAGNOSTICS==='1';
+    let forceCheck=diagnostics;
     let delivery=true, skipAckFrom=null;
     const initialize=async context=>{
       async function deliver(target,action,data){
@@ -130,6 +132,11 @@ async function loopbackTest(modulePath){
         if(action==='connect'){
           await Promise.all([deliver(from,'attach',target),deliver(target,'attach',from)]);
           await deliver(from,'open');await deliver(target,'open');
+        }
+        if(action==='message'&&forceCheck){
+          const packet=JSON.parse(data);
+          if(packet.type==='ready'&&['ok','caution'].includes(packet.quality))
+            data=JSON.stringify({...packet,quality:'check'});
         }
         if(action==='message'&&delivery&&!(page===skipAckFrom&&JSON.parse(data).type==='ack'))
           await deliver(target,'receive',data);
@@ -242,7 +249,7 @@ async function loopbackTest(modulePath){
     // Load the two later participants before starting the timed audio test.
     const third=await browser.newContext({viewport:{width:430,height:844}});
     const fourth=await browser.newContext({viewport:{width:768,height:900}});
-    const guest2=await initialize(third),guest3=await initialize(fourth);
+    const guest2=!diagnostics&&await initialize(third),guest3=!diagnostics&&await initialize(fourth);
     const sync=(p,name)=>p.locator('[data-sync='+name+']');
     const b=(p,name)=>p.locator('[data-b='+name+']');
     async function status(p,value){
@@ -365,6 +372,63 @@ async function loopbackTest(modulePath){
       await sync(guest,'scan').click();
       await setFrame(main,await qrImage(guest));
       await sync(main,'scan').click();
+      if(diagnostics){
+        for(const p of [main,guest]){
+          await status(p,'音チェック（練習は保留）');
+          assert(await b(p,'play').isDisabled());
+          assert.equal(await sync(p,'steps').locator('[aria-current]').textContent(),'音チェック');
+        }
+        assert(await sync(main,'test').isEnabled());
+        await sync(main,'test').click();
+        for(const p of [main,guest]){
+          await p.waitForFunction(()=>syncAudio.events.filter(e=>e.kind==='click').length===4);
+          assert(await b(p,'play').isDisabled());
+        }
+        forceCheck=false;
+        await status(main,'同期完了');await status(guest,'同期完了');
+        console.log('PASS check-only reservation before admission, practice blocked, automatic recovery');
+        await sync(main,'calibrate').click();
+        await sync(main,'result').getByText('マイクを利用できません。',{exact:false}).waitFor();
+        assert(await sync(main,'clearAuto').isHidden());
+        // Inject two identifiable sweeps into a local MediaStream, including
+        // 24 ms simulated lag in the first round. No physical microphone.
+        await main.evaluate(async()=>{
+          const {sweep}=await import('./basics/output-timing.mjs?v=196');
+          const ctx=syncAudio.context,destination=ctx.createMediaStreamDestination();
+          const source=ctx.createConstantSource();source.offset.value=.00001;source.connect(destination);source.start();
+          window.fixtureTrack=destination.stream.getAudioTracks()[0];
+          navigator.mediaDevices.getUserMedia=async options=>{
+            if(options.audio.echoCancellation!==false)throw Error();
+            return destination.stream;
+          };
+
+          const start=AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start=function(at,...args){
+            if(Math.abs(this.buffer.duration-.024)<.0001){
+              this.connect(destination);
+              const other=ctx.createBufferSource(),samples=sweep(ctx.sampleRate,true);
+              other.buffer=ctx.createBuffer(1,samples.length,ctx.sampleRate);
+              other.buffer.copyToChannel(samples,0);other.connect(destination);
+              const shifted=/補正して|仮補正後/.test(document.querySelector('[data-sync=result]').textContent);
+              start.call(other,at+.25+(shifted?0:.024));
+            }
+            return start.call(this,at,...args);
+          };
+        });
+        await sync(main,'calibrate').click();
+        await main.waitForFunction(()=>document.querySelector('[data-sync=calibrate]').textContent!=='測定を中止');
+        const result=await sync(main,'result').textContent();
+        assert.match(result,/ホストに .24 ms を適用/);
+        assert.equal(await main.evaluate(()=>fixtureTrack.readyState),'ended');
+        const probes=await guest.evaluate(()=>syncAudio.events.filter(e=>Math.abs(e.node.buffer?.duration-.024)<.0001).length);
+        assert([8,12,16].includes(probes));
+        assert(!await main.evaluate(()=>localStorage.getItem('ut-basics-output-delay')));
+        await main.evaluate(()=>navigator.mediaDevices.dispatchEvent(new Event('devicechange')));
+        assert.match(await sync(main,'result').textContent(),/変わりました/);
+        assert.deepEqual(errors,[]);
+        console.log('PASS microphone denial, synthetic MediaStream, worklet, two rounds, release and route reset',result);
+        return;
+      }
       for(const p of [main,guest]){
         await status(p,'同期完了');
         assert(await sync(p,'approve').isHidden());
@@ -387,6 +451,7 @@ async function loopbackTest(modulePath){
     const clickA=await events(main,'click'),clickB=await events(guest,'click');
     const testDelta=Math.max(...clickA.map((value,i)=>Math.abs(value-clickB[i])));
     assert(testDelta<20,'Scheduled click delta '+testDelta);
+    await status(main,'同期完了');await status(guest,'同期完了');
     await close(main);await close(guest);
     await b(main,'keyboard').uncheck();
     await b(guest,'syncClick').uncheck();
