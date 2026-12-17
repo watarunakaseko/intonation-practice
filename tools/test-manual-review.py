@@ -55,11 +55,19 @@ class ManualReview(unittest.TestCase):
         self.assertIn('<a href="#sync"><span><strong>New heading</strong>', page)
         self.assertIn("<h2>New heading</h2>", page)
 
+    def test_metronome_requires_relevant_chapter(self):
+        self.model["review"]["scope"] = "New review"
+        self.model["features"][0]["detail"] += " unrelated"
+        with self.assertRaisesRegex(ValueError, "metronomeGuide"):
+            check_review(self.base, self.model, ["audio/metronome.js"])
+        self.model["metronomeGuide"]["items"][0]["text"] += " updated"
+        check_review(self.base, self.model, ["audio/metronome.js"])
+
     def test_sync_requires_relevant_chapter(self):
         self.model["review"]["scope"] = "New review"
         self.model["features"][0]["detail"] += " unrelated"
         self.model["basicsGuide"]["practice"]["items"][0]["text"] += " unrelated"
-        paths = ["learning/peer-session.mjs", "basics/calibration.mjs", "basics/output-timing.mjs"]
+        paths = ["learning/peer-session.mjs", "basics/calibration.mjs", "basics/output-timing.mjs", "audio/output-timing.mjs"]
         for path in paths:
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "sync or technology"):
                 check_review(self.base, self.model, [path])

@@ -83,7 +83,7 @@
   }
 
   function scheduleClick(context, at, {
-    role='beat', volume=1, duration=clickDuration, offset=0, playFor, output, stream, ended
+    role='beat', volume=1, pulse=null, duration=clickDuration, offset=0, playFor, output, stream, ended
   }={}) {
     if (!Object.hasOwn(roles,role) || volume<=0 || playFor===0) return null;
     const span=Math.min(clickDuration,duration);
@@ -94,7 +94,7 @@
     if (remaining<=0) return null;
     const osc=context.createBufferSource(),gain=context.createGain();
     osc.buffer=buffer;
-    gain.gain.value=Math.min(1,volume);
+    gain.gain.value=pulse ? Math.min(1.10,pulse.gain) : Math.min(1,volume);
     osc.connect(gain);
     gain.connect(output||graph.click);
     const length=Math.min(remaining,playFor??remaining);

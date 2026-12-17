@@ -102,6 +102,8 @@ export function mount(host, score, conductor, api) {
             <label>BPM <input type="number" min="40" max="240" inputmode="numeric" data-b="pdfTempo" aria-label="テンポ"></label>
             <label>拍子 <select data-b="soloMeter" aria-label="単独メトロノームの拍子"><option value="2">2/4</option><option value="3">3/4</option><option value="4">4/4</option><option value="6">6/8</option></select></label>
             <span class="basics-solo-beat">拍 <strong data-b="soloBeat">—</strong></span>
+            <button type="button" class="study-btn" data-b="pendulum" aria-pressed="false">振り子</button>
+            <div data-b="swing" hidden></div>
             <button type="button" class="study-btn" data-sync-open>端末間同期（試験運用）</button><button type="button" class="study-btn" data-sync-stop hidden>同期の緊急停止</button>
           </div>
         </div>
@@ -220,6 +222,7 @@ export function mount(host, score, conductor, api) {
     </dialog>`;
   const get = name => host.querySelector(`[data-b="${name}"]`);
   const put = (name,value) => {const node=get(name); if (node.textContent !== String(value)) node.textContent=value;};
+  api.metroIndicator(get('swing'),get('pendulum'));
   get('syncVoice').checked=stored.syncVoice!==false;
   const act = (name,callback) => get(name).addEventListener('click',callback);
   const playing = () => playback?.state === 'playing';
@@ -262,8 +265,8 @@ export function mount(host, score, conductor, api) {
   }
   function setMix(mix){
     settings.mix=[...mix];updateFaders();saveControls();
-    if(sync?.active())api.metroSoloMix(clickMix());
-    if(playing()){playback.refreshClicks();playback.tick()}
+    api.metroSoloMix(sync?.active()?clickMix():settings.mix);
+    if(playing()){playback.refreshClicks(sync?.active()?sync.editableFrom():api.clock()+.012);playback.tick()}
     render();
   }
 
@@ -489,7 +492,8 @@ export function mount(host, score, conductor, api) {
     updateKeyboard();
     api.masterVolume(preferences.master/100,true);
     lastSeen=-Infinity;
-    playback.start(position,options,at);
+    previousTempo=null;playback.start(position,options,at);
+    api.metroAnimate();
     if (!animation) animation=setInterval(update,24);
     requestWake();
   }
@@ -781,6 +785,17 @@ export function mount(host, score, conductor, api) {
     }
   }
 
+  // Reuse the presentation menu so the arm does not displace the score.
+  function dockPageControls(){
+    const compact=showing&&!get('swing').hidden;
+    get('scoreNavigation').open=false;
+    get(compact&&!pdfProjection?'pdfToolsHome':'scoreTools').append(get('scoreNavigation'));
+    get(compact||pdfProjection?'scoreNavigationDock':'pdfToolsHome').append(get('pdfTools'));
+  }
+  get('pendulum').addEventListener('click',()=>{
+    if(get('pdfDialog').open&&!pdfProjection)dockPageControls();
+  });
+
   function openPdf(fromPractice){
     const dialog=get('pdfDialog');
     pdfFromMenu=!fromPractice&&showing;
@@ -795,6 +810,7 @@ export function mount(host, score, conductor, api) {
       get('scoreMixerDock').append(get('mixer'));
       get('scoreMixer').open=matchMedia('(min-width: 960px) and (min-height: 600px)').matches;
     }
+    dockPageControls();
     dialog.showModal();
     if (!conductor) {
       pdfStatus('楽譜情報を取得できません。アプリを読み直してください。');
@@ -820,7 +836,7 @@ export function mount(host, score, conductor, api) {
     get('scoreTools').hidden=false;get('pdfPresent').hidden=true;
     get('scoreView').value=preferences.view;
     get('scoreMixer').open=false;
-    get('scoreNavigationDock').append(get('pdfTools'));
+    dockPageControls();
     zoomPdf(1,true);
     showPdfPage(pdfPage,false,guidePosition?.coordinates);
     render();
@@ -858,7 +874,35 @@ export function mount(host, score, conductor, api) {
     put('soloToggle',active?'■ 単独クリック停止':'▶ メトロノーム単独');
     get('soloToggle').setAttribute('aria-pressed',String(active));
   }
-  function showMetroBeat(beat){put('soloBeat',beat<0?'—':beat+1)}
+  function showMetroBeat(beat){
+    put('soloBeat',beat<0?'—':beat+1);
+    get('soloBeat').classList.toggle('basics-downbeat',beat===0);
+  }
+  // Rendering reads the score clock without advancing the playback scheduler.
+  // Keep the old segment through a scheduled tempo change and output latency.
+  let previousTempo=null;
+  function retime(bpm,at){
+    if(playing()&&playback.bpm!==bpm){
+      const {originTime,originBeat,bpm:old}=playback;
+      previousTempo={originTime,originBeat,old};
+    }
+    playback?.retime(bpm,at);
+  }
+  function metroPosition(audible){
+    const now=sync?.active()?sync.time():audible();
+    let quarter=playback.beatAt(now);
+    if(now<playback.originTime){
+      if(!previousTempo||now<previousTempo.originTime)return null;
+      quarter=previousTempo.originBeat+(now-previousTempo.originTime)*previousTempo.old/60;
+    }
+    const before=quarter<playback.playFrom;
+    const local=playback.local(before?playback.playFrom:quarter);
+    const measure=atMeasure(plan,local);
+    const offset=before?quarter-playback.countFrom:local-measure.start;
+    const meter=loadMeter(measure);
+    return {quarter:before?quarter-playback.playFrom+Math.floor(playback.playFrom):quarter,
+      meter,beat:Math.floor(offset*measure.denominator/4+1e-7)%meter};
+  }
   function startSolo(){
     if(sync?.active()){sync.command('solo',{meter:soloBeats()});return}
     startSoloLocal();
@@ -869,8 +913,7 @@ export function mount(host, score, conductor, api) {
       keyboardBus??=api.gain();
       updateKeyboard();
       api.masterVolume(preferences.master/100,true);
-    },sync?.active()?sync:null,at,tick);
-    if(sync?.active())api.metroSoloMix(clickMix());
+    },sync?.active()?sync:null,at,tick,clickMix());
   }
   act('soloToggle',()=>{
     if(sync?.active()&&metroSoloRunning){sync.command('halt',{state:'ready',position:playback.position,selected:scoreStart?.start??null});return}
@@ -878,7 +921,7 @@ export function mount(host, score, conductor, api) {
   });
   get('soloMeter').onchange=event=>{
     preferences.soloMeter=Number(event.target.value);saveControls();
-    if(metroSoloRunning)startSolo();
+    if(metroSoloRunning){if(sync?.active())startSolo();else api.metroSoloMeter(soloBeats())}
     else render();
   };
   act('pdfPrev',()=>manualPdfPage(pdfPage-1));
@@ -935,6 +978,7 @@ export function mount(host, score, conductor, api) {
     get('scoreMixer').open=get('scoreNavigation').open=false;
     get('soloHome').append(get('soloPanel'));
     get('mixerHome').append(get('mixer'));
+    get('scoreTools').append(get('scoreNavigation'));
     get('pdfToolsHome').append(get('pdfTools'));
     pdfViewer?.close();
     pdfViewer?.zoom(1);
@@ -1076,7 +1120,7 @@ export function mount(host, score, conductor, api) {
     const next=Math.min(240,Math.max(40,Math.round(bpm)||settings.bpm));
     if(sync?.follower()||sync?.busy()||next===settings.bpm)return;
     if(sync?.active()&&(playing()||metroSoloRunning)){sync.command('tempo',{bpm:next});return}
-    settings.bpm=next;playback?.retime(next);render();
+    settings.bpm=next;retime(next);render();
   }
 
   if(deviceSyncEnabled){
@@ -1160,7 +1204,7 @@ export function mount(host, score, conductor, api) {
         if(kind==='join'&&matches(data,['position','selected'])&&positionValid(data.position,plan,settings.loop)&&
           (settings.loop||data.position<plan.total)&&validSelection(data.selected))return packet;
         if(kind==='joinSolo'&&matches(data,['meter','tick'])&&[2,3,4,6].includes(data.meter)&&
-          whole(data.tick,0,data.meter*(data.meter===6?6:12)-1))return packet;
+          whole(data.tick,0,api.metroCycle(data.meter)-1))return packet;
         if(kind==='halt'&&matches(data,['state','position','selected'])&&['ready','paused'].includes(data.state)&&
           (data.position===null||validPosition(data.position))&&validSelection(data.selected))return packet;
         if(kind==='solo'&&matches(data,['meter'])&&[2,3,4,6].includes(data.meter))return packet;
@@ -1179,7 +1223,7 @@ export function mount(host, score, conductor, api) {
         }
         if(kind==='tempo'){
           if(metroSoloRunning)api.metroSoloTempo(at,data.bpm);
-          settings.bpm=data.bpm;playback.retime(data.bpm,at);render();return;
+          settings.bpm=data.bpm;retime(data.bpm,at);render();return;
         }
         const played=playing()?Math.max(playback.playFrom,Math.min(playback.limit,playback.beatAt(at))):playback.position;
         api.metroSoloStop(at);metroStamp='';
@@ -1214,7 +1258,7 @@ export function mount(host, score, conductor, api) {
   }else for(const button of host.querySelectorAll('[data-sync-open]'))button.hidden=true;
 
   return {
-    capture,describe,restore,leaveTask,leave,render,playing,projectScore,showMetroSolo,showMetroBeat,openSync,
+    capture,describe,restore,leaveTask,leave,render,playing,projectScore,showMetroSolo,showMetroBeat,metroPosition,openSync,
     transportBusy:()=>playing()||settingBusy,
     tempo:setTempo,
     mix:setMix,

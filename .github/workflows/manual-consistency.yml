@@ -34,6 +34,8 @@ jobs:
         run: |
           node tools/test-peer-session.mjs
           node tools/test-output-timing.mjs
+      - name: メトロノームの拍位置・振り子の向き・細分拍の合成を検証
+        run: node tools/test-metronome.cjs --clock-only
       - name: ステップ学習の拍子・音価・連桁を照合
         run: node tools/check-learning-steps.cjs
       - name: 視唱の出題・共有データと判定を照合

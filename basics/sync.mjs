@@ -2,8 +2,8 @@ import {createPeerSession,networkServers} from '../learning/peer-session.mjs?v=r
 import {createQrCamera} from '../learning/qr-camera.mjs';
 import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs?v=ready198';
 
-import {calibration} from './calibration.mjs?v=197';
-import {probeDuration} from './output-timing.mjs?v=196';
+import {calibration} from './calibration.mjs?v=199';
+import {probeDuration} from './output-timing.mjs?v=199';
 
 const horizon=.36, dispatchAhead=.28, maxGuests=3;
 const delayKey='ut-basics-output-delay';
@@ -453,7 +453,7 @@ export function mountSync(host, adapter){
   }
   function createEntry(iceServers){
     const entry={state:'connecting',accepted:false,admitted:false,signature:''};
-    entry.peer=createPeerSession({role,auto:get('mode').value==='auto',revision:adapter.revision+':ready4',iceServers,
+    entry.peer=createPeerSession({role,auto:get('mode').value==='auto',revision:adapter.revision+':swing5',iceServers,
       onOutputChange:outputChanged,
       onRequest(action){
         if(role==='main'&&(candidate?candidate===entry:members.has(entry)))
@@ -817,6 +817,12 @@ export function mountSync(host, adapter){
     // Manual and verified acoustic corrections are alternatives, not cumulative.
     return audible+(local+(sound.value||delay)-now)/1000;
   }
+  // A target in the future may already be in the device's output buffer.
+  // Mixer edits must not replay or truncate those attacks.
+  function editableFrom(){
+    const now=time();
+    return now+.012+Math.max(0,adapter.audioClock()-audioAt(now));
+  }
   function reserve(command,targets,joining=null){
     pending={command,joining,targets:new Set(targets),acknowledged:new Set(),committed:false};
     if(targets.every(entry=>entry.peer.control(command,true)))return true;
@@ -907,7 +913,7 @@ export function mountSync(host, adapter){
     adapter.paint();publish();
   }
   paint();
-  return {time,audioAt,publish,command,disconnect,paint,open,openLink,horizon,ready,
+  return {time,audioAt,editableFrom,publish,command,disconnect,paint,open,openLink,horizon,ready,
     active:()=>Boolean(role),follower:()=>role==='follower',busy,
     deadline:()=>pending?.joining?Infinity:pending?.command.at??Infinity};
 }

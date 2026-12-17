@@ -145,6 +145,16 @@ body.learning-present .basics-meta { font-size: clamp(.95rem,2vw,1.35rem); }
 .basics-solo-metro label { display: inline-flex; align-items: center; gap: .2rem; white-space: nowrap; font-size: .8rem; }
 .basics-solo-metro input { inline-size: 6ch; }
 .basics-solo-metro :is(input,select) { min-height: 34px; }
+[data-b="swing"] { order:1; flex:1 0 100%; background:#eef4fb; border-radius:.5rem; }
+[data-b="swing"] .metro-arc { height:clamp(72px,14dvh,145px); }
+.basics-content [data-b="pdfToolsHome"] .basics-score-navigation { margin:0; padding:.16rem .42rem; }
+[data-b="pdfToolsHome"] .basics-score-navigation summary { line-height:1.9rem; }
+.basics-pdf [data-b="swing"] .metro-arc { height:clamp(54px,11dvh,112px); }
+.basics-pdf:has([data-b="swing"]:not([hidden])) [data-b="pdfStatus"]:empty { display:none; }
+@media (min-width:680px) and (max-height:550px) {
+ .basics-pdf [data-b="swing"] { flex:0 0 108px; }
+}
+.basics-solo-metro .basics-downbeat { color:#a33400; text-decoration:underline double; }
 .basics-solo-beat { min-width: 3.6ch; white-space: nowrap; font-size: .85rem; font-variant-numeric: tabular-nums; }
 .basics-score-play-label { font-size: .8rem; }
 [data-b="soloToggle"][aria-pressed="true"] { outline: 2px solid var(--basics-accent); outline-offset: -2px; }
