@@ -273,11 +273,23 @@ async function loopbackTest(modulePath){
     const open=p=>p.locator('[data-sync-open]:visible').click();
     const close=p=>dialog(p).getByRole('button',{name:'閉じる',exact:true}).click();
     const trigger=p=>p.locator('[data-b=practice] .basics-actions > [data-sync-open]').first();
-    async function returned(p,count){
+    async function returned(p,count,observeCaution=false){
       try{
         await sync(p,'progress').getByText('同期準備完了',{exact:false}).waitFor({timeout:9000});
         assert(await dialog(p).isVisible());
         assert(!await p.evaluate(()=>window.micRequested));
+        if(observeCaution){
+          // A new clock sample may cancel the 1.6 s auto-close countdown.
+          // Follow the observed result, including a warning during that interval.
+          await p.waitForFunction(()=>!document.querySelector('.basics-sync').open||
+            !document.querySelector('[data-sync=return]').hidden,null,{timeout:10000});
+          if(await sync(p,'return').isVisible()){
+            assert.match(await trigger(p).textContent(),/注意/);
+            assert.match(await sync(p,'progress').textContent(),/同期準備完了/);
+            await sync(p,'return').click();
+            console.log('PASS confirmed caution after join, '+count+' devices');
+          }else console.log('PASS automatic return after join, '+count+' devices');
+        }
         await p.locator('.basics-sync').waitFor({state:'hidden',timeout:10000});
         assert((await trigger(p).textContent()).includes(count+'台'));
         assert(await b(p,'practice').isVisible());
@@ -704,24 +716,7 @@ async function loopbackTest(modulePath){
       await status(main,'再生中');await status(client,'再生中');
       assert.equal((await events(client,'speech')).length,0);
       const count=label==='score'?3:4;
-      // A real scheduling delay in the browser can trigger a caution even
-      // with simulated output latency. Verify the applicable return path.
-      await Promise.all([main,client].map(async p=>{
-        await p.waitForFunction(()=>document.querySelector('[data-sync=progress]').textContent.includes('練習画面に戻ります')||
-          !document.querySelector('[data-sync=return]').hidden);
-        if(await sync(p,'return').isVisible()){
-          assert.match(await trigger(p).textContent(),/注意/);
-          assert.match(await sync(p,'progress').textContent(),/同期準備完了/);
-          assert(!await p.evaluate(()=>window.micRequested));
-          await sync(p,'return').click();
-          await p.locator('.basics-sync').waitFor({state:'hidden'});
-          assert((await trigger(p).textContent()).includes(count+'台'));
-          console.log('PASS confirmed caution after join, '+count+' devices');
-        }else{
-          await returned(p,count);
-          console.log('PASS automatic return after join, '+count+' devices');
-        }
-      }));
+      await Promise.all([returned(main,count,true),returned(client,count,true)]);
       assert((await trigger(guest).textContent()).includes(count+'台'));
     }
     await Promise.all([clear(main),clear(guest)]);
