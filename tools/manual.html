@@ -164,6 +164,9 @@ h3{font-size:1.06em;line-height:1.35}
 .contents strong{color:var(--blue);font-size:1.09em}
 .contents small{display:block;margin-top:.2em;font-size:.9em;color:var(--muted)}
 .contents b{flex:none;min-width:2.3em;padding:.25em;border-radius:6px;background:var(--pale);color:#135861;text-align:center;font-variant-numeric:tabular-nums}
+.metro-diagram{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1em;background:var(--wash);border:1px solid var(--line);border-radius:12px;padding:.6em;margin-bottom:1.2em;break-inside:avoid}
+.metro-diagram svg{display:block;width:100%;fill:var(--ink);font-size:17px;font-weight:700}
+@media screen and (max-width:620px){.metro-diagram{grid-template-columns:1fr}}
 .guide-steps{display:grid;gap:1em;padding:0;margin:0;list-style:none;counter-reset:step;overflow-wrap:anywhere}
 .guide-steps li{counter-increment:step;display:grid;grid-template-columns:2.3em minmax(0,1fr);gap:.24em .65em;break-inside:avoid}
 .guide-steps li::before{content:counter(step,decimal-leading-zero);grid-row:span 2;background:var(--pale);color:#006268;font-weight:700;text-align:center;align-self:start;border-radius:6px;padding:.2em}
@@ -171,7 +174,7 @@ h3{font-size:1.06em;line-height:1.35}
 .guide-steps p{grid-column:2}
 @media print{
  .contents a{display:none}
- .contents li>div{display:flex;padding:4.8mm 3mm}
+ .contents li>div{display:flex;padding:3.6mm 3mm}
  .contents strong{font-size:13pt}
  .contents small{font-size:10.5pt}
  .contents b{font-size:13pt}

@@ -625,10 +625,28 @@ async function loopbackTest(modulePath){
     await b(guest,'pdf').click();await b(guest,'pdfFollow').check();
     await guest.locator('[data-b=pdfViewport][data-page="9"]').waitFor();
     await b(guest,'pdfDialog').getByRole('button',{name:'閉じる',exact:true}).click();
+    // Display is local. Turning it on must not trigger a transport command.
+    async function compareArms(a,b){
+      const sample=p=>p.evaluate(()=>Number(document.querySelector('[data-b=swing] [data-arm]')
+        .getAttribute('transform').slice(7).split(' ')[0]));
+      const deltas=[];
+      for(let i=0;i<12;i++){
+        const [x,y]=await Promise.all([sample(a),sample(b)]);
+        deltas.push(Math.abs(x-y));
+        await a.waitForTimeout(50);
+      }
+      const median=deltas.sort((x,y)=>x-y)[6];
+      assert(median<12,'Opposite or delayed swings '+median);
+      console.log('PASS shared arm phase, median difference '+median.toFixed(1)+' degrees');
+    }
+    await b(main,'pendulum').click();
+    await b(guest,'pendulum').click();
     await b(main,'soloMeter').selectOption('3');
     await b(main,'soloToggle').click();
     await guest.waitForFunction(()=>document.querySelector('[data-b=soloToggle]').getAttribute('aria-pressed')==='true');
     assert.equal(await b(guest,'soloMeter').inputValue(),'3');
+    await guest.waitForFunction(()=>Number(document.querySelector('[data-b=soloBeat]').textContent)>0);
+    await compareArms(main,guest);
     await b(main,'soloToggle').click();await status(main,'同期完了');await status(guest,'同期完了');
     await Promise.all([clear(main),clear(guest)]);
     await b(main,'play').click();await status(main,'再生中');await status(guest,'再生中');
@@ -679,27 +697,31 @@ async function loopbackTest(modulePath){
       const answer=await qrImage(client);
       assert.equal(await client.evaluate(()=>qrTestTrack.readyState),'ended');
       await setFrame(main,answer);
+      assert(await sync(main,'scan').isVisible(),'Host lost invitation: '+await sync(main,'status').textContent()+' '+await sync(main,'detail').textContent());
       await sync(main,'scan').click();
       await main.waitForFunction(()=>qrTestTrack.readyState==='ended'&&!document.querySelector('[data-sync=camera]').offsetHeight);
       assert.equal(await main.evaluate(()=>qrTestTrack.readyState),'ended');
       await status(main,'再生中');await status(client,'再生中');
       assert.equal((await events(client,'speech')).length,0);
       const count=label==='score'?3:4;
-      if(!fixedLatency)await main.waitForFunction(()=>
-        document.querySelector('[data-sync=progress]').textContent.includes('練習画面に戻ります')||
-        document.querySelector('[data-sync=result]').textContent.includes('出力先や補正が変わりました'));
-      if(!fixedLatency&&(await sync(main,'result').textContent()).includes('出力先や補正が変わりました')){
-        await main.waitForTimeout(2000);
-        for(const p of [main,client]){
-          assert(await dialog(p).isVisible());
+      // A real scheduling delay in the browser can trigger a caution even
+      // with simulated output latency. Verify the applicable return path.
+      await Promise.all([main,client].map(async p=>{
+        await p.waitForFunction(()=>document.querySelector('[data-sync=progress]').textContent.includes('練習画面に戻ります')||
+          !document.querySelector('[data-sync=return]').hidden);
+        if(await sync(p,'return').isVisible()){
           assert.match(await trigger(p).textContent(),/注意/);
-          await close(p);
+          assert.match(await sync(p,'progress').textContent(),/同期準備完了/);
+          assert(!await p.evaluate(()=>window.micRequested));
+          await sync(p,'return').click();
+          await p.locator('.basics-sync').waitFor({state:'hidden'});
+          assert((await trigger(p).textContent()).includes(count+'台'));
+          console.log('PASS confirmed caution after join, '+count+' devices');
+        }else{
+          await returned(p,count);
+          console.log('PASS automatic return after join, '+count+' devices');
         }
-        console.log('PASS output changed during join, both dialogs held open');
-      }else{
-        await Promise.all([returned(main,count),returned(client,count)]);
-        console.log('PASS automatic return after join, '+count+' devices');
-      }
+      }));
       assert((await trigger(guest).textContent()).includes(count+'台'));
     }
     await Promise.all([clear(main),clear(guest)]);
@@ -718,6 +740,8 @@ async function loopbackTest(modulePath){
     await waitEvents(guest3,'click',3);
     const soloDelta=matchingDelta(await events(main,'click'),(await events(guest3,'click')).slice(0,2));
     assert(soloDelta<30,'Late solo click phase '+soloDelta+' ms');
+    await b(guest3,'pendulum').click();
+    await compareArms(main,guest3);
     await open(main);assert(await sync(main,'invite').isHidden());
     await main.getByText('サブ端末 3台 接続済み',{exact:false}).waitFor();await close(main);
     await guest3.locator('[data-sync-stop]:visible').click();

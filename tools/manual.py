@@ -7,6 +7,7 @@ from html import escape
 from html.parser import HTMLParser
 from itertools import groupby
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -144,7 +145,7 @@ def guide_plan(model):
         ("cycle", "新しい機能ができるまで", "リズム練習の例で見る通常開発とプレビュー経由の開発"),
         ("features", FEATURES_HEADING, "音程・聴音・リズム・録音・教材などの機能と仕様"),
         *((key, section["title"], section["subtitle"])
-          for key, section in zip(BASICS_CHAPTERS, chapters(model))),
+          for key, section in instruction_sections(model).items()),
         ("data", "学校での利用とデータの取扱い", "マイクとカメラ、保存・通信、学校での確認事項"),
         ("links", LINKS_HEADING, "Webアプリと開発説明書のURL・QRコード"),
     ]
@@ -392,6 +393,10 @@ def chapters(model):
     return [model["basicsGuide"][key] for key in BASICS_CHAPTERS]
 
 
+def instruction_sections(model):
+    return {"metronome": model["metronomeGuide"], **dict(zip(BASICS_CHAPTERS, chapters(model)))}
+
+
 def chapter_text(section):
     yield section["title"]
     yield section["subtitle"]
@@ -406,6 +411,47 @@ def chapter_body(chapter, css):
         for item in chapter["items"]
     )
     return f'<ol class="{css}">{steps}</ol>'
+
+
+def metronome_diagram():
+    # Left is a cosine sweep, right is linear time. Shared instants use one mark.
+    marks = "".join(
+        f'<circle transform="rotate({-56 * math.cos(math.pi * t / 12):.3f} 155 155)" '
+        'cx="155" cy="20" r="4" fill="#006268"/>'
+        for t in (3, 4, 6, 8, 9)
+    )
+    arm = (
+        '<svg viewBox="0 0 310 194" role="img" aria-label="四分音符で片道。端で折り返し、点の位置で細分拍">'
+        '<path d="M43 79.5 A135 135 0 0 1 267 79.5" fill="none" stroke="#9eb5ca" stroke-width="3"/>'
+        + marks +
+        '<path d="M155 155L267 79.5" stroke="#466787" stroke-width="3" stroke-dasharray="6 4"/>'
+        '<path d="M155 155L43 79.5" stroke="#173e67" stroke-width="6"/>'
+        '<rect x="72" y="91" width="22" height="30" rx="4" fill="#0049d5" transform="rotate(-56 83 106)"/>'
+        '<circle cx="155" cy="155" r="8" fill="#173e67"/>'
+        '<circle cx="43" cy="79.5" r="7" fill="#0049d5"/><circle cx="267" cy="79.5" r="7" fill="#0049d5"/>'
+        '<text x="155" y="186" text-anchor="middle">四分音符で片道</text></svg>'
+    )
+    rows = []
+    for i, (label, stride) in enumerate((("四分", 12), ("八分", 6), ("三連符", 4), ("十六分", 3))):
+        y = 27 + i * 40
+        rows.append(f'<text x="6" y="{y+6}">{label}</text>'
+                    f'<path d="M76 {y}h216" stroke="#9eb5ca" stroke-width="2"/>')
+        for tick in range(0, 12, stride):
+            color = "#0049d5" if tick == 0 else "#006268"
+            rows.append(f'<circle cx="{76 + tick*18}" cy="{y}" r="6" fill="{color}"/>')
+    chart = ('<svg viewBox="0 0 310 194" role="img" aria-label="四分音符を1、2、3、4等分する各音の位置">'
+             '<path d="M292 12v149" stroke="#466787" stroke-width="2" stroke-dasharray="4 4"/>'
+             + "".join(rows) +
+             '<text x="76" y="186" text-anchor="middle">拍頭</text>'
+             '<text x="302" y="186" text-anchor="end">次の拍</text></svg>')
+    return '<div class="metro-diagram">' + arm + chart + '</div>'
+
+
+def metronome_help(model):
+    section = model["metronomeGuide"]
+    return ('<section data-help-panel="metro" hidden>'
+            f'<h3>{escape(section["title"])}</h3><p class="help-lead">{escape(section["subtitle"])}</p>'
+            + chapter_body(section, "help-steps") + "</section>")
 
 
 def basics_help(model):
@@ -449,6 +495,7 @@ def guide_html(model):
     bodies = {
         "development": development_html(model), "cycle": cycle_html(d),
         "features": features_html(model["features"]), "data": practices, "links": references,
+        "metronome": metronome_diagram() + chapter_body(model["metronomeGuide"], "guide-steps"),
         **{key: chapter_body(item, "guide-steps") for key, item in zip(BASICS_CHAPTERS, chapters(model))},
     }
     if Counter(key for key, _, _ in plan) != Counter(bodies.keys()):
@@ -486,7 +533,7 @@ def product_groups(model):
         ("開発と公開", flow),
         ("利用サービス", [item for group in model["services"] for item in group["items"]]
          + [{"title": "開発時と利用時", "text": model["serviceNote"]}]),
-        *((section["title"], section["items"]) for section in chapters(model)),
+        *((section["title"], section["items"]) for section in instruction_sections(model).values()),
         ("データの取扱い", [practices["account"], *practices["flow"], practices["storage"], practices["network"], practices["safety"]]),
         ("確認したこと・未確認のこと", [
             {"title": "確認済み", "text": " ".join(model["verification"]["confirmed"])},
@@ -499,7 +546,7 @@ def app_facts(model):
     sections = []
     for title, items in product_groups(model):
         summary = "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>' for i in items)
-        intro = next((f'<p>{escape(c["subtitle"])}</p>' for c in chapters(model) if c["title"] == title), "")
+        intro = next((f'<p>{escape(c["subtitle"])}</p>' for c in instruction_sections(model).values() if c["title"] == title), "")
         sections.append(f"<details><summary>{escape(title)}</summary>{intro}<ul>{summary}</ul></details>")
     d = model["development"]
     more = (f'<details><summary>リズムトレーニングの開発例</summary>'
@@ -547,6 +594,7 @@ def sync_app(source, model, normalize=False):
             line = f'Ver.{row["version"]}（Build {row["build"]}） — {row["change"]}'
             history.append(f"addReleaseHistory({json.dumps(line, ensure_ascii=False)});")
     source = generated_block(source, HISTORY_BLOCK, "\n".join(history))
+    source = generated_block(source, "METRONOME HELP", "" if normalize else metronome_help(model))
     source = generated_block(source, BASICS_BLOCK, "" if normalize else basics_help(model))
     return generated_block(source, APP_BLOCK, "" if normalize else app_facts(model))
 
@@ -565,6 +613,7 @@ def specification(model):
         f"基準は {baseline(model)}。開発説明書と共通の製品データから生成。", "",
         "## 構成", "", "| パス | 役割 |", "|---|---|",
         "| `index.html` | 画面、CSS、合成音源、練習・録音・分析、アプリ内ガイドと更新履歴 |",
+        "| `audio/metronome.js` | 四分音符の分割、音量の合成、振り子の位置と合流時刻 |",
         "| `audio/engine.js` | 共通クリック音源、独立したゲイン、共通の再生出力 |",
         "| `song-capture.js` | AudioWorklet でモノラル PCM を収集。マイク入力をスピーカーに流さない。 |",
         "| `sw.js` | HTTPS で登録。対象をネットワーク優先で取得し、通信障害時はキャッシュまたは再試行案内を返す。 |",
@@ -579,7 +628,7 @@ def specification(model):
     lines.extend(f'| {i["title"]} | {i["detail"]} |' for i in model["features"])
     for title, items in product_groups(model):
         lines.extend(("", f"## {title}", ""))
-        for section in chapters(model):
+        for section in instruction_sections(model).values():
             if section["title"] == title:
                 lines.extend((section["subtitle"], ""))
         lines.extend(f'- **{i["title"]}**　{i["text"]}' for i in items)
@@ -697,6 +746,7 @@ def runtime_fingerprint(model):
         "index.html": sync_app((ROOT / "index.html").read_text(encoding="utf-8"), model, normalize=True),
         "sw.js": sync_worker((ROOT / "sw.js").read_text(encoding="utf-8"), model, normalize=True),
         "song-capture.js": (ROOT / "song-capture.js").read_text(encoding="utf-8"),
+        "audio/metronome.js": (ROOT / "audio/metronome.js").read_text(encoding="utf-8"),
         "audio/engine.js": (ROOT / "audio/engine.js").read_text(encoding="utf-8"),
         "audio/pa-mixer.css": (ROOT / "audio/pa-mixer.css").read_text(encoding="utf-8"),
         "songs/catalog.json": (ROOT / "songs/catalog.json").read_text(encoding="utf-8"),
@@ -789,7 +839,7 @@ def validate_pdf(path, model):
             if normalize(feature[field]) not in feature_page:
                 raise ValueError(f"Missing feature text: {feature['title']} / {field}")
     # Check actual content on the intended pages, including data practices.
-    for key, section in zip(BASICS_CHAPTERS, chapters(model)):
+    for key, section in instruction_sections(model).items():
         for value in chapter_text(section):
             if normalize(value) not in by_key[key]:
                 raise ValueError(f"Missing PDF text in {key}: {value}")
@@ -839,9 +889,9 @@ def validate_model(model):
             or not all(term in development["publish"]["text"] for term in ("PR", "main", "GitHub Pages"))
             or not all(value.strip() for value in workflow_text(development))):
         raise ValueError("Check the development workflow, handoff, preview and publication instructions")
-    for section in chapters(model):
+    for section in instruction_sections(model).values():
         if not section["items"] or not all(value.strip() for value in chapter_text(section)):
-            raise ValueError("Empty ULTRA BASICS guide content")
+            raise ValueError("Empty guide content")
     version = model["release"]
     if (not all(re.fullmatch(r"\d+\.\d+\.\d+", version[key]) for key in ("version", "nextVersion"))
             or not version["change"].strip() or version["nextBuild"] != version["build"] + 1):
@@ -877,7 +927,7 @@ def check_review(base, model, paths, data_changed=False):
     """A new checksum alone does not document a change in behavior."""
     runtime_changed = base["review"]["fingerprint"] != model["review"]["fingerprint"]
     released = base["release"] != model["release"]
-    fields = ("features", "services", "serviceNote", "development", "dataPractices", "basicsGuide")
+    fields = ("features", "services", "serviceNote", "development", "dataPractices", "basicsGuide", "metronomeGuide")
     updated = {key for key in fields if list(public_copy(base.get(key))) != list(public_copy(model[key]))}
     if not runtime_changed and not released and not updated and not data_changed:
         return
@@ -892,6 +942,8 @@ def check_review(base, model, paths, data_changed=False):
         return
     if not updated:
         raise ValueError("Update the public guide content, not just the version, notes or history")
+    if "audio/metronome.js" in paths and "metronomeGuide" not in updated:
+        raise ValueError("Review the metronomeGuide chapter for the metronome change")
     old = base.get("basicsGuide", {})
     changed = {key for key in BASICS_CHAPTERS
                if list(public_copy(old.get(key))) != list(public_copy(model["basicsGuide"][key]))}
@@ -960,11 +1012,11 @@ def main():
     validate_public_text(outputs[ROOT / "SPECIFICATION.md"].decode("utf-8"), allowed, "Specification")
     # specificationNotes is for developer details. Verify the public projections independently.
     spec = outputs[ROOT / "SPECIFICATION.md"].decode("utf-8")
-    projections = (app_facts(model), basics_help(model), html.decode("utf-8"))
-    for section in chapters(model):
+    projections = (app_facts(model), metronome_help(model) + basics_help(model), html.decode("utf-8"))
+    for section in instruction_sections(model).values():
         for value in chapter_text(section):
             if value not in spec or any(escape(value) not in page for page in projections):
-                raise ValueError(f"Missing ULTRA BASICS content: {value}")
+                raise ValueError(f"Missing instruction content: {value}")
     for value in workflow_text(model["development"]):
         if escape(value) not in projections[0] or escape(value) not in projections[2]:
             raise ValueError(f"Missing workflow in app or guide: {value}")

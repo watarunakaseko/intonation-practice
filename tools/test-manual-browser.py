@@ -8,12 +8,14 @@ from threading import Thread
 from urllib.parse import urljoin
 
 from playwright.sync_api import sync_playwright
-from manual import (ROOT, MODEL, GUIDE, app_guide_href, baseline, chapters, chapter_text, checksum,
+from manual import (ROOT, MODEL, GUIDE, app_guide_href, baseline, instruction_sections, chapter_text, checksum,
                     guide_plan, guide_url, pdf_name, workflow_text)
 
 
-def check_chapters(text, model):
-    for section in chapters(model):
+def check_chapters(text, model, topic=None):
+    for key, section in instruction_sections(model).items():
+        if topic in ("metro", "basics") and (topic == "metro") != (key == "metronome"):
+            continue
         for value in chapter_text(section):
             assert value in text, value
 
@@ -56,6 +58,7 @@ def check_navigation(page, model, width, height):
     page.wait_for_url("**/#guide-qr")
     qr = page.locator("#guide-qr svg").bounding_box()
     assert qr["y"] >= page.locator(".toolbar").bounding_box()["height"] and qr["y"] + qr["height"] <= height + 1
+    assert page.locator("#metronome .metro-diagram svg").count() == 2
     check_workflow(page.locator("#cycle"), model)
 
 
@@ -73,18 +76,18 @@ def check(browser, root, model):
     href = app_guide_href(model)
     assert page.locator("[data-development-guide]").get_attribute("href") == href
     page.locator('[data-home-tool="help"]').click()
-    for topic in ("basics", "development"):
+    for topic in ("metro", "basics", "development"):
         page.locator(f'[data-help-topic="{topic}"]').click()
         panel = page.locator(f'[data-help-panel="{topic}"]')
         panel.wait_for()
         if topic == "development":
-            for section in chapters(model):
+            for section in instruction_sections(model).values():
                 panel.get_by_text(section["title"], exact=True).click()
             assert baseline(model) in panel.inner_text()
             example = panel.locator("details").filter(has=page.locator(".cycle"))
             example.locator("summary").click()
             check_workflow(example, model)
-        check_chapters(panel.inner_text(), model)
+        check_chapters(panel.inner_text(), model, topic)
         assert panel.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), topic
     panel.get_by_text("開発説明書を開く").click()
     page.wait_for_url(urljoin(root, href))
