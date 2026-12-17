@@ -7,6 +7,7 @@
 | パス | 役割 |
 |---|---|
 | `index.html` | 画面、CSS、合成音源、練習・録音・分析、アプリ内ガイドと更新履歴 |
+| `audio/output-timing.mjs` | 振り子と端末間同期で参照する音声出力の時刻 |
 | `audio/metronome.js` | 四分音符の分割、音量の合成、振り子の位置と合流時刻 |
 | `audio/engine.js` | 共通クリック音源、独立したゲイン、共通の再生出力 |
 | `song-capture.js` | AudioWorklet でモノラル PCM を収集。マイク入力をスピーカーに流さない。 |

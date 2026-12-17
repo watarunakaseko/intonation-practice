@@ -2894,7 +2894,7 @@ function metroPaintBeat(position){
 // Read the output clock, never count frames. Synced transports already map
 // the common target time to the device output in sync.audioAt().
 let outputTiming;
-import('./basics/output-timing.mjs?v=196').then(m=>outputTiming=m.outputTiming).catch(()=>{});
+import('./audio/output-timing.mjs?v=199').then(m=>outputTiming=m.outputTiming).catch(()=>{});
 function audibleTime(){
  return outputTiming?outputTiming(ctx,performance.now()).audible:
   ctx.currentTime-(ctx.baseLatency||0)-(ctx.outputLatency||0);

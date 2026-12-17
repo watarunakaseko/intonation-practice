@@ -67,7 +67,7 @@ class ManualReview(unittest.TestCase):
         self.model["review"]["scope"] = "New review"
         self.model["features"][0]["detail"] += " unrelated"
         self.model["basicsGuide"]["practice"]["items"][0]["text"] += " unrelated"
-        paths = ["learning/peer-session.mjs", "basics/calibration.mjs", "basics/output-timing.mjs"]
+        paths = ["learning/peer-session.mjs", "basics/calibration.mjs", "basics/output-timing.mjs", "audio/output-timing.mjs"]
         for path in paths:
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "sync or technology"):
                 check_review(self.base, self.model, [path])

@@ -466,7 +466,7 @@ async function loopbackTest(modulePath){
         // Inject two identifiable sweeps into a local MediaStream, including
         // 24 ms simulated lag in the first round. No physical microphone.
         await main.evaluate(async()=>{
-          const {sweep}=await import('./basics/output-timing.mjs?v=196');
+          const {sweep}=await import('./basics/output-timing.mjs?v=199');
           const ctx=syncAudio.context,destination=ctx.createMediaStreamDestination();
           const source=ctx.createConstantSource();source.offset.value=.00001;source.connect(destination);source.start();
           window.fixtureTrack=destination.stream.getAudioTracks()[0];

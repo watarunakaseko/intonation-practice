@@ -613,6 +613,7 @@ def specification(model):
         f"基準は {baseline(model)}。開発説明書と共通の製品データから生成。", "",
         "## 構成", "", "| パス | 役割 |", "|---|---|",
         "| `index.html` | 画面、CSS、合成音源、練習・録音・分析、アプリ内ガイドと更新履歴 |",
+        "| `audio/output-timing.mjs` | 振り子と端末間同期で参照する音声出力の時刻 |",
         "| `audio/metronome.js` | 四分音符の分割、音量の合成、振り子の位置と合流時刻 |",
         "| `audio/engine.js` | 共通クリック音源、独立したゲイン、共通の再生出力 |",
         "| `song-capture.js` | AudioWorklet でモノラル PCM を収集。マイク入力をスピーカーに流さない。 |",
@@ -746,6 +747,7 @@ def runtime_fingerprint(model):
         "index.html": sync_app((ROOT / "index.html").read_text(encoding="utf-8"), model, normalize=True),
         "sw.js": sync_worker((ROOT / "sw.js").read_text(encoding="utf-8"), model, normalize=True),
         "song-capture.js": (ROOT / "song-capture.js").read_text(encoding="utf-8"),
+        "audio/output-timing.mjs": (ROOT / "audio/output-timing.mjs").read_text(encoding="utf-8"),
         "audio/metronome.js": (ROOT / "audio/metronome.js").read_text(encoding="utf-8"),
         "audio/engine.js": (ROOT / "audio/engine.js").read_text(encoding="utf-8"),
         "audio/pa-mixer.css": (ROOT / "audio/pa-mixer.css").read_text(encoding="utf-8"),
@@ -951,7 +953,7 @@ def check_review(base, model, paths, data_changed=False):
         raise ValueError("Review dataPractices or technology for changes to inputs, storage or communication")
     if any(path.startswith("basics/") and path.endswith((".mjs", ".json")) for path in paths) and not changed:
         raise ValueError("Review the affected ULTRA BASICS chapter in basicsGuide")
-    sync_paths = {"basics/sync.mjs", "basics/output-timing.mjs", "basics/calibration.mjs",
+    sync_paths = {"audio/output-timing.mjs", "basics/sync.mjs", "basics/output-timing.mjs", "basics/calibration.mjs",
                   "learning/peer-session.mjs", "learning/sync-links.mjs",
                   "learning/qr-camera.mjs", "learning/qr-worker.js", "learning/vendor/jsQR.js"}
     if sync_paths.intersection(paths) and not changed.intersection({"sync", "technology"}):
@@ -967,7 +969,7 @@ def check_against_commit(ref, model):
     # Check added and removed API calls; semantics still require review of the full diff.
     diff = subprocess.check_output(
         ["git", "diff", "--no-color", "--unified=0", commit, "--", "index.html", "sw.js", "song-capture.js",
-         "audio/*.js", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs"],
+         "audio/*.js", "audio/*.mjs", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs"],
         cwd=ROOT, text=True)
     sensitive = re.compile(r"^[+-].*?\b(?:getUserMedia|setItem|indexedDB|RTCPeerConnection|sendBeacon|fetch|"
                            r"WebSocket|XMLHttpRequest|navigator\.share)\b", re.M)

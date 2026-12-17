@@ -1,4 +1,4 @@
-import {outputTiming,soundDifference,slots,gap,sweep,trialShift,verifiedShift} from './output-timing.mjs?v=196';
+import {outputTiming,soundDifference,slots,gap,sweep,trialShift,verifiedShift} from './output-timing.mjs?v=199';
 
 // One host microphone and two speakers only. No input data, analysis results
 // or correction values are exchanged. The peer only schedules its own tones.

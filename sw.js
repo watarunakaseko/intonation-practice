@@ -21,7 +21,7 @@ self.addEventListener('install', event => {
       const response = await fetch(SHELL, {cache:'reload'});
       if (response.ok) await saveResponse(SHELL, response);
       await Promise.all(['staff/treble.png','staff/bass.png',BASICS_HOME_ICON].map(async name=>{try{const url=new URL(name,SCOPE).href;const r=await fetch(url,{cache:'reload'});if(r.ok)await saveResponse(url,r)}catch{}}));
-      await Promise.all(['audio/engine.js','audio/metronome.js','basics/output-timing.mjs','audio/spoken-count.js','audio/pa-mixer.css','learning/core.js','learning/steps.js','learning/learning.css'].map(async name=>{
+      await Promise.all(['audio/engine.js','audio/metronome.js','audio/output-timing.mjs','audio/spoken-count.js','audio/pa-mixer.css','learning/core.js','learning/steps.js','learning/learning.css'].map(async name=>{
         try { const url=new URL(name,SCOPE).href,response=await fetch(url,{cache:'reload'});if(response.ok)await saveResponse(url,response); } catch (_) {}
       }));
     } catch (_) {}
@@ -82,7 +82,7 @@ self.addEventListener('fetch', event => {
   const guideAsset = relative === 'guide/pitch-review-patterns.png' || relative === 'guide/color-vision-check.png';
   const staffAsset = /^staff\/(treble|bass)\.png$/.test(relative);
   const learningAsset = /^learning\/(?:core\.js|steps\.js|results\.js|learning\.css|vendor\/qrcode\.js)$/.test(relative);
-  const audioAsset = relative==='basics/output-timing.mjs' || /^audio\/(?:metronome\.js|engine\.js|spoken-count\.js|pa-mixer\.css|count-(?:ja|en)\.wav)$/.test(relative);
+  const audioAsset = relative==='audio/output-timing.mjs' || /^audio\/(?:metronome\.js|engine\.js|spoken-count\.js|pa-mixer\.css|count-(?:ja|en)\.wav)$/.test(relative);
   const sightAsset = /^solfege\/sight-(?:ui|score|analysis|notation)\.mjs$/.test(relative) || relative === 'solfege/sight.css';
   if (!navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset && relative !== BASICS_HOME_ICON) return;
   event.respondWith((async () => {
