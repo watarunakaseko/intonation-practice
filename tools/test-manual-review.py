@@ -3,7 +3,8 @@ from copy import deepcopy
 import json
 import unittest
 
-from manual import MODEL, check_review, guide_html, validate_model
+from manual import (MODEL, app_guide_href, check_review, guide_html, guide_plan, specification,
+                    validate_model, validate_separation)
 
 
 class ManualReview(unittest.TestCase):
@@ -50,9 +51,9 @@ class ManualReview(unittest.TestCase):
             check_review(self.base, self.model, ["index.html"])
 
     def test_renamed_chapter_updates_contents_and_body(self):
-        self.model["basicsGuide"]["sync"]["title"] = "New heading"
+        self.model["guide"]["sync"]["title"] = "New heading"
         page = guide_html(self.model)
-        self.assertIn('<a href="#sync"><span><strong>New heading</strong>', page)
+        self.assertIn('<strong>New heading</strong>', page)
         self.assertIn("<h2>New heading</h2>", page)
 
     def test_metronome_requires_relevant_chapter(self):
@@ -61,6 +62,9 @@ class ManualReview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metronomeGuide"):
             check_review(self.base, self.model, ["audio/metronome.js"])
         self.model["metronomeGuide"]["items"][0]["text"] += " updated"
+        with self.assertRaisesRegex(ValueError, "guideUnchangedReason"):
+            check_review(self.base, self.model, ["audio/metronome.js"])
+        self.model["guide"]["technology"]["items"][3]["text"] += " updated"
         check_review(self.base, self.model, ["audio/metronome.js"])
 
     def test_sync_requires_relevant_chapter(self):
@@ -71,8 +75,50 @@ class ManualReview(unittest.TestCase):
         for path in paths:
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "sync or technology"):
                 check_review(self.base, self.model, [path])
+        self.model["features"][0]["summary"] += " unrelated"
         self.model["basicsGuide"]["sync"]["items"][0]["text"] += " updated"
+        with self.assertRaisesRegex(ValueError, "guideUnchangedReason"):
+            check_review(self.base, self.model, paths)
+        self.model["guide"]["sync"]["items"][3]["text"] += " updated"
         check_review(self.base, self.model, paths)
+
+    def test_privacy_change_cannot_be_waived(self):
+        self.model["review"].update(scope="New review", unchangedReason="ignored")
+        with self.assertRaisesRegex(ValueError, "dataPractices"):
+            check_review(self.base, self.model, ["index.html"], data_changed=True)
+
+    def test_help_only_review_requires_new_reason(self):
+        self.model["review"].update(scope="New review", guideUnchangedReason="Button label only")
+        self.model["metronomeGuide"]["items"][0]["text"] += " updated"
+        check_review(self.base, self.model, ["audio/metronome.js"])
+        self.base["review"]["guideUnchangedReason"] = "Button label only"
+        with self.assertRaisesRegex(ValueError, "guideUnchangedReason"):
+            check_review(self.base, self.model, ["audio/metronome.js"])
+
+    def test_guide_only_revision_changes_link_without_release(self):
+        self.model["review"] = deepcopy(self.base["review"])
+        self.model["guide"]["sync"]["items"][1]["text"] += " updated"
+        self.assertNotEqual(app_guide_href(self.model), app_guide_href(self.base))
+        with self.assertRaisesRegex(ValueError, "review.scope"):
+            check_review(self.base, self.model, ["docs/product.json"])
+
+    def test_duplicate_summary_and_missing_status(self):
+        self.model["features"][0]["summary"] = self.model["features"][1]["summary"]
+        with self.assertRaisesRegex(ValueError, "Duplicate paragraph"):
+            validate_model(self.model)
+        self.model = deepcopy(self.base)
+        self.model["featureAvailability"]["sightSinging"] = not self.model["featureAvailability"]["sightSinging"]
+        with self.assertRaisesRegex(ValueError, "availability"):
+            validate_model(self.model)
+
+    def test_instructions_stay_in_spec_not_guide(self):
+        text = self.model["metronomeGuide"]["items"][0]["text"]
+        self.assertIn(text, specification(self.model))
+        self.assertNotIn("metronome", [key for key, _, _ in guide_plan(self.model)])
+        validate_separation(self.model, guide_html(self.model))
+        self.model["features"][0]["summary"] = text
+        with self.assertRaisesRegex(ValueError, "detailed help"):
+            validate_separation(self.model, guide_html(self.model))
 
 
 if __name__ == "__main__":

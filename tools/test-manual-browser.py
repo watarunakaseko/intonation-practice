@@ -9,15 +9,23 @@ from urllib.parse import urljoin
 
 from playwright.sync_api import sync_playwright
 from manual import (ROOT, MODEL, GUIDE, app_guide_href, baseline, instruction_sections, chapter_text, checksum,
-                    guide_plan, guide_url, pdf_name, workflow_text)
+                    guide_plan, guide_text, guide_url, pdf_name, workflow_text)
 
 
-def check_chapters(text, model, topic=None):
+def check_chapters(text, model, topic):
     for key, section in instruction_sections(model).items():
         if topic in ("metro", "basics") and (topic == "metro") != (key == "metronome"):
             continue
         for value in chapter_text(section):
             assert value in text, value
+
+
+def check_guide(page, model, digest=False):
+    for key, values in guide_text(model, diagrams=not digest).items():
+        group = page if digest else page.locator("#" + key)
+        content = "".join(group.inner_text().split())
+        for value in values:
+            assert "".join(value.split()) in content, (key, value)
 
 
 def check_workflow(view, model):
@@ -45,6 +53,7 @@ def check_navigation(page, model, width, height):
     for i, (key, title, subtitle) in enumerate(plan):
         link = links.nth(i)
         assert link.get_attribute("href") == "#" + key
+        assert link.locator(".chapter-no").inner_text() == f"{i+1:02}"
         assert link.locator("strong").inner_text() == title
         assert link.locator("small").inner_text() == subtitle
         assert link.locator("b").inner_text() == str(i + 3)
@@ -58,7 +67,15 @@ def check_navigation(page, model, width, height):
     page.wait_for_url("**/#guide-qr")
     qr = page.locator("#guide-qr svg").bounding_box()
     assert qr["y"] >= page.locator(".toolbar").bounding_box()["height"] and qr["y"] + qr["height"] <= height + 1
-    assert page.locator("#metronome .metro-diagram svg").count() == 2
+    assert page.locator("#features .feature-card").count() == len(model["features"])
+    assert page.locator("#features #metronome").is_visible()
+    assert page.locator("#sync .sync-map li").count() == 4
+    assert page.locator("#technology .clock-map").is_visible()
+    for key in ("practice", "metronome", "links", "services"):
+        page.evaluate("(key) => location.hash=key", key)
+        page.wait_for_url("**/#" + key)
+        target = page.locator("#" + key).bounding_box()
+        assert page.locator(".toolbar").bounding_box()["height"] <= target["y"] < height, (width, key, target)
     check_workflow(page.locator("#cycle"), model)
 
 
@@ -81,13 +98,13 @@ def check(browser, root, model):
         panel = page.locator(f'[data-help-panel="{topic}"]')
         panel.wait_for()
         if topic == "development":
-            for section in instruction_sections(model).values():
-                panel.get_by_text(section["title"], exact=True).click()
+            for summary in panel.locator("details > summary").all():
+                summary.click()
             assert baseline(model) in panel.inner_text()
-            example = panel.locator("details").filter(has=page.locator(".cycle"))
-            example.locator("summary").click()
-            check_workflow(example, model)
-        check_chapters(panel.inner_text(), model, topic)
+            check_guide(panel, model, True)
+            check_workflow(panel.locator("details").filter(has=page.locator(".cycle")), model)
+        else:
+            check_chapters(panel.inner_text(), model, topic)
         assert panel.evaluate("e => e.scrollWidth <= e.clientWidth + 1"), topic
     panel.get_by_text("開発説明書を開く").click()
     page.wait_for_url(urljoin(root, href))
@@ -101,7 +118,7 @@ def check(browser, root, model):
     page.locator("#copy-url").click()
     page.locator("#manual-url").wait_for()
     assert page.locator("#manual-url").input_value() == canonical
-    check_chapters(page.locator("main").inner_text(), model)
+    check_guide(page, model)
     # Use a fresh context so a previous visit cannot supply the shared page.
     shared = browser.new_page()
     shared.goto(urljoin(root, model["guidePath"]))
@@ -110,9 +127,10 @@ def check(browser, root, model):
         assert shared.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
         text = shared.locator("main").inner_text()
         assert baseline(model) in text
-        check_chapters(text, model)
+        check_guide(shared, model)
         check_navigation(shared, model, width, height)
     for view in (page, shared):
+        assert "?doc=" in view.locator("a[download]").get_attribute("href")
         with view.expect_download() as download:
             view.locator("a[download]").click()
         name = pdf_name(model)
