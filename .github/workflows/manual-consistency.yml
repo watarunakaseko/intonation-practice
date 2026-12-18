@@ -30,7 +30,11 @@ jobs:
           python tools/test-manual-review.py
           MOV="$RUNNER_TEMP" python tools/film/check.py
       - name: アプリ内・共有URL・PDFダウンロードを確認
-        run: python tools/test-manual-browser.py
+        # Some Linux Chromium builds omit H.264/AAC. Use the runner's Google Chrome.
+        run: |
+          export CHROMIUM="$(command -v google-chrome)"
+          "$CHROMIUM" --version
+          python tools/test-manual-browser.py
       - name: 通信候補、同期精度と復旧処理を検証
         run: |
           node tools/test-peer-session.mjs
