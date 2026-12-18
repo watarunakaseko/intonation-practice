@@ -46,3 +46,13 @@
 
 - [Web Audio API](https://www.w3.org/TR/webaudio/) の AudioContext、getOutputTimestamp、baseLatency、outputLatency、AudioWorklet。出力時刻を利用できるときに遅延を再加算しない。
 - [Media Capture and Streams](https://www.w3.org/TR/mediacapture-streams/) の getUserMedia、入力処理の設定、機器の変更通知、MediaStreamTrackの終了。通知だけでは音響経路の変更をすべて識別できない。
+
+## 紹介動画の制作環境
+
+音声合成には上記のカウントインと同じ VOICEVOX Core、音声モデル、Nemo の各条件を適用。これらは制作時のみ使用する。
+
+- [音声モデル n0.vvm の配布元](https://github.com/VOICEVOX/voicevox_vvm/releases/tag/0.17.1)
+- [推論ライブラリ Linux x64](https://github.com/VOICEVOX/onnxruntime-builder/releases/download/voicevox_onnxruntime-1.23.2/voicevox_onnxruntime-linux-x64-1.23.2.tgz)
+- [Open JTalk 辞書](https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz)
+- [Noto CJK のライセンス](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE)
+- [GitHub Pages の配信上限](https://docs.github.com/ja/pages/getting-started-with-github-pages/github-pages-limits)
