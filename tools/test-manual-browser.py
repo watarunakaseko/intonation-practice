@@ -21,6 +21,17 @@ def check_chapters(text, model, topic):
 
 
 def check_guide(page, model, digest=False):
+    purpose = model["guide"]["purpose"]
+    if digest:
+        intro = page.locator("details").filter(has_text=purpose["title"])
+        assert intro.locator("summary").inner_text() == purpose["title"]
+        assert intro.locator("strong").inner_text() == purpose["subtitle"]
+    else:
+        intro = page.locator("#purpose")
+        assert intro.locator(".subtitle").inner_text() == purpose["subtitle"]
+    assert intro.locator("p" if digest else ":scope > p").all_text_contents() == (
+        ([purpose["subtitle"]] if digest else []) + purpose["paragraphs"]
+    )
     for key, values in guide_text(model, diagrams=not digest).items():
         group = page if digest else page.locator("#" + key)
         content = "".join(group.inner_text().split())

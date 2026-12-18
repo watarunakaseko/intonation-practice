@@ -403,17 +403,7 @@ def passage(item, css=""):
 
 
 def purpose_html(section):
-    question, example, aim, individual, ensemble, reflection = section["items"]
-    score, played = section["example"]
-    # Two attacks at beat 1, releases before and on beat 3. An illustration, not a score report.
-    bars = "".join(f'<span>{i}</span>' for i in range(1, 5))
-    return (passage(question, "lead") + passage(example)
-            + f'<figure class="lengths"><div class="beats">{bars}</div>'
-            f'<div><strong>{escape(score)}</strong><span class="duration target"></span></div>'
-            f'<div><strong>{escape(played)}</strong><span class="duration played"></span></div></figure>'
-            + passage(aim)
-            + '<div class="split">' + card(individual, "tint") + card(ensemble, "blue") + '</div>'
-            + passage(reflection, "aside"))
+    return "".join(f'<p>{escape(text)}</p>' for text in section["paragraphs"])
 
 
 def technology_html(section):
@@ -585,7 +575,7 @@ def app_facts(model):
     # The dedicated help panels and the specification keep the complete procedures.
     d = model["development"]
     texts = {
-        **{key: section["items"] for key, section in model["guide"].items()},
+        **{key: section["items"] for key, section in model["guide"].items() if "items" in section},
         "features": [{"title": f["title"], "text": feature_text(f, "summary")} for f in model["features"]],
         "development": [d["owner"], *(item for group in model["services"] for item in group["items"]),
                         {"title": "開発時と利用時", "text": model["serviceNote"]}, d["maintenance"]],
@@ -593,8 +583,12 @@ def app_facts(model):
     }
     texts["safety"] += verification_items(model)
     sections = []
-    for key, title, _ in guide_plan(model):
-        if key == "cycle":
+    for key, title, subtitle in guide_plan(model):
+        if key == "purpose":
+            body = ('<div style="text-wrap:balance;word-break:auto-phrase">'
+                    f'<p style="word-break:keep-all;overflow-wrap:anywhere"><strong>{escape(subtitle)}</strong></p>'
+                    + purpose_html(model["guide"][key]) + '</div>')
+        elif key == "cycle":
             body = cycle_html(d, illustrated=False)
         else:
             body = "<ul>" + "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>'
@@ -840,13 +834,15 @@ def guide_text(model, diagrams=True):
         return [value for item in items for value in (item["title"], item["text"])]
 
     d = model["development"]
-    sections = {key: pairs(section["items"]) for key, section in model["guide"].items()}
+    sections = {key: pairs(section["items"]) for key, section in model["guide"].items() if "items" in section}
+    purpose = model["guide"]["purpose"]
+    sections["purpose"] = [purpose["subtitle"], *purpose["paragraphs"]]
     sections["cycle"] = list(workflow_text(d))
     sections["features"] = [f[k] for f in model["features"] for k in ("title", "summary", "notice") if k in f]
     team = [d["owner"]["title"], *pairs([d["maintenance"]]), model["serviceNote"]]
     if diagrams:
         team.extend([*d["ownerActions"], d["publicationApproval"], *pairs([d["audience"]])])
-        for key, field in (("purpose", "example"), ("technology", "timeline"), ("sync", "exchange")):
+        for key, field in (("technology", "timeline"), ("sync", "exchange")):
             sections[key].extend(model["guide"][key][field])
         sections["sync"].extend(model["basicsGuide"]["sync"]["subtitle"].split(" → "))
     else:
@@ -960,8 +956,11 @@ def validate_model(model):
     if set(content) != {key for key, _, _ in plan} or any(
             not items or not all(v.strip() for v in items) for items in content.values()):
         raise ValueError("Missing guide chapter or empty copy")
-    paragraphs = [*public_copy([f["summary"] for f in model["features"]]),
-                  *public_copy([i["text"] for section in model["guide"].values() for i in section["items"]])]
+    if not model["guide"]["purpose"]["paragraphs"]:
+        raise ValueError("Missing introduction to the learning process")
+    paragraphs = [*public_copy(content["purpose"]),
+                  *public_copy([f["summary"] for f in model["features"]]),
+                  *public_copy([i["text"] for section in model["guide"].values() for i in section.get("items", [])])]
     if len(set(paragraphs)) != len(paragraphs):
         raise ValueError("Duplicate paragraph in feature summaries or explanatory chapters")
     pending = any("新曲視唱" in f.get("notice", "") and "準備中" in f["notice"] for f in model["features"])

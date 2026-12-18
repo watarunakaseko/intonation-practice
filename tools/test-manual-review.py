@@ -102,6 +102,15 @@ class ManualReview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "review.scope"):
             check_review(self.base, self.model, ["docs/product.json"])
 
+    def test_intro_requires_its_own_text(self):
+        paragraphs = self.model["guide"]["purpose"]["paragraphs"]
+        paragraphs.append(self.model["features"][0]["summary"])
+        with self.assertRaisesRegex(ValueError, "Duplicate paragraph"):
+            validate_model(self.model)
+        paragraphs.clear()
+        with self.assertRaisesRegex(ValueError, "Missing introduction"):
+            validate_model(self.model)
+
     def test_duplicate_summary_and_missing_status(self):
         self.model["features"][0]["summary"] = self.model["features"][1]["summary"]
         with self.assertRaisesRegex(ValueError, "Duplicate paragraph"):
