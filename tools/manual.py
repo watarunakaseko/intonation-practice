@@ -2,6 +2,7 @@
 """Generate the public guide, its PDF, and the versioned product projections."""
 import argparse
 from collections import Counter
+from functools import lru_cache
 from hashlib import sha256
 from html import escape
 from html.parser import HTMLParser
@@ -457,7 +458,9 @@ def safety_html(model):
     references = "".join(
         ('<li class="reference" id="guide-qr">' if entry["url"] == url else '<li class="reference">')
         + qr(entry["url"], entry["label"])
-        + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}</div></li>'
+        + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}'
+        + ('<small>Web版の「紹介動画」から視聴できます。</small>' if entry["url"] == url else '')
+        + '</div></li>'
         for entry in model["publicReferences"]
     )
     return (card(school, "tint") + card(limits) + card(safety, "safety")
@@ -509,6 +512,12 @@ def app_guide_href(model):
     return f'./{model["guidePath"]}?v={model["release"]["build"]}&doc={revision}'
 
 
+@lru_cache(maxsize=1)
+def film_assets():
+    return {name: checksum((GUIDE / "film" / name).read_bytes())
+            for name in ("poster.jpg", "ultra-tune.mp4", "captions.vtt")}
+
+
 def guide_html(model):
     d, data = model["development"], model["dataPractices"]
     url = guide_url(model)
@@ -538,7 +547,14 @@ def guide_html(model):
     ])
     template = (ROOT / "tools/manual.html").read_text(encoding="utf-8")
     revision = checksum((template + content).encode("utf-8"))[:12]
-    values = {"title": escape(model["title"]), "guide_url": escape(url, quote=True),
+    film = model["film"]
+    media_key = checksum(json.dumps(film_assets(), sort_keys=True).encode())[:12]
+    size = (GUIDE / "film/ultra-tune.mp4").stat().st_size
+    values = {"film_key": media_key, "film_size": f"{size / 1_000_000:.1f}",
+              "film_duration": "%d:%02d" % divmod(film["seconds"], 60),
+              "film_credit": escape(film["credit"]),
+              "film_version": escape(f'Ver.{film["version"]}（Build {film["build"]}）'),
+              "title": escape(model["title"]), "guide_url": escape(url, quote=True),
               "pdf_name": escape(pdf_name(model), quote=True), "pdf_href": quote(pdf_name(model)) + "?doc=" + revision, "content": content}
     return re.sub(r"\{\{(\w+)\}\}", lambda match: values[match[1]], template)
 
@@ -1155,7 +1171,7 @@ def main():
     expected_pdf = {p.name for p in GUIDE.glob("ULTRA_TUNE_Ver.*_開発説明書.pdf")}
     if expected_pdf != {pdf.name}:
         raise ValueError("Regenerate to remove obsolete PDF versions")
-    manifest = {"model": checksum(MODEL.read_bytes()), "html": checksum(html), "pdf": checksum(pdf.read_bytes())}
+    manifest = {"film": film_assets(), "model": checksum(MODEL.read_bytes()), "html": checksum(html), "pdf": checksum(pdf.read_bytes())}
     outputs[MANIFEST] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
     if args.write:
         for path, content in outputs.items():

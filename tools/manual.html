@@ -17,6 +17,27 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
 .controls>a,.controls>button{display:inline-flex;align-items:center;min-height:42px;border:1px solid #8c9eb3;padding:6px 12px;border-radius:8px;background:#fff;color:#163c66;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;text-decoration:none}
 .controls .primary{background:#173e67;color:#fff;border-color:#173e67}
 .controls .home{margin-right:auto}
+.controls .watch{color:#fff;background:var(--teal);border-color:var(--teal)}
+#film{scroll-margin-top:var(--bar-offset,9rem);background:#fff;border-top:5px solid var(--teal);border-radius:0 0 12px 12px;padding:clamp(12px,3vw,26px)}
+#film h2{font-size:1.22rem;margin:0 0 .6em}
+#film small,#guide-qr small{display:block;color:var(--muted)}
+#film video,#film-cover{width:100%;aspect-ratio:16/9;background:#132f4a;border:0;border-radius:8px;overflow:hidden;padding:0}
+#film video:not([hidden]),#film-cover:not([hidden]){display:block}
+#film-cover{position:relative;cursor:pointer;font:inherit}
+#film-cover img{width:100%;height:100%;display:block}
+#film-cover span{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);border-radius:24px;background:#173e67;color:white;font-weight:700;padding:.35em 1em;white-space:nowrap;font-size:clamp(.8rem,2vw,1.1rem)}
+#film-cover:hover span{background:var(--teal)}
+#film .credits{margin-top:.7em}
+#film-status:not(:empty){color:#924312;margin:.6em 0}
+@media screen and (max-width:410px){
+ .controls{gap:5px}
+ .controls>a,.controls>button{padding-inline:6px!important}
+}
+@media screen and (max-height:500px) and (orientation:landscape){
+ #film{padding-block:8px}
+ #film h2{font-size:1rem;margin-bottom:4px}
+ #film video,#film-cover{max-width:calc((100dvh - var(--bar-offset,6rem) - 56px)*16/9);margin:auto}
+}
 #copy-status{margin:0 auto;max-width:860px;color:#16565d;font-size:.9rem}
 #copy-fallback{max-width:860px;margin:6px auto 0}
 #copy-fallback input{width:100%;padding:8px;font:inherit}
@@ -210,7 +231,7 @@ h3{font-size:1.06em;line-height:1.35}
  .contents small{font-size:10.5pt}
  .contents b{font-size:13pt}
  html,body{margin:0;padding:0;background:#fff;color:var(--ink);font-size:10.5pt;line-height:1.52;print-color-adjust:exact;-webkit-print-color-adjust:exact}
- .toolbar{display:none!important}
+ .toolbar,#film{display:none!important}
  main{max-width:none;margin:0;padding:0}
  .sheet{break-after:page;margin:0;min-height:276mm;padding:8mm 7mm 5mm;border-radius:0;border-top-width:1mm}
  .sheet:last-child{break-after:auto}
@@ -285,6 +306,7 @@ h3{font-size:1.06em;line-height:1.35}
 <header class="toolbar" aria-label="共有と保存">
  <nav class="controls" aria-label="開発説明書の操作">
   <a class="home" href="../">ULTRA TUNE に戻る</a>
+  <a class="watch" href="#film">紹介動画</a>
   <a class="primary" href="{{pdf_href}}" download="{{pdf_name}}">PDFを保存</a>
   <button id="copy-url" type="button">URLをコピー</button>
   <a href="#guide-qr">QRコード</a>
@@ -294,9 +316,44 @@ h3{font-size:1.06em;line-height:1.35}
 </header>
 <main>
 {{content}}
+<aside id="film" aria-labelledby="film-heading">
+ <h2 id="film-heading">ULTRA TUNE 紹介動画</h2>
+ <button type="button" id="film-cover" aria-label="紹介動画を再生（日本語音声・字幕付き、{{film_duration}}）">
+  <img width="1152" height="648" loading="lazy" src="./film/poster.jpg?v={{film_key}}" alt="">
+  <span>▶　再生　{{film_duration}}</span>
+ </button>
+ <video hidden id="film-player" controls playsinline preload="none" width="800" aria-label="ULTRA TUNE 紹介動画（日本語音声・字幕付き）"></video>
+ <div role="status" id="film-status"></div>
+ <small class="credits">日本語音声・字幕付き（約{{film_size}} MB）。再生すると動画を読み込みます。</small>
+ <small>収録時のアプリ　{{film_version}}　音声合成　{{film_credit}}</small>
+ <small><a href="./film/captions.vtt?v={{film_key}}">字幕データ（WebVTT）</a></small>
+</aside>
 </main>
 <script>
+const cover = document.getElementById('film-cover');
+const player = document.getElementById('film-player');
+const filmStatus = document.getElementById('film-status');
+cover.addEventListener('click', () => {
+  filmStatus.textContent = '';
+  player.hidden = false;
+  cover.hidden = true;
+  player.src = './film/ultra-tune.mp4?v={{film_key}}';
+  player.focus({preventScroll:true});
+  player.scrollIntoView({block:'nearest'});
+  player.play().catch(() => {
+    if (!player.error && player.paused) filmStatus.textContent = '動画の再生ボタンを押してください。';
+  });
+});
+player.addEventListener('playing', () => {filmStatus.textContent = '';});
+player.addEventListener('error', () => {
+  player.hidden = true;
+  cover.hidden = false;
+  filmStatus.textContent = '動画を再生できません。通信環境とブラウザーのMP4対応を確認し、もう一度お試しください。';
+  cover.focus({preventScroll:true});
+});
 const toolbar = document.querySelector('.toolbar');
+document.documentElement.style.setProperty('--bar-offset', (toolbar.offsetHeight + 12) + 'px');
+if (location.hash === '#film') document.getElementById('film').scrollIntoView();
 if ('ResizeObserver' in window) {
   new ResizeObserver(() => document.documentElement.style.setProperty('--bar-offset',
     (toolbar.offsetHeight + 12) + 'px')).observe(toolbar);
