@@ -7,7 +7,6 @@ from html import escape
 from html.parser import HTMLParser
 from itertools import groupby
 import json
-import math
 import os
 from pathlib import Path
 import re
@@ -32,8 +31,8 @@ ROUTES = (("A", "normal"), ("B", "preview"))
 APP_BLOCK = "DEVELOPMENT GUIDE"
 HISTORY_BLOCK = "RELEASE HISTORY"
 CHANGE_BLOCK = "RELEASE ENTRIES"
-DEVELOPMENT_HEADING = "開発の仕組みと活用サービス"
-FEATURES_HEADING = "ULTRA TUNEの機能"
+DEVELOPMENT_HEADING = "開発体制と使用サービス"
+FEATURES_HEADING = "主な機能と学びのねらい"
 LINKS_HEADING = "ULTRA TUNEへのアクセス"
 WEB_URL = re.compile(r"""(?:https?://|(?<![:/])//(?=[\w-]+\.[\w.-]+)|\bwww\.)[^\s<>"'`\\)\]}]+""", re.I)
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
@@ -133,28 +132,36 @@ def qr(url, label):
 
 
 def sheet(page, total, anchor, title, subtitle, body):
-    return (f'<section class="sheet" id="{anchor}"><header><p class="kicker">ULTRA TUNE / DEVELOPMENT GUIDE</p>'
+    number = f'　／　{page - 2:02}' if page > 2 else ""
+    return (f'<section class="sheet" id="{anchor}"><header><p class="kicker">ULTRA TUNE / DEVELOPMENT GUIDE{number}</p>'
             f'<h2>{escape(title)}</h2><p class="subtitle">{escape(subtitle)}</p></header>'
             f'{body}<footer><span>ULTRA TUNE ｜ 開発説明書</span><span>{page} / {total}</span></footer></section>')
 
 
 def guide_plan(model):
-    """Ordered chapter headings are shared by the contents, body and PDF checks."""
+    """One chapter order for web, print, navigation and the in-app digest."""
+    guide = model["guide"]
+
+    def chapter(key):
+        return key, guide[key]["title"], guide[key]["subtitle"]
+
     return [
-        ("development", DEVELOPMENT_HEADING, "開発者の役割、使用環境、仕様と説明書の更新"),
+        chapter("purpose"),
+        ("features", FEATURES_HEADING, "音程・リズム・歌唱から、合奏と授業での活用まで"),
+        ("development", DEVELOPMENT_HEADING, "教員の役割、開発に使うサービス、資料の更新"),
         ("cycle", "新しい機能ができるまで", "リズム練習の例で見る通常開発とプレビュー経由の開発"),
-        ("features", FEATURES_HEADING, "音程・聴音・リズム・録音・教材などの機能と仕様"),
-        *((key, section["title"], section["subtitle"])
-          for key, section in instruction_sections(model).items()),
-        ("data", "学校での利用とデータの取扱い", "マイクとカメラ、保存・通信、学校での確認事項"),
-        ("links", LINKS_HEADING, "Webアプリと開発説明書のURL・QRコード"),
+        chapter("technology"),
+        chapter("sync"),
+        ("data", "個人情報とデータの取扱い", "端末に残るもの、接続相手や外部サービスに伝わるもの"),
+        ("safety", "学校での確認事項と検証状況", "利用前の確認、検証の範囲、アプリと説明書へのアクセス"),
     ]
 
 
 def contents_html(plan):
     rows = []
     for page, (key, title, subtitle) in enumerate(plan, 3):
-        label = (f'<span><strong>{escape(title)}</strong><small>{escape(subtitle)}</small></span>'
+        label = (f'<span class="chapter-no">{page - 2:02}</span>'
+                 f'<span><strong>{escape(title)}</strong><small>{escape(subtitle)}</small></span>'
                  f'<b>{page}</b>')
         # Print the same entry as plain text. Only the final page carries PDF links.
         rows.append(f'<li><a href="#{key}">{label}</a><div>{label}</div></li>')
@@ -268,11 +275,6 @@ def baseline(model):
     return f'Ver.{r["version"]}（Build {r["build"]}）'
 
 
-def feature_details(model):
-    return "<dl>" + "".join(
-        f'<dt>{escape(item["title"])}</dt><dd>{escape(item["detail"])}</dd>'
-        for item in model["features"]
-    ) + "</dl>"
 
 
 def dialogue_html(dialogue, illustrated=False):
@@ -380,13 +382,97 @@ def development_html(model):
             f'<p>{escape(d["maintenance"]["text"])}</p></section>')
 
 
+def feature_text(feature, field):
+    return feature[field] + feature.get("notice", "")
+
+
 def features_html(features):
-    return '<ul class="feature-list" role="list">' + "".join(
-        f'<li class="feature-card"><div class="feature-heading">{icon(item["icon"], "feature-icon")}'
-        f'<div><h3>{escape(item["title"])}</h3><p class="feature-summary">{escape(item["summary"])}</p></div></div>'
-        f'<p class="feature-detail">{escape(item["detail"])}</p></li>'
-        for item in features
-    ) + "</ul>"
+    rows = []
+    for item in features:
+        anchor = f' id="{escape(item["anchor"])}"' if "anchor" in item else ""
+        notice = f'<p class="feature-summary">{escape(item["notice"])}</p>' if "notice" in item else ""
+        rows.append(f'<li class="feature-card"{anchor}><div class="feature-heading">{icon(item["icon"], "feature-icon")}'
+                    f'<h3>{escape(item["title"])}</h3></div><p class="feature-detail">{escape(item["summary"])}</p>'
+                    f'{notice}</li>')
+    return '<ul class="feature-list" role="list">' + "".join(rows) + '</ul>'
+
+
+def passage(item, css=""):
+    return (f'<section class="passage {css}"><h3>{escape(item["title"])}</h3>'
+            f'<p>{escape(item["text"])}</p></section>')
+
+
+def purpose_html(section):
+    question, example, aim, individual, ensemble, reflection = section["items"]
+    score, played = section["example"]
+    # Two attacks at beat 1, releases before and on beat 3. An illustration, not a score report.
+    bars = "".join(f'<span>{i}</span>' for i in range(1, 5))
+    return (passage(question, "lead") + passage(example)
+            + f'<figure class="lengths"><div class="beats">{bars}</div>'
+            f'<div><strong>{escape(score)}</strong><span class="duration target"></span></div>'
+            f'<div><strong>{escape(played)}</strong><span class="duration played"></span></div></figure>'
+            + passage(aim)
+            + '<div class="split">' + card(individual, "tint") + card(ensemble, "blue") + '</div>'
+            + passage(reflection, "aside"))
+
+
+def technology_html(section):
+    pitch, analysis, rhythm, timing, display, audio = section["items"]
+    clock, sound, screen = section["timeline"]
+    return ('<div class="tech-stack">' + card(pitch) + card(analysis, "tint") + card(rhythm) + '</div>'
+            + passage(timing)
+            + f'<figure class="clock-map"><strong>{escape(clock)}</strong><div>'
+            + f'<span>{icon("wave")}{escape(sound)}</span><span>{icon("metronome")}{escape(screen)}</span>'
+            + '</div></figure>' + passage(display) + card(audio, "tint"))
+
+
+def sync_html(section, preparation):
+    practice, score, parts, correction, output, limits = section["items"]
+    host, beat, signals, guest, keys = section["exchange"]
+    stages = "".join(f'<li>{escape(text)}</li>' for text in preparation.split(" → "))
+    return (f'<div id="practice">{card(practice, "tint")}</div>' + card(score) + passage(parts)
+            + '<figure class="sync-map">'
+            + f'<div>{icon("metronome")}<strong>{escape(host)}</strong><span>{escape(beat)}</span></div>'
+            + f'<div class="exchange">{escape(signals)}<span aria-hidden="true">⇄</span></div>'
+            + f'<div>{icon("keyboard")}<strong>{escape(guest)}</strong><span>{escape(keys)}</span></div>'
+            + f'<ol>{stages}</ol></figure>'
+            + passage(correction) + passage(output) + passage(limits, "aside"))
+
+
+def practice_groups(model):
+    data = model["dataPractices"]
+    return {
+        "data": [data["account"], *data["flow"], data["storage"], data["camera"], data["sharing"],
+                 data["network"], data["peers"]],
+        "safety": [data["school"], data["limits"], data["safety"]],
+    }
+
+
+def verification_items(model):
+    return [{"title": title, "text": " ".join(model["verification"][key])}
+            for title, key in (("確認済み", "confirmed"), ("未確認", "unverified"))]
+
+
+def data_html(data):
+    return (card(data["account"], "blue") + '<div class="flow">'
+            + "".join(card(item, "tint") for item in data["flow"]) + '</div>'
+            + passage(data["storage"]) + passage(data["camera"]) + passage(data["sharing"])
+            + card(data["network"], "blue") + passage(data["peers"]))
+
+
+def safety_html(model):
+    url = guide_url(model)
+    school, limits, safety = practice_groups(model)["safety"]
+    checks = "".join(passage(item) for item in verification_items(model))
+    references = "".join(
+        ('<li class="reference" id="guide-qr">' if entry["url"] == url else '<li class="reference">')
+        + qr(entry["url"], entry["label"])
+        + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}</div></li>'
+        for entry in model["publicReferences"]
+    )
+    return (card(school, "tint") + card(limits) + card(safety, "safety")
+            + f'<section class="verification"><h3>検証の範囲　{escape(baseline(model))}</h3>{checks}</section>'
+            + f'<section id="links"><h3>{LINKS_HEADING}</h3><ul class="references">{references}</ul></section>')
 
 
 def chapters(model):
@@ -413,40 +499,6 @@ def chapter_body(chapter, css):
     return f'<ol class="{css}">{steps}</ol>'
 
 
-def metronome_diagram():
-    # Left is a cosine sweep, right is linear time. Shared instants use one mark.
-    marks = "".join(
-        f'<circle transform="rotate({-56 * math.cos(math.pi * t / 12):.3f} 155 155)" '
-        'cx="155" cy="20" r="4" fill="#006268"/>'
-        for t in (3, 4, 6, 8, 9)
-    )
-    arm = (
-        '<svg viewBox="0 0 310 194" role="img" aria-label="四分音符で片道。端で折り返し、点の位置で細分拍">'
-        '<path d="M43 79.5 A135 135 0 0 1 267 79.5" fill="none" stroke="#9eb5ca" stroke-width="3"/>'
-        + marks +
-        '<path d="M155 155L267 79.5" stroke="#466787" stroke-width="3" stroke-dasharray="6 4"/>'
-        '<path d="M155 155L43 79.5" stroke="#173e67" stroke-width="6"/>'
-        '<rect x="72" y="91" width="22" height="30" rx="4" fill="#0049d5" transform="rotate(-56 83 106)"/>'
-        '<circle cx="155" cy="155" r="8" fill="#173e67"/>'
-        '<circle cx="43" cy="79.5" r="7" fill="#0049d5"/><circle cx="267" cy="79.5" r="7" fill="#0049d5"/>'
-        '<text x="155" y="186" text-anchor="middle">四分音符で片道</text></svg>'
-    )
-    rows = []
-    for i, (label, stride) in enumerate((("四分", 12), ("八分", 6), ("三連符", 4), ("十六分", 3))):
-        y = 27 + i * 40
-        rows.append(f'<text x="6" y="{y+6}">{label}</text>'
-                    f'<path d="M76 {y}h216" stroke="#9eb5ca" stroke-width="2"/>')
-        for tick in range(0, 12, stride):
-            color = "#0049d5" if tick == 0 else "#006268"
-            rows.append(f'<circle cx="{76 + tick*18}" cy="{y}" r="6" fill="{color}"/>')
-    chart = ('<svg viewBox="0 0 310 194" role="img" aria-label="四分音符を1、2、3、4等分する各音の位置">'
-             '<path d="M292 12v149" stroke="#466787" stroke-width="2" stroke-dasharray="4 4"/>'
-             + "".join(rows) +
-             '<text x="76" y="186" text-anchor="middle">拍頭</text>'
-             '<text x="302" y="186" text-anchor="end">次の拍</text></svg>')
-    return '<div class="metro-diagram">' + arm + chart + '</div>'
-
-
 def metronome_help(model):
     section = model["metronomeGuide"]
     return ('<section data-help-panel="metro" hidden>'
@@ -462,8 +514,9 @@ def basics_help(model):
 
 
 def app_guide_href(model):
-    # Only in-app navigation is build-specific. QR and copy keep the permanent URL.
-    return f'./{escape(model["guidePath"])}?v={model["release"]["build"]}'
+    # Documentation can change independently of the application release.
+    revision = checksum(guide_html(model).encode("utf-8"))[:12]
+    return f'./{model["guidePath"]}?v={model["release"]["build"]}&doc={revision}'
 
 
 def guide_html(model):
@@ -474,42 +527,29 @@ def guide_html(model):
              f'<h1><span>{escape(brand)}</span> {escape(heading)}</h1>'
              f'<p class="subtitle">{escape(model["summary"])}</p>'
              f'<p class="cover-version">{escape(baseline(model))}</p></section>')
-    practices = '<div class="split">' + card(d["owner"], "tint") + card(data["account"], "blue") + "</div>"
-    practices += '<section class="data-block"><h3>利用端末のブラウザ内</h3><div class="flow">' + "".join(
-        card(item) for item in data["flow"]
-    ) + "</div></section>"
-    practices += '<section class="data-block">' + card(data["storage"]) + "</section>"
-    practices += '<section class="data-block">' + card(data["network"], "blue") + "</section>"
-    practices += '<section class="data-block">' + card(data["safety"], "safety") + "</section>"
-    practices += f'<section class="verification"><h3>確認基準</h3><p>{escape(baseline(model))}</p>'
-    for heading, key in (("確認済み", "confirmed"), ("未確認", "unverified")):
-        practices += f'<p><strong>{heading}</strong>　{escape(" ".join(model["verification"][key]))}</p>'
-    practices += "</section>"
-    references = '<ul class="references">' + "".join(
-        ('<li class="reference" id="guide-qr">' if entry["url"] == url else '<li class="reference">')
-        + qr(entry["url"], entry["label"])
-        + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}</div></li>'
-        for entry in model["publicReferences"]
-    ) + "</ul>"
     plan = guide_plan(model)
+    guide = model["guide"]
     bodies = {
+        "purpose": purpose_html(guide["purpose"]), "features": features_html(model["features"]),
         "development": development_html(model), "cycle": cycle_html(d),
-        "features": features_html(model["features"]), "data": practices, "links": references,
-        "metronome": metronome_diagram() + chapter_body(model["metronomeGuide"], "guide-steps"),
-        **{key: chapter_body(item, "guide-steps") for key, item in zip(BASICS_CHAPTERS, chapters(model))},
+        "technology": technology_html(guide["technology"]),
+        "sync": sync_html(guide["sync"], model["basicsGuide"]["sync"]["subtitle"]),
+        "data": data_html(data), "safety": safety_html(model),
     }
+
     if Counter(key for key, _, _ in plan) != Counter(bodies.keys()):
         raise ValueError("Every chapter needs one matching body and contents entry")
     total = len(plan) + 2
     content = "\n".join([
         cover,
-        sheet(2, total, "contents", "目次", "開発・機能・学校での利用", contents_html(plan)),
+        sheet(2, total, "contents", "目次", "教育の目的、開発と技術、学校での利用", contents_html(plan)),
         *(sheet(page, total, key, title, subtitle, bodies[key])
           for page, (key, title, subtitle) in enumerate(plan, 3)),
     ])
     template = (ROOT / "tools/manual.html").read_text(encoding="utf-8")
+    revision = checksum((template + content).encode("utf-8"))[:12]
     values = {"title": escape(model["title"]), "guide_url": escape(url, quote=True),
-              "pdf_name": escape(pdf_name(model), quote=True), "pdf_href": quote(pdf_name(model)), "content": content}
+              "pdf_name": escape(pdf_name(model), quote=True), "pdf_href": quote(pdf_name(model)) + "?doc=" + revision, "content": content}
     return re.sub(r"\{\{(\w+)\}\}", lambda match: values[match[1]], template)
 
 
@@ -527,37 +567,44 @@ def replace_once(text, pattern, substitution, flags=0):
 
 
 def product_groups(model):
-    d, practices = model["development"], model["dataPractices"]
+    d = model["development"]
     flow = [d["owner"], *workflow_items(d), d["maintenance"]]
     return [
         ("開発と公開", flow),
         ("利用サービス", [item for group in model["services"] for item in group["items"]]
          + [{"title": "開発時と利用時", "text": model["serviceNote"]}]),
         *((section["title"], section["items"]) for section in instruction_sections(model).values()),
-        ("データの取扱い", [practices["account"], *practices["flow"], practices["storage"], practices["network"], practices["safety"]]),
-        ("確認したこと・未確認のこと", [
-            {"title": "確認済み", "text": " ".join(model["verification"]["confirmed"])},
-            {"title": "未確認", "text": " ".join(model["verification"]["unverified"])},
-        ]),
+        ("データの取扱い", practice_groups(model)["data"]),
+        ("学校での確認事項", practice_groups(model)["safety"]),
+        ("確認したこと・未確認のこと", verification_items(model)),
     ]
 
 
 def app_facts(model):
-    sections = []
-    for title, items in product_groups(model):
-        summary = "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>' for i in items)
-        intro = next((f'<p>{escape(c["subtitle"])}</p>' for c in instruction_sections(model).values() if c["title"] == title), "")
-        sections.append(f"<details><summary>{escape(title)}</summary>{intro}<ul>{summary}</ul></details>")
+    # The existing expandable summaries use the guide's reading order and brief text.
+    # The dedicated help panels and the specification keep the complete procedures.
     d = model["development"]
-    more = (f'<details><summary>リズムトレーニングの開発例</summary>'
-            f'{cycle_html(d, illustrated=False)}</details>')
+    texts = {
+        **{key: section["items"] for key, section in model["guide"].items()},
+        "features": [{"title": f["title"], "text": feature_text(f, "summary")} for f in model["features"]],
+        "development": [d["owner"], *(item for group in model["services"] for item in group["items"]),
+                        {"title": "開発時と利用時", "text": model["serviceNote"]}, d["maintenance"]],
+        **practice_groups(model),
+    }
+    texts["safety"] += verification_items(model)
+    sections = []
+    for key, title, _ in guide_plan(model):
+        if key == "cycle":
+            body = cycle_html(d, illustrated=False)
+        else:
+            body = "<ul>" + "".join(f'<li><strong>{escape(i["title"])}</strong>　{escape(i["text"])}</li>'
+                                    for i in texts[key]) + "</ul>"
+        sections.append(f'<details><summary>{escape(title)}</summary>{body}</details>')
     links = "<ul>" + "".join(f'<li>{link(r["url"], r["label"])}</li>' for r in model["publicReferences"]) + "</ul>"
     return (f'<section data-help-panel="development" hidden><h3>{escape(model["title"])}</h3>'
             f'<p>確認基準 {escape(baseline(model))}</p>'
-            f'<p><a href="{app_guide_href(model)}">開発説明書を開く</a>（PDF・QRコード）</p>'
-            f'<details><summary>機能と仕様</summary>{feature_details(model)}</details>'
-            + "".join(sections) + more
-            + f"<details><summary>{LINKS_HEADING}</summary>{links}</details></section>")
+            f'<p><a href="{escape(app_guide_href(model))}">開発説明書を開く</a>（PDF・QRコード）</p>'
+            + "".join(sections) + f"<details><summary>{LINKS_HEADING}</summary>{links}</details></section>")
 
 
 def releases(model):
@@ -584,7 +631,7 @@ def sync_app(source, model, normalize=False):
          f"const SIGHT_SINGING_PUBLIC={json.dumps(model['featureAvailability']['sightSinging'])};"),
         (r"const publicAppURL='[^']+';", f"const publicAppURL='{model['appUrl']}';"
          if not normalize else "const publicAppURL='@public-url';"),
-        (r'data-development-guide href="[^"]+"', f'data-development-guide href="{app_guide_href(model)}"'
+        (r'data-development-guide href="[^"]+"', f'data-development-guide href="{escape(app_guide_href(model))}"'
          if not normalize else 'data-development-guide href="@guide-path"'),
     ]:
         source = replace_once(source, pattern, value)
@@ -626,7 +673,7 @@ def specification(model):
         "| `materials/` | 音楽教材の一覧、共通ビューア、教材ごとのページデータ・挿絵・原本PDF |", "",
         "## 現行コードで確認した機能", "", "| 画面・機能 | 動作 |", "|---|---|",
     ]
-    lines.extend(f'| {i["title"]} | {i["detail"]} |' for i in model["features"])
+    lines.extend(f'| {i["title"]} | {feature_text(i, "detail")} |' for i in model["features"])
     for title, items in product_groups(model):
         lines.extend(("", f"## {title}", ""))
         for section in instruction_sections(model).values():
@@ -787,6 +834,33 @@ def render_pdf(html):
             chromium.close()
 
 
+def guide_text(model, diagrams=True):
+    """Required copy, grouped by destination. The app digest omits illustrations."""
+    def pairs(items):
+        return [value for item in items for value in (item["title"], item["text"])]
+
+    d = model["development"]
+    sections = {key: pairs(section["items"]) for key, section in model["guide"].items()}
+    sections["cycle"] = list(workflow_text(d))
+    sections["features"] = [f[k] for f in model["features"] for k in ("title", "summary", "notice") if k in f]
+    team = [d["owner"]["title"], *pairs([d["maintenance"]]), model["serviceNote"]]
+    if diagrams:
+        team.extend([*d["ownerActions"], d["publicationApproval"], *pairs([d["audience"]])])
+        for key, field in (("purpose", "example"), ("technology", "timeline"), ("sync", "exchange")):
+            sections[key].extend(model["guide"][key][field])
+        sections["sync"].extend(model["basicsGuide"]["sync"]["subtitle"].split(" → "))
+    else:
+        team.append(d["owner"]["text"])
+    for group in model["services"]:
+        if diagrams:
+            team.extend([group["title"], group["role"], group["handoff"]])
+        team.extend(pairs(group["items"]))
+    sections["development"] = team
+    sections.update({key: pairs(items) for key, items in practice_groups(model).items()})
+    sections["safety"].extend(pairs(verification_items(model)))
+    return sections
+
+
 def validate_pdf(path, model):
     doc = PdfReader(path)
     plan = guide_plan(model)
@@ -811,47 +885,23 @@ def validate_pdf(path, model):
         raise ValueError("Missing contents page")
     if any(normalize(title) in pages[0] for _, title, _ in plan):
         raise ValueError("Chapter navigation belongs on the contents page")
+    toc = "".join(f"{n-2:02}{normalize(title + subtitle)}{n}" for n, (_, title, subtitle) in enumerate(plan, 3))
+    if toc not in pages[1]:
+        raise ValueError("Incorrect contents order, headings or page numbers")
     by_key = {}
     for page, (key, title, subtitle) in enumerate(plan, 3):
-        heading = normalize(title + subtitle)
-        if not re.search(re.escape(heading) + str(page) + r"(?!\d)", pages[1]):
-            raise ValueError(f"Missing or incorrect contents entry for page {page}: {title}")
+        heading = f"{page - 2:02}" + normalize(title + subtitle)
         body = pages[page - 1]
         if heading not in body or not texts[page - 1].endswith(f"説明書{page}/{total}"):
             raise ValueError(f"Incorrect heading or footer on page {page}: {title}")
         by_key[key] = body
-    development_page, cycle_page, feature_page = (by_key[k] for k in ("development", "cycle", "features"))
-    development = model["development"]
-    development_text = [development["owner"]["title"], *development["ownerActions"],
-                        development["publicationApproval"], development["audience"]["title"],
-                        development["audience"]["text"], *development["maintenance"].values(),
-                        model["serviceNote"]]
-    for group in model["services"]:
-        development_text.extend([group["title"], group["role"], group["handoff"]])
-        for item in group["items"]:
-            development_text.extend([item["title"], item["text"]])
-    for text in development_text:
-        if normalize(text) not in development_page:
-            raise ValueError(f"Missing development text: {text}")
-    for value in workflow_text(development):
-        if normalize(value) not in cycle_page:
-            raise ValueError(f"Missing workflow text: {value}")
-    for feature in model["features"]:
-        for field in ("title", "summary", "detail"):
-            if normalize(feature[field]) not in feature_page:
-                raise ValueError(f"Missing feature text: {feature['title']} / {field}")
-    # Check actual content on the intended pages, including data practices.
-    for key, section in instruction_sections(model).items():
-        for value in chapter_text(section):
+    for key, values in guide_text(model).items():
+        for value in values:
             if normalize(value) not in by_key[key]:
                 raise ValueError(f"Missing PDF text in {key}: {value}")
-    for title, items in product_groups(model):
-        if title in ("データの取扱い", "確認したこと・未確認のこと"):
-            for item in items:
-                if any(normalize(item[key]) not in by_key["data"] for key in ("title", "text")):
-                    raise ValueError(f"Missing PDF data practice or verification: {item['title']}")
-    if normalize(baseline(model)) not in by_key["data"]:
-        raise ValueError("Missing verification version")
+    for value in (baseline(model), LINKS_HEADING, *(r["label"] for r in model["publicReferences"])):
+        if normalize(value) not in by_key["safety"]:
+            raise ValueError(f"Missing verification or reference: {value}")
     for number, page in enumerate(doc.pages, 1):
         annotations = Counter(
             str(entry.get_object().get("/A", {}).get("/URI", ""))
@@ -877,6 +927,14 @@ def validate_pdf(path, model):
                 raise ValueError(f"Unexpected or missing QR codes on PDF page {page}: {decoded}")
 
 
+def validate_separation(model, page):
+    details = [item["text"] for section in instruction_sections(model).values() for item in section["items"]]
+    details.extend(f["detail"] for f in model["features"])
+    for value in details:
+        if escape(value) in page:
+            raise ValueError(f"Keep detailed help and settings out of the development guide: {value}")
+
+
 def validate_model(model):
     development = model["development"]
     stages = development["phases"]
@@ -894,6 +952,21 @@ def validate_model(model):
     for section in instruction_sections(model).values():
         if not section["items"] or not all(value.strip() for value in chapter_text(section)):
             raise ValueError("Empty guide content")
+    plan = guide_plan(model)
+    headings = {title for _, title, _ in plan}
+    if len(headings) != len(plan) or headings.intersection(i["title"] for i in instruction_sections(model).values()):
+        raise ValueError("Duplicate chapter or detailed instructions in the guide plan")
+    content = guide_text(model)
+    if set(content) != {key for key, _, _ in plan} or any(
+            not items or not all(v.strip() for v in items) for items in content.values()):
+        raise ValueError("Missing guide chapter or empty copy")
+    paragraphs = [*public_copy([f["summary"] for f in model["features"]]),
+                  *public_copy([i["text"] for section in model["guide"].values() for i in section["items"]])]
+    if len(set(paragraphs)) != len(paragraphs):
+        raise ValueError("Duplicate paragraph in feature summaries or explanatory chapters")
+    pending = any("新曲視唱" in f.get("notice", "") and "準備中" in f["notice"] for f in model["features"])
+    if pending == model["featureAvailability"]["sightSinging"]:
+        raise ValueError("Check the sight-singing availability notice")
     version = model["release"]
     if (not all(re.fullmatch(r"\d+\.\d+\.\d+", version[key]) for key in ("version", "nextVersion"))
             or not version["change"].strip() or version["nextBuild"] != version["build"] + 1):
@@ -916,7 +989,7 @@ def public_copy(value):
     """Ignore visual metadata and whitespace when reviewing public text changes."""
     if isinstance(value, dict):
         for key, item in value.items():
-            if key not in ("icon", "tone", "illustration"):
+            if key not in ("icon", "tone", "illustration", "anchor"):
                 yield from public_copy(item)
     elif isinstance(value, list):
         for item in value:
@@ -929,7 +1002,8 @@ def check_review(base, model, paths, data_changed=False):
     """A new checksum alone does not document a change in behavior."""
     runtime_changed = base["review"]["fingerprint"] != model["review"]["fingerprint"]
     released = base["release"] != model["release"]
-    fields = ("features", "services", "serviceNote", "development", "dataPractices", "basicsGuide", "metronomeGuide")
+    fields = ("features", "services", "serviceNote", "development", "dataPractices", "guide",
+              "verification", "basicsGuide", "metronomeGuide")
     updated = {key for key in fields if list(public_copy(base.get(key))) != list(public_copy(model[key]))}
     if not runtime_changed and not released and not updated and not data_changed:
         return
@@ -937,6 +1011,8 @@ def check_review(base, model, paths, data_changed=False):
         raise ValueError("Describe this change in review.scope before recording the review")
     if released and model.get("previousReleases", [])[:1] != [base["release"]]:
         raise ValueError("Keep the previous release at the front of previousReleases")
+    if data_changed and "dataPractices" not in updated:
+        raise ValueError("Review dataPractices for changes to inputs, storage or communication")
     # Internal refactors may have no observable effect. Record why, per change.
     reason = model["review"].get("unchangedReason", "").strip()
     if reason and reason != base["review"].get("unchangedReason", "").strip():
@@ -949,8 +1025,6 @@ def check_review(base, model, paths, data_changed=False):
     old = base.get("basicsGuide", {})
     changed = {key for key in BASICS_CHAPTERS
                if list(public_copy(old.get(key))) != list(public_copy(model["basicsGuide"][key]))}
-    if data_changed and "dataPractices" not in updated and "technology" not in changed:
-        raise ValueError("Review dataPractices or technology for changes to inputs, storage or communication")
     if any(path.startswith("basics/") and path.endswith((".mjs", ".json")) for path in paths) and not changed:
         raise ValueError("Review the affected ULTRA BASICS chapter in basicsGuide")
     sync_paths = {"audio/output-timing.mjs", "basics/sync.mjs", "basics/output-timing.mjs", "basics/calibration.mjs",
@@ -958,6 +1032,31 @@ def check_review(base, model, paths, data_changed=False):
                   "learning/qr-camera.mjs", "learning/qr-worker.js", "learning/vendor/jsQR.js"}
     if sync_paths.intersection(paths) and not changed.intersection({"sync", "technology"}):
         raise ValueError("Update the sync or technology chapter for the connection change")
+
+    if not (runtime_changed or released):
+        return
+
+    # Consult what the development guide actually displays, independently of the
+    # full help/specification copy. A changed icon, version or test note is insufficient.
+    def summaries(data):
+        return {f["title"]: [f["summary"], f.get("notice", "")] for f in data["features"]}
+
+    before, after = summaries(base), summaries(model)
+    features = {key for key in before.keys() | after.keys()
+                if list(public_copy(before.get(key))) != list(public_copy(after.get(key)))}
+    sections = {key for key, section in model["guide"].items()
+                if list(public_copy(base.get("guide", {}).get(key))) != list(public_copy(section))}
+    visible = bool(features or sections or updated & {"development", "services", "serviceNote", "dataPractices"})
+    if "audio/metronome.js" in paths:
+        visible &= "technology" in sections or "メトロノーム" in features
+    if sync_paths.intersection(paths):
+        visible &= bool(sections & {"sync", "technology"} or "ULTRA BASICS" in features or "dataPractices" in updated)
+    if not visible:
+        reason = model["review"].get("guideUnchangedReason", "").strip()
+        details = updated & {"basicsGuide", "metronomeGuide", "features"}
+        if not details or not reason or reason == base["review"].get("guideUnchangedReason", "").strip():
+            raise ValueError("Update the relevant public guide or justify an operation-only change in guideUnchangedReason")
+        print("Review required: only detailed help/specification changed:", reason)
 
 
 def check_against_commit(ref, model):
@@ -1014,14 +1113,21 @@ def main():
     validate_public_text(outputs[ROOT / "SPECIFICATION.md"].decode("utf-8"), allowed, "Specification")
     # specificationNotes is for developer details. Verify the public projections independently.
     spec = outputs[ROOT / "SPECIFICATION.md"].decode("utf-8")
-    projections = (app_facts(model), metronome_help(model) + basics_help(model), html.decode("utf-8"))
-    for section in instruction_sections(model).values():
+    digest, guide = app_facts(model), html.decode("utf-8")
+    for key, section in instruction_sections(model).items():
+        help_panel = metronome_help(model) if key == "metronome" else basics_help(model)
         for value in chapter_text(section):
-            if value not in spec or any(escape(value) not in page for page in projections):
+            if value not in spec or escape(value) not in help_panel:
                 raise ValueError(f"Missing instruction content: {value}")
-    for value in workflow_text(model["development"]):
-        if escape(value) not in projections[0] or escape(value) not in projections[2]:
-            raise ValueError(f"Missing workflow in app or guide: {value}")
+    for feature in model["features"]:
+        if feature_text(feature, "detail") not in spec:
+            raise ValueError(f"Missing specification: {feature['title']}")
+    for page, illustrated in ((digest, False), (guide, True)):
+        for key, values in guide_text(model, illustrated).items():
+            for value in values:
+                if escape(value) not in page:
+                    raise ValueError(f"Missing guide text in {key}: {value}")
+        validate_separation(model, page)
     for item in workflow_items(model["development"]):
         if item["title"] not in spec or item["text"] not in spec:
             raise ValueError(f"Missing workflow in specification: {item['title']}")
