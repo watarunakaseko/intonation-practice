@@ -38,13 +38,20 @@ for i, (t, caption) in enumerate(lines):
         ("合奏", "がっそう"),
         ("基準音", "きじゅんおん"),
         ("拍", "はく"),
+        ("AI", "エーアイ"),
+        ("一人", "ひとり"),
+        ("ひと息", "ひといき"),
+        ("音色", "ねいろ"),
+        ("一度", "いちど"),
     ]:
         text = text.replace(original, reading)
     q = s.create_audio_query(text, style)
     q.pre_phoneme_length = 0.064
     q.post_phoneme_length = 0.105
     q.intonation_scale = 1.025
-    q.speed_scale = 0.98 if t in (0.74, 115) else 1.02
+    q.speed_scale = (
+        0.985 if t in (7.6, 173.68) else (1.095 if t in (13.4, 17.88, 21.9, 64, 119.19) else 1.035)
+    )
     key = hashlib.sha256((str(style) + str(q)).encode()).hexdigest()[:16]
     path = out / (key + ".wav")
     if not path.exists():

@@ -104,7 +104,7 @@ def check_film(browser, root, model):
         assert player.evaluate("v => !v.currentSrc && v.preload === 'none' && !v.autoplay && v.controls")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert cover.bounding_box()["y"] >= page.locator(".toolbar").bounding_box()["height"] - 1
-        codecs = player.evaluate("""v => v.canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"')""")
+        codecs = player.evaluate("""v => v.canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"')""")
         assert codecs, f"{browser.version} cannot play H.264/AAC. Set CHROMIUM to a compatible browser."
         if width == 390:
             # Even a failed fetch must lead back to a user-initiated retry.
