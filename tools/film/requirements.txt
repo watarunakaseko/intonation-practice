@@ -5,3 +5,4 @@ soundfile==0.14.0
 numpy==2.3.5
 scipy==1.17.0
 Pillow==11.3.0
+av==16.1.0

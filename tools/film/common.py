@@ -10,11 +10,19 @@ purpose = data["guide"]["purpose"]["subtitle"]
 story = json.loads((HERE / "story.json").read_text())
 lines = [(t, purpose if s == "@purpose" else s) for _, _, _, group in story for t, s in group]
 FILM = ROOT / "development-guide/film"
-FPS = 30
+FPS = 60
 END = data["film"]["seconds"]
-# The audio edit and the camera must use the same in-points.
-cuts = sorted(
-    [(t, k, 0.0) for t, k, _, _ in story]
-    + [(12.4, "material", 0.0), (76.45, "present", 0.0), (77.95, "result", 0.35), (85.8, "faders", 0.0)]
-)
-takes = {"mix": "basics", "faders": "mix"}
+P = D / "perform"
+PHRASE = (0, 1, 2, 1, 0)
+BEAT = 0.6
+PULSE = 67.2
+COUNT = 127.2
+BAR = 3.0
+SCORE = COUNT + BAR
+CHANGE = 55.4
+RHYTHM = 78.3
+BALANCE = 138.9
+
+
+def take(n):
+    return json.loads((P / f"take{n}.json").read_text())

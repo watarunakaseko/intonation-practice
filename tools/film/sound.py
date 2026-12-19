@@ -4,7 +4,23 @@ import json
 import numpy as np
 from scipy import signal
 import soundfile as sf
-from common import D, HERE, FILM, END, lines, cuts, takes
+from common import (
+    D,
+    HERE,
+    FILM,
+    END,
+    lines,
+    PHRASE,
+    P,
+    take,
+    BEAT,
+    COUNT,
+    SCORE,
+    CHANGE,
+    PULSE,
+    RHYTHM,
+    BALANCE,
+)
 
 S = 48000
 N = S * END
@@ -20,7 +36,7 @@ def stereo(x):
 
 
 def score():
-    # "After the Breath", B flat major, 96 bpm. Rests leave the app its own tuning.
+    # "Listen Again", B flat major, 100 bpm. Rests leave the app its own tuning.
     chords = [
         (34, 53, 57, 60, 62),
         (33, 53, 55, 60, 65),
@@ -68,61 +84,53 @@ def score():
         a = keys if kind == "piano" else bed
         a[start : start + len(y)] += y[:, None] * np.sqrt([1 - pan, pan])
 
-    # Varied inversions, broken chords and a five-note upper voice.
-    for bar, h in enumerate(
-        [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-        + [None] * 8
-        + [3, 4, 5, 7]
-        + [None] * 3
-        + [0, 1]
-        + [None] * 3
-        + [10]
-        + [None] * 2
-        + [3, 7]
-        + [None] * 3
-        + [8, 9, 4, 3, 5, 7, 10, 0, 0]
-    ):
-        if h is None:
-            continue
-        t = 2.5 * bar
-        b, *voicing = chords[h]
-        close = bar >= 46
-        note(t, b, 1, 1.7, kind="bass")
-        if not close:
-            note(t + 1.565, b + 12, 0.46, 0.6, kind="bass")
-        for i, n in enumerate(voicing):
-            note(t + i * 0.023, n, 0.36 if not close else 0.5, 1.8, 0.22 + 0.18 * i)
-            if bar != 47:
-                note(t, n, 0.093, 2.04, i % 2 * 0.56 + 0.22, "pad")
-        if not close:
-            for j, index in enumerate(([1, 3, 2], [3, 2, 1])[bar % 2]):
-                note(t + (0.94, 1.565, 2.187)[j], voicing[index], 0.265, 0.43, 0.58 - 0.1 * j)
-        if 3 <= bar <= 9 or 19 <= bar <= 21 or 40 <= bar <= 44:
-            for j in range(8):
-                note(
-                    t + 0.3125 * j + rng.uniform(0.001, 0.009),
-                    35,
-                    0.036 if j % 2 else 0.018,
-                    0.14,
-                    0.64,
-                    "brush",
-                )
-            for j in (0, 1.25):
-                note(t + j, 35, 0.34, 0.26, kind="kick")
-    for bar, melody in [
-        (0, [74, 77, 72]),
-        (2, [70, 69, 65]),
-        (6, [67, 70, 74]),
-        (8, [77, 74, 70]),
-        (20, [70, 72, 65]),
-        (40, [67, 70, 74]),
-        (42, [77, 74, 70]),
-        (45, [72, 69, 65]),
-        (46, [74, 77, 72]),
-        (47, [70]),
+    # The same rising and returning figure grows from solo into ensemble.
+    sections = [
+        (0, [0, 3, 7, 0, 4, 5, 7, 2, 4, 3, 7, 0, 1, 3, 7]),
+        (15, [0]),
+        (24, [10]),
+        (34, [5, 7]),
+        (41, [3, 4, 5, 7]),
+        (46, [2, 3, 0, 5, 7, 0, 10]),
+        (57, [3]),
+        (60, [0, 4, 3, 7, 2, 8, 9, 10, 0, 4, 5, 3, 7, 0, 0]),
+    ]
+    for first, changes in sections:
+        for j, h in enumerate(changes):
+            bar = first + j
+            t = 2.4 * bar
+            b, *voicing = chords[h]
+            pulse = bar < 11 or 48 <= bar < 52 or 60 <= bar <= 70
+            for i, n in enumerate(voicing):
+                if j % 2 == 0 or i != 3:
+                    note(t + 0.012 * i, n, 0.21, 1.85, 0.28 + 0.14 * i)
+                if bar not in (0, 1, 2, 74):
+                    note(t, n, 0.093, 1.96, 0.72 - 0.15 * i, "pad")
+            note(t, b, 0.78, 1.64, kind="bass")
+            if pulse:
+                note(t + 1.51, b + 12, 0.32, 0.58, kind="bass")
+                for i in range(8):
+                    note(t + 0.3 * i + 0.006 * (i % 2), 35, 0.031 if i % 2 else 0.011, 0.15, 0.6, "brush")
+                for off in (0, 1.2):
+                    note(t + off, 35, 0.28, 0.22, kind="kick")
+            if j and bar not in (2, 74):
+                for i, ix in enumerate(([1, 3, 2], [3, 2, 0])[bar % 2]):
+                    note(t + [0.89, 1.49, 2.08][i], voicing[ix], 0.23, 0.63, 0.36 + 0.14 * i)
+    for bar, line in [
+        (2, [65, 67, 69, 72]),
+        (4, [70, 72, 74, 72, 70]),
+        (10, [69, 72, 77]),
+        (12, [74, 72, 70]),
+        (46, [70, 72, 74, 72, 70]),
+        (50, [67, 70, 72]),
+        (63, [72, 70, 69, 65]),
+        (67, [65, 67, 69, 72]),
+        (71, [70, 72, 74, 72, 70]),
+        (73, [65, 69, 72, 74]),
+        (74, [70]),
     ]:
-        for beat, p in zip((0.04, 0.94, 1.56), melody):
-            note(bar * 2.5 + beat, p, 0.42, 0.86, 0.49)
+        for j, n in enumerate(line):
+            note(2.4 * bar + BEAT * j, n, 0.395, 1.1 if j == len(line) - 1 else 0.57, 0.54)
     # Short stereo room, deterministic early reflections and a diffuse tail.
     for c in range(2):
         u = np.arange(S * 2) / S
@@ -160,21 +168,20 @@ def narration():
         until = lines[i + 1][0] if i + 1 < len(lines) else END
         assert t + len(y) / S < until, s
         end = min(until - 0.05, t + len(y) / S + 0.47)
-        if i == 1:
-            p = s.index("日々")
-            q = s.index("課題")
-            captions.extend([(t, 9.82, s[:p]), (9.82, 12.38, s[p:q]), (12.38, end, s[q:])])
-        else:
-            captions.append((t, end, s))
-    change = 27.5 + json.loads((D / "shots/chord/meta.json").read_text())["touch"][-1][0] + 0.045
-    captions += [
-        (35.45, change, "［平均律の和音］"),
-        (change, 38.98, "［純正律の和音］"),
-        (64.63, 65.98, "［リズムの打鍵音とクリック］"),
-        (83.04, 84.48, "［メトロノームの拍］"),
-        (90.57, 93.64, "［音声カウントイン］いち、に、さん、し"),
-        (97.68, 98.49, "［鍵盤とクリック］"),
+        captions.append((t, end, s))
+    sounds = [
+        (39.6, 42.9, "［鍵盤で聴く五つの音］"),
+        (53.6, CHANGE, "［平均律の和音］"),
+        (CHANGE, 57.35, "［純正律の和音］"),
+        (62.45, 63.95, "［フルートの基準音］"),
+        (74.15, 76.75, "［拍と、その間のクリック］"),
+        (87.6, 91.2, "［１回目の演奏・合成音］"),
+        (95, 98.6, "［録音を再生］"),
+        (107.8, 111.4, "［２回目の演奏・合成音］"),
+        (COUNT, SCORE, "［音声カウントイン］いち、に、さん、し"),
+        (SCORE, 134.68, "［基礎合奏の鍵盤とクリック］"),
     ]
+    captions = [(a, min([b] + [t for t, _, _ in sounds if a < t]), s) for a, b, s in captions] + sounds
     captions.sort()
     assert all(a < b and (not i or captions[i - 1][1] <= a) for i, (a, b, s) in enumerate(captions))
     (D / "cues.json").write_text(json.dumps(captions, ensure_ascii=False))
@@ -190,62 +197,62 @@ def narration():
 
 def application():
     x = np.zeros((N, 2), np.float32)
-    # Scale relative to the real take, preserving the app's rhythm and attacks.
-    levels = {
-        "chord": 0.068,
-        "scale": 0.059,
-        "keys": 0.042,
-        "band": 0.038,
-        "ear": 0.045,
-        "rhythm": 0.054,
-        "review": 0.031,
-        "metro": 0.044,
-        "score": 0.077,
-    }
-    for (a, k, t), (b, *_) in zip(cuts, cuts[1:]):
-        if k not in levels:
-            continue
-        y, r = sf.read(D / "shots" / takes.get(k, k) / "output.wav")
-        # Align capture latency against the first visible count, beat or note.
-        # These are take-specific edits, never corrections to the app itself.
-        if k in ("metro", "score"):
-            frames = json.loads((D / "shots" / k / "meta.json").read_text())["times"]
-            visual = frames[2] if k == "metro" else frames[3]
-            t += np.argmax(np.abs(y) > 0.006) / S - visual
-            assert 0 <= t < 0.6, (k, "review first beat and capture offset")
-        n = round((b - a) * S)
-        y = y[round(t * S) : round(t * S) + n]
-        assert r == S and len(y) == n and rms(y) > 0.001, k
-        y *= min(levels[k] / rms(y), 0.50 / max(abs(y)))
-        y[:240] *= np.linspace(0, 1, 240)
-        y[-9600:] *= np.linspace(1, 0, 9600)
-        x[round(a * S) : round(b * S)] = stereo(y)
+
+    def add(t, key, duration, level, start=0, fade=0.065, attack=0.002):
+        file = D / "shots" / key / "output.wav" if not key.endswith(".wav") else P / key
+        y, r = sf.read(file)
+        i = round(t * S)
+        j = round(start * r)
+        n = round(S * duration)
+        y = signal.resample_poly(y[j : j + round(r * duration) + 1], S, r)[:n]
+        assert len(y) == n and rms(y) > 0.001, (key, len(y), n)
+        y *= min(level / rms(y), 0.53 / abs(y).max())
+        for a, ramp in ((y, attack), (y[::-1], fade)):
+            size = round(ramp * S)
+            a[:size] *= np.sin(np.linspace(0, np.pi / 2, size)) ** 2
+        x[i : i + n] += stereo(y)
+
+    def onset(key):
+        # Measure the first attack of this take; the CDP frames can arrive
+        # late even while audio samples stay evenly spaced.
+        y, r = sf.read(D / "shots" / key / "output.wav")
+        assert r == S and np.max(abs(y)) > 0.006
+        return int(np.argmax(abs(y) > 0.006) * 10000 / r) / 10000
+
+    def phrase(at, level):
+        for i, k in enumerate(PHRASE):
+            add(at + i * BEAT, f"piano{k}.wav", 0.6 if i < 4 else 1.2, level, fade=0.035 if i < 4 else 0.17)
+
+    phrase(0, 0.078)
+    add(3.6, "pulse.wav", 1.2, 0.043, attack=0)
+    phrase(39.6, 0.092)
+    # Keep a continuous reference across both temperaments, use two stable
+    # regions in the recorded take to avoid a transport slew at the edit.
+    add(46.4, "chord", 2, 0.045, onset("chord"))
+    add(48.4, "chord", 1.52, 0.05, 3.26, fade=0.26, attack=0.027)
+    add(53.6, "chord", 1.8, 0.092, 6.52, fade=0.014, attack=0.022)
+    add(CHANGE, "chord", 1.93, 0.092, 9.86, fade=0.13, attack=0.014)
+    add(62.45, "band", 1.48, 0.074, round(onset("band"), 3), fade=0.18)
+    add(PULSE, "pulse.wav", 9.6, 0.036, attack=0)
+    add(RHYTHM, "rhythm", 4.45, 0.043, onset("rhythm"), fade=0.065, attack=0)
+    add(87.6, "demo0.wav", 3.6, 0.101)
+    for n, at in [(0, 95), (1, 107.8)]:
+        add(at, f"take{n}.wav", 3.6, 0.101, take(n)["start"])
+    add(COUNT, "score", 9, 0.082, onset("score"), fade=0.155, attack=0)
+    add(BALANCE, "mix", 5.15, 0.05, onset("mix") + 3, fade=0.17, attack=0)
     automate(
         x,
         [
-            (27.5, 0.49),
-            (30.35, 0.49),
-            (30.7, 0.55),
-            (34.84, 0.55),
-            (35.38, 1.67),
-            (38.98, 1.67),
-            (39, 1),
-            (60.5, 0),
-            (63.72, 0),
-            (63.98, 0.57),
-            (64.45, 1.24),
-            (65.99, 1.24),
-            (66, 1),
-            (79.5, 0.75),
-            (82.45, 0.75),
-            (83, 1.2),
-            (84.5, 1.2),
-            (90, 1.42),
-            (93.38, 1.42),
-            (93.82, 0.52),
-            (97.2, 0.52),
-            (97.68, 1.22),
-            (98.5, 1.22),
+            (67.2, 1.15),
+            (67.9, 0.65),
+            (73.65, 0.65),
+            (74.05, 1.3),
+            (76.8, 1.3),
+            (77.2, 1),
+            (134.3, 1),
+            (134.72, 0.5),
+            (136.2, 0.5),
+            (137, 1),
         ],
     )
     return x
@@ -257,43 +264,41 @@ def main():
     automate(
         bg,
         [
-            (0, 1.6),
-            (0.5, 1.6),
-            (1.18, 0.75),
-            (5.9, 0.75),
-            (6.55, 1.35),
-            (7.5, 0.68),
-            (15, 0.68),
-            (16, 1.05),
-            (16.55, 0.81),
-            (25.9, 0.81),
-            (27.87, 0),
-            (47.8, 0),
-            (48.3, 0.8),
-            (51, 0.8),
-            (53.2, 0),
-            (65.35, 0),
-            (66, 0.76),
-            (68.2, 0.76),
-            (69.4, 0),
-            (74.7, 0),
-            (75.3, 0.78),
-            (78.76, 0.78),
-            (79.75, 0),
-            (84.85, 0),
-            (85.5, 0.65),
-            (89, 0.8),
-            (90, 0),
-            (98.48, 0),
-            (99.1, 0.82),
-            (113.7, 0.82),
-            (114.4, 1.34),
-            (115.04, 0.68),
-            (116, 0.7),
-            (116.6, 1.24),
-            (118.2, 1.24),
-            (119.97, 0),
-            (120, 0),
+            (0, 1.08),
+            (4.8, 1.12),
+            (6.95, 1.45),
+            (7.6, 0.73),
+            (35.5, 0.73),
+            (36, 0.56),
+            (38.88, 0),
+            (57.6, 0),
+            (58, 0.66),
+            (59.5, 0.66),
+            (60.1, 0),
+            (81.6, 0),
+            (82.6, 0.7),
+            (86.4, 0.7),
+            (87.52, 0),
+            (98.6, 0),
+            (99.4, 0.68),
+            (106.3, 0.68),
+            (107.66, 0),
+            (111.41, 0),
+            (112.1, 0.67),
+            (124.6, 0.75),
+            (127.1, 0),
+            (136.7, 0),
+            (137.2, 0.71),
+            (138.75, 0),
+            (144, 0),
+            (144.42, 0.77),
+            (168.7, 0.77),
+            (170.4, 1.34),
+            (173, 1.34),
+            (173.68, 0.72),
+            (178.9, 0.72),
+            (179.98, 0),
+            (180, 0),
         ],
     )
     tracks = {"narration": narration(), "bgm": bg, "app": application()}

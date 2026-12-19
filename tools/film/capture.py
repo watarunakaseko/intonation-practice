@@ -41,28 +41,12 @@ document.addEventListener('pointerdown',e=>touches.push([performance.timeOrigin+
 })();"""
 
 
-def mic_file():
-    # Locally synthesized pitch contour, no human performances.
-    t = np.arange(48000 * 16) / 48000
-    f = 442 * 2 ** (
-        (
-            np.array([0, 2, 4, 2, 0, 0, -3, -1, 0, 0])[(t * 1.6).astype(int) % 10]
-            + 0.13 * np.sin(t * 7)
-            + 0.035 * np.sin(t * 32)
-        )
-        / 12
-    )
-    phase = 2 * np.pi * np.cumsum(f) / 48000
-    x = (np.sin(phase) + 0.23 * np.sin(2 * phase) + 0.08 * np.sin(3 * phase)) * 0.19
-    sf.write(D / "input.wav", x * np.minimum(1, np.sin(np.pi * t * 1.6) ** 2 * 28), 48000)
-
-
 def capture(b, key):
     root = os.environ.get("UT_TEST_URL", "http://127.0.0.1:3000/")
     folder = D / "shots" / key
     folder.mkdir(exist_ok=True, parents=True)
     p = b.new_page(
-        viewport={"width": 1366, "height": 1250 if key == "song" else 1020 if key == "ear" else 810},
+        viewport={"width": 1366, "height": 810},
         locale="ja-JP",
     )
     p.set_default_timeout(9500)
@@ -104,55 +88,33 @@ def capture(b, key):
         click("[data-tuning=equal]")
         locate("#now", 70)
         wait(1.3)
-    elif key == "keys":
-        screen("keyboard")
-        click("#keyboardCenter")
-    elif key == "scale":
-        screen("staff")
-        click("#staffScaleMode")
-        el("#scaleCount").evaluate("e=>{e.value='0';e.dispatchEvent(new Event('change',{bubbles:true}))}")
-        fill("#scaleTempo", 132)
-        locate("#scaleScore", 165)
     elif key == "tune":
+        p.evaluate("""async()=>{
+         const ctx=new AudioContext(), out=ctx.createMediaStreamDestination();
+         await ctx.resume();
+         navigator.mediaDevices.getUserMedia=async()=>{
+           const tone=ctx.createOscillator(), level=ctx.createGain();
+           tone.type="triangle"; tone.frequency.value=442*2**(-23/12);
+           tone.detune.setValueAtTime(23,ctx.currentTime);
+           tone.detune.linearRampToValueAtTime(0,ctx.currentTime+4.5);
+           level.gain.value=.25;tone.connect(level).connect(out);tone.start();
+           return out.stream;
+         }
+        }""")
         click("[data-home-tool=tuner]")
         wait(1)
         locate("#judgePanel", 92)
     elif key == "band":
         screen("band")
-    elif key in ("ear", "share", "rhythm", "present"):
+    elif key in ("share", "rhythm"):
         screen("solfege")
-        if key == "ear":
-            click("#studySingle")
-            locate("#earListen", 140)
-        if key == "share":
-            click("#studyReading")
-        if key in ("rhythm", "present"):
-            click("#studyRhythm")
-            click("#rhythmChooseNormal")
-            if not el("#rhythmBpm").is_visible():
-                click("#rhythmSettingsLabel")
-            fill("#rhythmBpm", 108)
+        click("#studyRhythm")
+        click("#rhythmChooseNormal")
+        if not el("#rhythmBpm").is_visible():
             click("#rhythmSettingsLabel")
-            if key == "present":
-                click("#rhythmNormalProjection")
-            else:
-                locate("#rhythmPad", 550)
-    elif key == "song":
-        screen("song")
-        click("#songSetup [data-song-range=written]")
-        el("#songPlay:enabled").wait_for()
-    elif key in ("review", "result"):
-        screen("tone")
-        click("#freeStart")
-        el("#freePause").wait_for()
-        wait(5.6)
-        click("#freeStart")
-        el("#freeReview[open]").wait_for()
-        el("#freeGraph").scroll_into_view_if_needed()
-    elif key == "metro":
-        click("[data-home-tool=metro]")
-        fill("#metroBpm", 100)
-        click("#metroPendulum")
+        fill("#rhythmBpm", 108)
+        click("#rhythmSettingsLabel")
+        locate("#rhythmPad", 550)
     elif key in ("mix", "score", "basics"):
         screen("basics")
         if key != "basics":
@@ -165,9 +127,6 @@ def capture(b, key):
             click(bas("pdfFit"))
             click("[data-b=scoreNavigation] summary")
             wait(0.9)
-    elif key == "material":
-        p.goto(root + "materials/")
-        wait(0.5)
     wait(0.45)
     c = p.context.new_cdp_session(p)
     frames = []
@@ -188,13 +147,7 @@ def capture(b, key):
             wait(gap)
 
     at(0.45)
-    if key == "home":
-        at(1.6)
-        p.evaluate(
-            "document.querySelector('[data-screen=basics]').scrollIntoView({behavior:'smooth',block:'center'})"
-        )
-        at(3.4)
-    elif key == "chord":
+    if key == "chord":
         at(0.7)
         p.locator("button.note:visible").nth(14).click()
         at(2.9)
@@ -202,61 +155,31 @@ def capture(b, key):
         at(9.3)
         click("[data-tuning=just]")
         at(12.2)
-    elif key == "keys":
-        for i, n in enumerate(["C4", "E4", "G4", "C5"]):
-            at(0.6 + i * 0.68)
-            click('.kb-white[aria-label^="実音 ' + n + '"]')
-        at(4.6)
-    elif key == "scale":
-        click("#scalePlay")
-        at(5.5)
     elif key == "tune":
+        p.evaluate(
+            """() => { window.readings=[]; const e=document.querySelector("#judgePitch"); new MutationObserver(()=>readings.push(e.textContent)).observe(e,{childList:true,subtree:true}) }"""
+        )
         at(4.8)
+        print("tuner", p.evaluate("readings"), flush=True)
     elif key == "band":
         label("木管楽器").click()
         at(1.7)
         p.get_by_role("button", name="フルート").first.click()
         at(5)
-    elif key == "ear":
-        click("#earListen")
-        at(2.18)
-        el("#earAnswers button:enabled").first.click()
-        at(4.5)
     elif key == "rhythm":
-        click("#rhythmStart")
-        el("#rhythmCountNumber").wait_for()
-        at(2.81)
-        for length in [0.49, 0.18, 0.2, 0.45, 0.46, 0.41]:
-            loc = el("#rhythmPad").bounding_box()
-            p.mouse.move(loc["x"] + loc["width"] / 2, loc["y"] + 24)
-            p.mouse.down()
-            wait(length)
-            p.mouse.up()
-            wait(0.075)
-        at(6.2)
-    elif key == "song":
-        at(1.05)
-        p.evaluate("document.querySelector('#songPaper').scrollBy({top:123,behavior:'smooth'})")
-        at(3.5)
-    elif key == "review":
-        el("#freeAudio").evaluate("e=>e.play()")
-        at(6.2)
-    elif key == "result":
-        click("#freeReview .learning-save")
-        at(2.6)
+        click("#rhythmDemo")
+        at(10)
     elif key == "share":
         label("課題を共有").click()
         at(1.3)
         label("共有URLを作る").click()
         at(2)
-        label("QRコードを表示").click()
+        p.keyboard.press("Escape")
+        click("#rhythmNormalProjection")
         at(3.8)
-    elif key == "present":
-        at(3.1)
-    elif key == "metro":
-        click("#metroToggle")
-        at(5.7)
     elif key == "mix":
+        click(bas("play"))
+        at(5.25)
         f = el(bas("volume"))
         box = f.bounding_box()
         print("fader", box, flush=True)
@@ -264,20 +187,16 @@ def capture(b, key):
         p.mouse.move(x, box["y"] + box["height"] * 0.36)
         p.mouse.down()
         for i in range(32):
-            p.mouse.move(x, box["y"] + box["height"] * (0.36 + 0.28 * np.sin(i * np.pi / 31)))
+            p.mouse.move(x, box["y"] + box["height"] * (0.36 + 0.44 * (0.5 - 0.5 * np.cos(i * np.pi / 31))))
             wait(0.028)
         p.mouse.up()
-        wait(0.3)
-        click(bas("pendulum"))
-        wait(2)
+        at(11.4)
     elif key == "score":
         click(bas("pdfPlay"))
         at(10.5)
     elif key == "basics":
         click(bas("select"))
         at(3)
-    elif key == "material":
-        at(2.5)
     wait(0.15)
     c.send("Page.stopScreencast")
     duration = time.time() - start
@@ -317,22 +236,17 @@ def capture(b, key):
 
 
 if __name__ == "__main__":
-    mic_file()
     with sync_playwright() as w:
         b = w.chromium.launch(
             executable_path=os.getenv("CHROMIUM", "/usr/bin/chromium"),
             args=[
                 "--use-fake-device-for-media-stream",
                 "--use-fake-ui-for-media-stream",
-                "--use-file-for-fake-audio-capture=" + str(D / "input.wav"),
                 "--autoplay-policy=no-user-gesture-required",
             ],
         )
         failed = []
-        for k in (
-            sys.argv[1:]
-            or "home material chord keys scale tune band ear rhythm song review result share present metro basics mix score".split()
-        ):
+        for k in sys.argv[1:] or "chord tune band rhythm share basics mix score".split():
             try:
                 capture(b, k)
             except Exception:

@@ -1,10 +1,13 @@
-"""Composite the screencasts on a 30 fps clock, with vector typography and diagrams."""
+"""Composite the screencasts on a 60 fps clock, with vector typography and diagrams."""
 
 from bisect import bisect_right
 from functools import lru_cache
 from math import pi, sin, cos
 import json
 import sys
+import av
+import soundfile as sf
+from pathlib import Path
 import subprocess
 import tempfile
 import os
@@ -12,10 +15,30 @@ import numpy as np
 import skia as sk
 from PIL import Image
 import cairosvg
-from common import ROOT, D, FILM, story, cuts, takes, END, FPS, purpose, data
+from common import (
+    ROOT,
+    D,
+    FILM,
+    story,
+    P,
+    PHRASE,
+    take,
+    PULSE,
+    SCORE,
+    COUNT,
+    CHANGE,
+    BEAT,
+    BALANCE,
+    RHYTHM,
+    END,
+    FPS,
+    purpose,
+    data,
+)
 
 W, H = 1920, 1080
-surface = sk.Surface(W, H)
+pixels = np.empty((H, W, 4), np.uint8)
+surface = sk.Surface.MakeRasterDirect(sk.ImageInfo.MakeN32Premul(W, H), pixels, W * 4)
 c = surface.getCanvas()
 ink, navy, blue, teal, sea, white = 0xFF172B40, 0xFF132F4A, 0xFF24558A, 0xFF007980, 0xFF58D4C6, 0xFFFFFFFF
 pale, muted, line = 0xFFE0F2F2, 0xFF415E75, 0xFFC1D7E4
@@ -86,7 +109,9 @@ def text(s, x, y, size, col=ink, align="center", a=1, f="bold", limit=1800):
     if ft.measureText(s) > limit:
         ft = font(int(size * limit / ft.measureText(s)), f)
     w = ft.measureText(s)
-    c.drawString(s, x - (w / 2 if align == "center" else w if align == "right" else 0), y, ft, paint(col, a))
+    c.drawString(
+        s, x - (w / 2 if align == "center" else w if align == "right" else 0), y, ft, paint(col, a)
+    )
 
 
 sample = sk.SamplingOptions(sk.FilterMode.kLinear)
@@ -107,7 +132,10 @@ def clip(x, y, w, h, r):
 logo = sk.Image.MakeFromEncoded(
     sk.Data.MakeWithCopy(cairosvg.svg2png(url=str(ROOT / "logo.svg"), output_width=1600))
 )
-art = sk.Image.open(str(ROOT / "materials/performance-cycle/standard.webp"))
+logo = logo.makeRasterImage()
+artwork = Image.open(ROOT / "materials/performance-cycle/standard.webp").convert("RGBA")
+artwork.thumbnail((1098, 810), Image.Resampling.LANCZOS)
+art = sk.Image.fromarray(np.array(artwork), colorType=sk.ColorType.kRGBA_8888_ColorType)
 
 
 def staff(t, y, a):
@@ -145,7 +173,7 @@ def gradient():
     p = sk.Paint()
     p.setShader(sk.GradientShader.MakeLinear([(0, 50), (1780, 1230)], [0xFFE3EFF8, 0xFFFBFDFD, 0xFFE0F2F1]))
     c.drawPaint(p)
-    return surface.makeImageSnapshot()
+    return sk.Image.fromarray(pixels.copy(), colorType=sk.ColorType.kBGRA_8888_ColorType)
 
 
 wash = gradient()
@@ -177,7 +205,7 @@ def hero(t, end=False, poster=False):
     picture(logo, x, y, w, alpha=h)
     c.restore()
     if poster:
-        text("音楽学習支援Web教材", 960, 214, 44, teal)
+        text("音楽を学ぶ過程を支える。", 960, 214, 44, teal)
     k = out((t - 0.64) / 0.65) if not end else out((t - 0.55) / 0.67)
     rule(960 - 90 * k, 555, 960 + 90 * k, 555, teal, 5, k)
     ft = font(54, "title")
@@ -199,489 +227,763 @@ def hero(t, end=False, poster=False):
         )
 
 
-def heading(tag, title, t):
-    u = out((t + 0.02) / 0.42)
-    box(88, 52, 8, 68, 4, teal, u)
-    text(tag, 124, 103, 32, teal, "left", u, limit=392)
-    text(title, 561 + 32 * (1 - u), 107, 51, ink, "left", u, limit=942)
-    picture(logo, 1540, 56, 285)
+night = 0xFF0A243D
+gold = 0xFFEAAD56
+cloud = 0xFFF6F9FD
+cues = json.loads((D / "cues.json").read_text())
+arcs = json.loads((P / "arms.json").read_text())
+guides = json.loads((ROOT / "basics/conductor-guides.json").read_text())["measures"]
 
 
-def panel(x, y, w, h, r=24):
-    for i in range(1, 6):
-        box(x - i * 2, y + 2, w + 4 * i, h + 6 * i, r + 2 * i, navy, 0.022)
-    box(x - 4, y - 4, w + 8, h + 8, r + 4, white)
+@lru_cache(35)
+def load(file):
+    pic = sk.Image.open(str(file))
+    assert pic is not None, file
+    return pic.makeRasterImage()
 
 
-def cycle(t):
-    heading("音楽教材", "演奏のサイクル", t)
-    x, y, w, h = 74, 170, 1040, 735
-    panel(x, y, w, h)
-    clip(x, y, w, h, 24)
-    picture(art, x, y, w, h)
+def pic(name):
+    return load(P / (name + ".png"))
+
+
+@lru_cache(None)
+def reel(key):
+    return sorted(
+        (t, j) for j, t in enumerate(json.loads((D / "shots" / key / "meta.json").read_text())["times"])
+    )
+
+
+def frame(key, at):
+    a = reel(key)
+    k = max(0, bisect_right(a, (at, 10000)) - 1)
+    return load(D / "shots" / key / f"{a[k][1]:04}.jpg")
+
+
+def window(pic, x, y, w, h, cx, cy, width, r=18):
+    height = width * h / w
+    cx = max(width / 2, min(pic.width() - width / 2, cx))
+    cy = max(height / 2, min(pic.height() - height / 2, cy))
+    clip(x, y, w, h, r)
+    picture(pic, x, y, w, h, src=rect(cx - width / 2, cy - height / 2, width, height))
     c.restore()
-    steps = ["楽譜の把握", "音のイメージ", "演奏の準備", "演奏", "聴いて確かめる"]
-    paths = [0.12, 1.17, 3.49, 4.63, 5.55, 8.02]
-    colors = [blue, 0xFFBC520C, 0xFF14764D, 0xFFB83955, 0xFF644798]
-    for i, (label, col, start) in enumerate(zip(steps, colors, paths)):
-        v = out((t - i * 0.09) / 0.45)
-        y = 241 + 125 * i
-        x = 1255 + 24 * (1 - v)
-        u = out((t - start) / 0.38)
-        if i < 4:
-            rule(1255, y, 1255, y + 125, line, 6, v)
-            rule(1255, y, 1255, y + 125 * ease((t - paths[i + 1] + 0.36) / 0.45), col, 6, v)
-        if u:
-            pulse = clamp((t - start) / 1.04)
-            circle(x, y, 42 + 28 * pulse, col, (1 - pulse) * 0.55, 4)
-        circle(x, y, 39, white, v)
-        circle(x, y, 39, col, v, 3)
-        circle(x, y, 39, col, u)
-        text("0" + str(i + 1), x, y + 11, 30, white if u > 0.5 else col, a=v)
-        text(label, x + 78, y + 16, 48, ink if u else muted, "left", v)
-    # Close the cycle from listening back to the next reading.
-    u = ease((t - 7.75) / 1.36)
-    path = sk.Path()
-    path.moveTo(1255, 785)
-    path.cubicTo(1255, 885, 1800, 916, 1800, 725)
-    path.lineTo(1800, 265)
-    path.cubicTo(1800, 189, 1736, 190, 1648, 214)
-    pm = sk.PathMeasure(path, False)
-    if u:
-        segment = sk.Path()
-        pm.getSegment(0, pm.getLength() * u, segment, True)
-        c.drawPath(segment, paint(teal, 0.73, 5))
-        dot = pm.getPosTan(pm.getLength() * u)[0]
-        circle(dot.x(), dot.y(), 10, teal)
-        if u > 0.99:
-            rule(1648, 214, 1673, 185, teal, 6)
-            rule(1648, 214, 1685, 226, teal, 6)
 
 
-def sync(t):
-    heading("ULTRA BASICS", "端末間同期　｜　試験運用の模式図", t)
-    y = 485
-    for i, xc in enumerate([400, 1520]):
-        u = out((t - 0.1 - i * 0.14) / 0.54)
-        X = xc + (1 - u) * (110 if i else -110)
-        box(X - 230, 215, 460, 557, 43, navy, u)
-        box(X - 214, 231, 428, 520, 31, white, u)
-        text(["ホスト", "参加端末"][i], X, 310, 40, blue, a=u)
-        circle(X, y, 116, pale, u)
-        circle(X, y, 116, teal, u, 4)
-        for j in range(12):
-            a = pi * j / 6
-            rule(X + sin(a) * 94, y - cos(a) * 94, X + sin(a) * 103, y - cos(a) * 103, teal, 4, u)
-        angle = pi * t * 0.95 + (1 - ease((t - 1.3) / 1.8)) * i * 1.6
-        rule(X, y, X + sin(angle) * 81, y - cos(angle) * 81, blue, 8, u)
-        rule(X, y, X - 42, y - 25, blue, 10, u)
-        circle(X, y, 10, teal, u)
-        text(["鍵盤", "クリック"][i], X, 700, 47, navy, a=u)
-        if t > 4:
-            z = ((t - 4) / 0.625) % 1
-            circle(X, y, 117 + z * 37, teal, (1 - z) * 0.55, 5)
-    for i in range(2):
-        y = 440 + 78 * i
-        x, b = (667, 1253) if not i else (1253, 667)
-        u = out((t - 0.6 - i * 0.28) / 0.5)
-        rule(x, y, lerp(x, b, u), y, blue, 4, 0.55)
-        for s in (-1, 1):
-            rule(b, y, b + (1 if i else -1) * 22, y + s * 13, blue, 4, u)
-        circle(lerp(x, b, ((t - 0.65) / 1.58 + i * 0.3) % 1), y, 13, teal, u)
-    text("時計差を補正", 960, 380, 49, teal, a=out((t - 0.75) / 0.52))
-    text("発音時刻を予約", 960, 633, 49, blue, a=out((t - 2.7) / 0.58))
-    text("各端末で音をつくり、同じ拍を目指す", 960, 888, 47, ink, a=out((t - 3.85) / 0.63))
+def ripple(x, y, dt, color=teal):
+    u = clamp(dt / 0.65)
+    if 0 < u < 1:
+        circle(x, y, 15 + 85 * out(u), color, (1 - u) ** 2, 6)
+        circle(x, y, 11, color, 1 - u)
+
+
+def sub(t):
+    for a, b, s in cues:
+        if a <= t < b and s != purpose:
+            size = 47 if "［" not in s else 39
+            w = font(size, "bold").measureText(s) + 94
+            box(960 - w / 2, 936, w, 96, 24, night, 0.96)
+            text(s, 960, 1000, size, white)
+            return
+
+
+def label(s, dark=False):
+    col = sea if dark else teal
+    rule(91, 88, 145, 88, col, 6)
+    text(s, 172, 103, 40, white if dark else ink, "left")
+
+
+@lru_cache(144)
+def pendulum(k):
+    svg = arcs[k]["svg"]
+    return sk.Image.MakeFromEncoded(
+        sk.Data.MakeWithCopy(cairosvg.svg2png(bytestring=svg.encode(), output_width=1296))
+    ).makeRasterImage()
+
+
+def metro(t, solo=False):
+    j = round(t * FPS)
+    start = round(3.6 * FPS)
+    w = 1370 if solo else 1130
+    x = 960 - w / 2 if solo else 30
+    c.clear(cloud)
+    if not solo:
+        label("拍の流れを感じる")
+        text("4/4     •     100 BPM", 1810, 103, 37, blue, "right")
+    picture(pendulum(j % 72 + (72 if j > start + 2 else 0)), x, 134 if solo else 206, w)
+    picture(pic(f"beat{j//36%4}"), x + w / 2 - 412, 851 if solo else 814, 824)
+    if not solo:
+        i = max(0, min(24, round((t - 3.6) * 20)))
+        picture(pic(f"fader{i:02}"), 1180, 318, 677)
+        if 1 <= i < 24:
+            y = 318 + 677 / 510 * (235 - 71 * 0.5 * (1 - cos(pi * i / 24)))
+            circle(1432, y, 48, teal, 0.12)
+            circle(1432, y, 42, teal, 0.7, 3)
+
+
+def hands(k, position=0):
+    name = "keys" if k is None else f"key{k}"
+    # Crop to one octave of the full keyboard, including all three sounding keys.
+    window(pic(name), 0, 0, W, H, 1905 + position, 240, 1000, 0)
+
+
+def motif(u):
+    # Five pitches on a real B-flat staff. This inset is editorial notation,
+    # not an interactive app screen. Bb C D C Bb, quarter x4 and one half.
+    color = white
+    for i in range(5):
+        rule(303, 365 + 44 * i, 1617, 365 + 44 * i, color, 2, 0.53)
+    # Crop the clef and key signature from the scale.
+    picture(clef(), 302, 253, 283)
+    for i, k in enumerate(PHRASE):
+        x = 690 + 210 * i
+        y = 453 - 22 * k
+        active = 0 <= u < 3.6 and min(4, int((u + 1e-7) / BEAT)) == i
+        col = sea if active else white
+        c.save()
+        c.translate(x, y)
+        c.rotate(-19)
+        c.drawOval(rect(-27, -17, 54, 34), paint(col))
+        if i == 4:
+            c.drawOval(rect(-16, -10, 32, 20), paint(night))
+        c.restore()
+        rule(x - 24, y, x - 24, y + 119, col, 5)
+        ripple(x, y, u - i * BEAT, sea)
+    rule(1609, 365, 1609, 541, color, 4)
+    rule(1618, 365, 1618, 541, color, 8)
+
+
+def opening(t):
+    if t < 0.6:
+        hands(0, 20 * t)
+    elif t < 1.2:
+        window(pic("staff1"), 0, 0, W, H, 494, 237, 1050, 0)
+    elif t < 1.8:
+        hands(2, -32 * (t - 1.2))
+    elif t < 2.4:
+        window(pic("staff1"), 0, 0, W, H, 601, 241, 1030, 0)
+    elif t < 3.6:
+        hands(0, 76 * ease(t - 2.4))
+    elif t < 4.8:
+        metro(t - 3.6, True)
+    elif t < 5.4:
+        window(pic("graph0"), 0, 0, W, H, 550 + 380 * (t - 4.8), 204, 776, 0)
+    elif t < 6:
+        page = pic("score")
+        window(page, 0, 0, W, H, 1030 + 140 * (t - 5.4), 4160, 1550, 0)
+    else:
+        hero(t - 6)
 
 
 def team(t):
-    heading("開発と公開", "授業から、次の改善へ", t)
-
-    def tile(x, y, a, b, v, w=334):
-        panel(x - w / 2, y - 98, w, 196)
-        text(a, x, y - 5, 45, navy, a=v, limit=w - 32)
-        text(b, x, y + 56, 32, teal, a=v)
-
-    items = [
-        (298, 403, "音楽科教員", "課題を見つける", 0.15),
-        (736, 403, "ChatGPT", "仕様を相談", 0.93),
-        (1300, 403, "Codex", "開発・検証・修正", 3.05),
-        (1300, 752, "GitHub", "変更を管理・統合", 4.92),
-        (736, 752, "GitHub Pages", "正式公開", 6.52),
-        (298, 752, "音楽科教員", "公開・実機を確認", 7.78),
+    bg(t)
+    picture(logo, 90, 76, 388)
+    text("音楽の授業から、教材を育てる。", 92, 337, 76, ink, "left", f="title")
+    entries = [
+        ("音楽科教員", "課題を見つける"),
+        ("ChatGPT", "相談・設計"),
+        ("Codex", "実装・検証"),
+        ("GitHub", "変更の管理"),
+        ("GitHub Pages", "教材を公開"),
     ]
-    for i, (x, y, a, b, start) in enumerate(items):
-        v = out((t - start) / 0.54)
+    for i, (name, role) in enumerate(entries):
+        v = t - 0.94 * i - 0.62
+        a = out(v / 0.68)
+        x = 240 + 360 * i
         if i:
-            X, Y = items[i - 1][:2]
-            u = ease((t - start + 0.52) / 0.65)
-            dx, dy = np.sign(x - X), np.sign(y - Y)
-            X += dx * 183
-            Y += dy * 112
-            tx = x - dx * 183
-            ty = y - dy * 112
-            rule(X, Y, lerp(X, tx, u), lerp(Y, ty, u), teal, 6)
-            if u > 0.9:
-                for s in [-1, 1]:
-                    rule(tx, ty, tx - 16 * dx + s * dy * 13, ty - 16 * dy + s * dx * 13, teal, 6)
-        if v:
-            tile(x, y + 32 * (1 - v), a, b, v)
-    text("教員が指示文を渡す", 1018, 291, 31, teal, a=out((t - 2.1) / 0.46))
-    text("PR・マージ", 1018, 650, 28, muted, a=out((t - 7.21) / 0.5))
-    # Teacher-led iteration, distinct from automated delivery.
-    v = out((t - 4.64) / 0.6)
-    for j, s in enumerate(["通常開発", "の流れ"]):
-        text(s, 1655, 525 + 65 * j, 46, teal, a=v)
-    u = ease((t - 8.25) / 0.7)
-    rule(298, 632, 298, 632 - 108 * u, blue, 5, u)
-    for dx in (-13, 13):
-        rule(298, 524, 298 + dx, 541, blue, 5, u)
+            rule(x - 311, 566, x - 311 + 262 * ease((v + 0.6) / 0.83), 566, teal, 4, 0.5)
+        circle(x, 566, 40 * a, navy if i == 0 else teal)
+        circle(x, 566, 49 * a, teal, 0.23, 2)
+        text(str(i + 1), x, 581, 39, white, a=a)
+        text(name, x, 704 + 20 * (1 - a), 45, ink, a=a)
+        text(role, x, 776 + 20 * (1 - a), 35, muted, a=a)
+    # A teacher remains the author and returns to the classroom for evaluation.
+    v = out((t - 5.4) / 0.9)
+    box(1337, 85, 480, 83, 42, navy, v)
+    text("授業で確かめ、改善へ", 1577, 140, 35, white, a=v)
 
 
-@lru_cache(24)
-def meta(name):
-    return json.loads((D / "shots" / name / "meta.json").read_text())
+def cycle(t):
+    c.clear(night)
+    stages = [
+        ("楽譜の把握", 0.5),
+        ("音のイメージ", 1.85),
+        ("演奏の準備", 3.1),
+        ("演奏", 5.0),
+        ("聴いて確かめる", 6.14),
+    ]
+    text("演奏のサイクル", 394, 159, 61, white, f="title")
+    # Follow the clockwise order of the original printed material.
+    center = (388, 533)
+    r = 237
+    circle(*center, r, white, 0.2, 4)
 
+    def point(u):
+        return center[0] + r * sin(2 * pi * u / 5), center[1] - r * cos(2 * pi * u / 5)
 
-@lru_cache(4)
-def frame(name, j):
-    pic = sk.Image.open(str(D / "shots" / name / f"{j:04}.jpg"))
-    assert pic.width() == 1366 and pic.height() == (
-        1250 if name == "song" else 1020 if name == "ear" else 810
-    )
-    return pic
-
-
-def screen(k, t, dest, src, mark=True):
-    name = takes.get(k, k)
-    info = meta(name)
-    ts = info["times"]
-    j = max(0, bisect_right(ts, t) - 1)
-    # The metronome repeats after four beats. Use the identical phase in
-    # another bar to bridge dropped screencast frames, including beat number.
-    if k == "metro" and t > 0.71:
-        choices = [
-            (abs(z - t - shift), i) for i, z in enumerate(ts) if z > 0.61 for shift in (-2.4, 0, 2.4, 4.8)
-        ]
-        j = min(choices)[1]
-    x, y, w, h = dest
-    cx, cy, sw = src
-    sh = sw * h / w
-    assert sh <= 810.01 and sw <= 1366.01, (k, src, sh)
-    sx = max(0, min(1366 - sw, cx - sw / 2))
-    sy = max(0, min(frame(name, j).height() - sh, cy - sh / 2))
-    panel(x, y, w, h)
-    clip(x, y, w, h, 23)
-    img = frame(name, j)
-    picture(img, x, y, w, h, 1, rect(sx, sy, sw, sh))
-    if mark:
-        for when, tx, ty in info["touch"]:
-            u = (t - when) / 0.5
-            if 0 <= u < 1:
-                X, Y = x + w * (tx - sx) / sw, y + h * (ty - sy) / sh
-                circle(X, Y, 23 + 32 * out(u), 0xFFE5791C, 1 - u, 6)
-                circle(X, Y, 17, 0xFFF39B30, 0.65 * (1 - u))
+    idx = int(np.searchsorted([s for _, s in stages], [t], side="right")[0]) - 1
+    phase = np.interp(t, [0] + [s for _, s in stages] + [8, 11.6], [-0.18, 0, 1, 2, 3, 4, 5, 10])
+    path = sk.Path()
+    for k in range(141):
+        x, y = point(k / 140 * max(0, min(phase, 5)))
+        if k:
+            path.lineTo(x, y)
+        else:
+            path.moveTo(x, y)
+    c.drawPath(path, paint(sea, 1, 5))
+    for j, (_, at) in enumerate(stages):
+        x, y = point(j)
+        circle(x, y, 36, sea if t >= at else blue)
+        text(str(j + 1), x, y + 14, 37, night if t >= at else white)
+    circle(*point(phase), 13, gold)
+    text(stages[max(0, idx)][0] if t < 8 else "次の表現へ", 388, 552, 49, white, limit=360)
+    w = 1098
+    x = 1310 - w / 2 + round(170 * (1 - out(t / 0.82)))
+    y = 500 - w * art.height() / art.width() / 2
+    clip(x, y, w, w * art.height() / art.width(), 22)
+    picture(art, x, y, w)
     c.restore()
 
 
-# Portrait crops pair one real instrument with a short editorial title.
-portrait = {
-    "home": (
-        "音楽学習支援Web教材",
-        ["授業と演奏指導", "から生まれた教材"],
-        "練習メニュー",
-        (683, 422, 1099),
-        (683, 398, 1030),
-    ),
-    "material": (
-        "音楽教材",
-        ["音楽の仕組みを", "絵で捉える"],
-        "教材ライブラリー",
-        (683, 385, 1324),
-        (690, 430, 1185),
-    ),
-    "tune": (
-        "チューナー・音程判定",
-        ["音の高さを", "目で確かめる"],
-        "合成音での実演",
-        (1034, 486, 680),
-        (1034, 486, 620),
-    ),
-    "ear": ("ソルフェージュ", ["聴いた音を", "楽譜へ"], "単音聴音", (683, 494, 792), (683, 620, 758)),
-    "rhythm": (
-        "リズムトレーニング",
-        ["音の長さと", "休符を感じる"],
-        "押す時間でリズムを表現",
-        (683, 560, 912),
-        (683, 575, 868),
-    ),
-    "review": (
-        "録音・振り返り",
-        ["もう一度、", "自分の音を聴く"],
-        "合成音での実演",
-        (683, 440, 741),
-        (685, 469, 696),
-    ),
-    "share": ("課題共有", ["同じ課題で", "学ぶ"], "共有リンクの作成", (684, 305, 658), (684, 370, 624)),
-    "result": ("結果出力", ["学びの記録を", "手元に残す"], "画像・PDF", (684, 418, 768), (684, 422, 688)),
-    "metro": (
-        "メトロノーム",
-        ["振り子で", "次の拍を予測"],
-        "基本拍と細分拍",
-        (683, 376, 503),
-        (683, 325, 466),
-    ),
-    "mix": ("基礎合奏教材", ["ULTRA", "BASICS"], "全通し練習", (680, 325, 954), (680, 327, 932)),
-}
-wide = {
-    "chord": ("単音・和音", (681, 577, 1115), (637, 477, 970)),
-    "keys": ("鍵盤", (762, 706, 925), (815, 706, 810)),
-    "scale": ("五線譜・音階", (683, 212, 1300), (699, 210, 1188)),
-    "band": ("吹奏楽チューニング", (649, 436, 1170), (582, 595, 1100)),
-    "song": ("授業・楽曲", (683, 338, 1342), (458, 343, 894)),
-    "present": ("授業提示", (684, 402, 1132), (684, 460, 1082)),
-    "faders": ("ULTRA BASICS", (881, 395, 682), (891, 451, 592)),
-    "score": ("ULTRA BASICS", (570, 535, 1216), (361, 545, 677)),
-}
+def imagine(t):
+    if t < 46:
+        c.drawImage(wash, 0, 0)
+        u = t - 39.6
+        label("音をイメージする")
+        i = min(4, int((u + 1e-7) / BEAT))
+        n = PHRASE[i] if 0 <= u < 3.6 else None
+        w = 1586
+        picture(pic("staff" if n is None else "staff" + str(n)), 167, 164, w)
+        v = ease((t - 37.55) / 1.36)
+        y = 617 + 260 * (1 - v)
+        if v:
+            window(pic("keys" if n is None else "key" + str(n)), 170, y, 1580, 280, 1880, 269, 1440, 14)
+            if n is not None:
+                ripple(170 + 1580 * ([1821, 1952, 2040][n] - 1160) / 1440, y + 78, u - i * BEAT)
+        return
+    if t < 49.92:
+        c.clear(cloud)
+        label("ひとつの音が、和音になる")
+        u = 0 if t < 46.4 else 1 if t < 48.4 else 4
+        window(frame("chord", u), 64, 197, 1792, 677, 683, 559, 1356)
+        ripple(1157, 833, t - 46.4)
+        ripple(960, 441, t - 48.4)
+        return
+    c.clear(night)
+    label("同じ和音を、二つの響きで", True)
+    on = t >= CHANGE
+    for j, s in enumerate(("平均律", "純正律")):
+        x = 540 + 840 * j
+        a = 0.9 if j == on else 0.33
+        text(s, x, 321, 85, white, a=a, f="title")
+        rule(x - 200, 382, x + 200, 382, sea if not j else gold, 6, a)
+    # Keep the real selected tuning, note, and chord mode together.
+    window(frame("chord", 10.36 if on else 6.4), 120, 476, 1680, 390, 683, 460, 1350)
+    if 53.6 <= t < 57.33:
+        x = 540 if not on else 1380
+        rule(
+            x - 200,
+            382,
+            x - 200 + 400 * clamp((t - (CHANGE if on else 53.6)) / (1.93 if on else 1.8)),
+            382,
+            white,
+            7,
+        )
 
 
-def demo(k, t, dur, offset, title):
-    s = t + offset
-    a = ease(t / dur)
-    reveal = out((t + 0.08) / 0.54)
-    if k in portrait:
-        label, rows, note, p, q = portrait[k]
-        picture(logo, 104, 98, 365)
-        text(label, 115, 337, 41, teal, "left", reveal)
-        for j, row in enumerate(rows):
-            v = out((t + 0.035 - j * 0.1) / 0.53)
-            text(
-                row,
-                113,
-                481 + j * 109 + 24 * (1 - v),
-                82,
-                navy,
-                "left",
-                v,
-                "bold" if k == "mix" else "title",
-                703,
-            )
-        rule(117, 666, 117 + 170 * reveal, 666, teal, 6)
-        text(note, 117, 743, 37, blue, "left", reveal)
-        dest = (912 + 25 * (1 - reveal), 69, 907, 802)
-        if k == "metro":
-            dest = (1052, 51, 599, 845)
-        if k == "material":
-            dest = (790, 157, 1068, 644)
-        if k == "home":
-            dest = (818, 116, 1022, 694)
-        if k == "result":
-            dest = (869, 186, 960, 568)
-        if k == "ear":
-            dest = (907, 66, 926, 827)
-        if k == "share":
-            dest = (941, 79, 820, 790)
-        if k == "mix":
-            dest = (817, 174, 1010, 599)
-        screen(k, s, dest, tuple(lerp(i, j, a) for i, j in zip(p, q)))
+@lru_cache(None)
+def rhythm_marks():
+    # The app lights a blue dot on every beat. Sample the four dots in
+    # the recorded 1366x810 viewport; reject a missed beat or a new layout.
+    changes = []
+    previous = 0
+    for stamp, j in reel("rhythm"):
+        with Image.open(D / "shots/rhythm" / f"{j:04}.jpg") as img:
+            row = np.array(img.crop((600, 602, 767, 603)))[0]
+        xs = np.where((row[:, 0] < 70) & (row[:, 2] > 150))[0]
+        beat = round((xs.mean() - 25) / 38) + 1 if len(xs) > 9 else 0
+        if beat != previous:
+            changes.append((beat, stamp))
+            previous = beat
+    assert [k for k, _ in changes] == [1, 2, 3, 4] * 2 + [0], "Check beat marks and retake rhythm"
+    marks = [stamp for _, stamp in changes]
+    marks[-1] = round(marks[-1] - 1 / FPS, 2)
+    return marks
+
+
+def prepare(t):
+    if t < 63.98:
+        c.clear(cloud)
+        label("目指す音を聴く")
+        window(frame("band", 2.3 if t >= 62.45 else 1.3), 56, 177, 1808, 706, 683, 565, 1125)
+
+    elif t < PULSE:
+        c.clear(night)
+        label("同じ音名を低い音域で　／　チューナーに合成音を入力", True)
+        window(frame("tune", 0.9 + t - 63.98), 244, 155, 1432, 741, 1035, 494, 654)
+    elif 76.8 <= t < RHYTHM:
+        window(frame("rhythm", 0), 0, 0, W, H, 683, 463, 897, 0)
+    elif t < 76.8:
+        metro(t - PULSE)
+    elif t < RHYTHM + 40 / 9:
+        # The demo moves through eight beats at 108 bpm. The first visible
+        # frame of each beat was logged separately (CDP and PCM time differ).
+        marks = rhythm_marks()
+        at = np.interp((t - RHYTHM) * 1.8, range(9), marks)
+        window(frame("rhythm", at + 0.00001), 0, 0, W, H, 683, 463, 897, 0)
     else:
-        tag, p, q = wide[k]
-        if k == "chord":
-            title = "一つの音から、和音へ" if t < 3 else "平均律と純正律を聴き比べる"
-            a = ease((t - 2.86) / 2.95)
-        if k == "present":
-            title = "みんなでリズムを読む"
-        if k == "faders":
-            title = "PA型ミキサーで音のバランスを調整"
-        if k == "score":
-            title = "指揮者用スコアで演奏の進み方を示す"
-        heading(tag, title, t)
-        dest = (128, 166, 1664, 730)
-        if k == "faders":
-            dest = (470, 160, 980, 745)
-            a = ease((t - 1.71) / 1.46)
-        if k == "score":
-            a = ease((t - 1.2) / 3.95)
-        if k == "band":
-            a = ease((t - 1.5) / 0.91)
-        if k == "song":
-            a = ease((t - 0.3) / 2.5)
-            dest = (105, 251, 1710, 514)
-        if k == "keys":
-            dest = (106, 291, 1708, 448)
-        if k == "scale":
-            dest = (115, 201, 1690, 639)
-        if k == "present":
-            dest = (155, 164, 1610, 729)
-        screen(k, s, dest, tuple(lerp(i, j, a) for i, j in zip(p, q)))
+        window(frame("rhythm", 5.42), 0, 0, W, H, 683, 463, 897, 0)
 
 
-cues = json.loads((D / "cues.json").read_text())
+@lru_cache(None)
+def clef():
+    # Match a 44-pixel staff to the app's original treble clef and key.
+    src = Image.open(P / "staff.png").convert("L").crop((13, 38, 296, 412))
+    a = np.full((src.height, src.width, 4), 255, np.uint8)
+    a[:, :, 3] = 255 - np.asarray(src)
+    return sk.Image.fromarray(a, colorType=sk.ColorType.kRGBA_8888_ColorType)
 
 
-def subtitles(t):
-    box(0, 946, W, 134, 0, navy)
-    rule(0, 946, W * t / END, 946, sea, 6)
-    for a, b, s in cues:
-        if a <= t < b:
-            text(s, 960, 1029, 48, white, limit=1745)
-            break
+@lru_cache(None)
+def envelope(n):
+    x, r = sf.read(P / f"take{n}.wav")
+    i = round(take(n)["start"] * r)
+    return np.array([np.max(abs(a)) for a in np.array_split(x[i : i + round(3.6 * r)], 168)]) * 310
+
+
+def wave(n, x, y, w, u, zoom=1):
+    yvals = envelope(n)
+    rule(x, y, x + w, y, white, 1, 0.3)
+    for i, h in enumerate(yvals):
+        d = x + i * w / len(yvals)
+        h = h * zoom
+        rule(
+            d, y - h, d, y + h, sea if i / len(yvals) <= u else white, 5, 1 if i / len(yvals) <= u else 0.28
+        )
+    if 0 < u < 1:
+        rule(x + w * u, y - 112 * zoom, x + w * u, y + 112 * zoom, gold, 4)
+
+
+def graph(n, t, x, y, w):
+    z = take(n)
+    # SVG viewBox 330 x 150, xMidYMid meet inside the recorded CSS bounds.
+    g = pic(f"graph{n}")
+    h = w * g.height() / g.width()
+    s = h / 150
+    left = x + (w - 330 * s) * 0.5
+    picture(g, x, y, w)
+    if 0 <= t < 3.6:
+        a, b = z["cursor"]
+        at = left + (a + (b - a) * (t + z["start"])) * s
+        rule(at, y + 8 * s, at, y + 137 * s, 0xFFD17A16, 2 * s)
+    return left, s
+
+
+def reflect(t):
+    c.clear(night)
+    if t < 87.6:
+        label("どんなフレーズにしたい？", True)
+        motif(-1)
+        # Trace a breath over all five notes without implying a playback cursor.
+        a = sk.Path()
+        for i in range(round(150 * ease((t - 84) / 3.35)) + 1):
+            u = i / 150
+            if not i:
+                a.moveTo(650, 280)
+            else:
+                a.lineTo(650 + 900 * u, 280 - 100 * sin(pi * u))
+        c.drawPath(a, paint(gold, 1, 4))
+    elif t < 91.6:
+        label("ひと息で演奏する　／　合成音を録音", True)
+        u = t - 87.6
+        c.save()
+        c.translate(0, -100)
+        motif(u)
+        c.restore()
+        wave(0, 298, 634, 1324, u / 3.6, 0.83)
+        window(pic("record0"), 254, 760, 1412, 140, 1338, 146, 2676, 12)
+    elif t < 95:
+        c.drawImage(wash, 0, 0)
+        label("録音を聴き返す")
+        q = out((t - 91.6) / 2.7)
+        window(pic("review0"), 242, 169, 1436, 710, 720, 760 + 590 * q, 1420)
+    elif t < 104.87:
+        c.clear(cloud)
+        label("録音を聴き返す　／　音程の記録")
+        left, s = graph(0, t - 95, 63, 214, 1794)
+        # Circle only the original measured samples; no invented graph values.
+        a, b = take(0)["cursor"]
+        x = left + (a + (b - a) * (1.5 + take(0)["start"])) * s
+        u = ease((t - 98.7) / 0.46)
+        box(x - 29 * s, 214 + 39 * s, 58 * s, 33 * s, 18, teal, u * 0.075)
+        box(x - 29 * s, 214 + 39 * s, 58 * s, 33 * s, 18, teal, u, 4)
+        text("３番目の音", x, 298, 39, teal, a=u)
+    elif t < 111.45:
+        label("音のつながりを変えてみる", True)
+        u = t - 107.8
+        for i, name in enumerate(["１回目", "２回目"]):
+            y = 338 + 338 * i
+            text(name, 200, y + 22, 53, white)
+            if i == 0 or u >= 0:
+                wave(i, 391, y, 1370, 1 if i == 0 else u / 3.6)
+            else:
+                rule(391, y, 1761, y, white, 2, 0.26)
+                for j, k in enumerate(PHRASE):
+                    x = 391 + 1370 * j / 6
+                    a = out((u + 2.88 - 0.43 * j) / 0.5)
+                    circle(x, y - 42 * k, 15 * a, sea)
+                    if j:
+                        rule(
+                            x - 1370 / 6,
+                            y - 42 * PHRASE[j - 1],
+                            x - 1370 / 6 * (1 - a),
+                            y - 42 * lerp(PHRASE[j - 1], k, a),
+                            sea,
+                            3,
+                            a,
+                        )
+        text("録音の波形　／　合成音", 1786, 862, 31, pale, "right")
+    else:
+        c.clear(cloud)
+        label("二つの録音を見比べる")
+        for n in (0, 1):
+            y = 137 + 383 * n
+            text(["１回目", "２回目"][n], 243, y + 210, 47, blue)
+            graph(n, -1, 414, y, 1142)
+        at = 414 + 1142 * 0.48
+        box(at - 66, 140, 135, 745, 19, teal, 0.094 * ease(t - 111.45))
+
+
+def score_view(t):
+    if t < 0:
+        u = t + 3
+        shot = frame("score", 0 if u < 0 else 0.86 + 0.75 * int(u / 0.75))
+        c.clear(cloud)
+        if u < 0:
+            label("指揮者用スコアを開く")
+            window(shot, 50, 164, 1820, 739, 683, 281, 1363)
+        else:
+            # Show the actual app count, switching at each scheduled beat.
+            window(shot, 56, 82, 1808, 803, 683, 303, 1364)
+
+        return
+    page = pic("score")
+    c.clear(white)
+    label("指揮者用スコア　／　ロングトーン")
+    # Piecewise timing from the same PDF coordinates as basics/ui.mjs guideX.
+    bar = 1 + int(t / 3)
+    meta = guides[str(bar)]
+    assert meta["page"] == 6
+    x = np.interp(t % 3 / 0.75, *zip(*meta["points"])) * page.width()
+    y0 = page.height() * meta["box"][1]
+    y1 = page.height() * meta["box"][3]
+    width = 1664
+    y = 4111
+    ht = width * 734 / 1820
+    window(page, 50, 150, 1820, 734, 1050, y, width, 0)
+    gx = 960 + (x - 1050) * 1820 / width
+    rule(
+        gx,
+        150 + 734 * clamp((y0 - y + ht / 2) / ht),
+        gx,
+        150 + 734 * clamp((y1 - y + ht / 2) / ht),
+        0xFF0048C4,
+        4,
+        0.74,
+    )
+    for j in range(4):
+        circle(1510 + 82 * j, 87, 15, blue if j == int(t / 0.75) % 4 else line)
+
+
+def network(t):
+    c.clear(night)
+    label("端末間同期　／　試験運用の模式図", True)
+    text("同じ拍で、音を分担する。", 960, 257, 69, white, f="title")
+    for j in range(2):
+        x = 408 + 1088 * j
+        box(x - 238, 373, 476, 373, 38, white)
+        text(["ホスト", "参加端末"][j], x, 448, 37, muted)
+        text(["鍵盤", "クリック"][j], x, 676, 51, ink)
+        if j:
+            for k in range(4):
+                circle(x - 102 + k * 68, 550, 18, teal if int(t / 0.6) % 4 == k else line)
+        else:
+            for n in range(8):
+                box(
+                    x - 140 + n * 35,
+                    492,
+                    34,
+                    112,
+                    5,
+                    teal if n in [0, 2, 4] and t % 0.6 < 0.44 else pale,
+                    1,
+                )
+                box(x - 140 + n * 35, 492, 34, 112, 5, ink, 1, 2)
+                if n in [0, 1, 3, 4, 5]:
+                    box(x - 116 + n * 35, 492, 20, 67, 2, ink)
+        circle(x, 795, 12 + 17 * (1 - t % 0.6 / 0.6), sea, 1 - t % 0.6 / 0.6)
+    for j in range(2):
+        y = 525 + j * 68
+        rule(687, y, 1233, y, white, 3, 0.24)
+        p = ((t - 0.35 * j) / 1.2) % 1
+        circle(687 + 546 * (1 - p if j else p), y, 13, sea if j else gold)
+    text("時計差を測る", 960, 462, 41, sea)
+    text("再生時刻を共有", 960, 697, 41, sea)
+    text("それぞれの端末で音を生成", 960, 861, 39, white)
+
+
+def together(t):
+    if t < 119.1:
+        c.clear(night)
+        text("一人の気づきから、", 960, 357, 82, white, f="title")
+        text("仲間との音楽づくりへ。", 960, 514, 82, white, a=out((t - 115.79) / 0.9), f="title")
+        for j in range(3):
+            a = out((t - 115.2 - 0.52 * j) / 1.35)
+            x = 960 + (j - 1) * 417 * a
+            circle(x, 738, 92, sea, a * 0.16)
+            circle(x, 738, 92, sea, a, 3)
+            text(["個人", "パート", "合奏"][j], x, 754, 42, white, a=a)
+    elif t < 123.95:
+        c.clear(cloud)
+        label("ULTRA BASICS　／　同じ出だしをつくる")
+        u = t - 119.1
+        if u < 1.48:
+            window(frame("basics", 0), 117, 148, 1686, 739, 683, 292, 1013)
+            ripple(960, 379, u - 1.04)
+        else:
+            window(frame("basics", 0.68), 100, 153, 1720, 751, 683, 342, 943 - 13 * ease((u - 1.48) / 0.61))
+    elif t < 136.2:
+        score_view(t - SCORE)
+    elif t < BALANCE:
+        c.drawImage(wash, 0, 0)
+        label("聴くバランスを変えてみる")
+        window(frame("mix", 0), 103, 165, 1714, 723, 683, 342, 944)
+    elif t < 144:
+        c.clear(cloud)
+        label("鍵盤の音を下げ、仲間の音に耳を澄ます")
+        u = t - BALANCE
+        window(frame("mix", 3.69 + u), 241, 148, 1438, 748, 903, 424, 491)
+        if 1.8 < u < 3.8:
+            ripple(676, 490, u - 1.86)
+    else:
+        network(t - 144)
+
+
+def extend(t):
+    if t < 158.55:
+        c.clear(night)
+        label("音楽を、カレーにたとえると。", True)
+        times = [151.2, 153.6, 156]
+        for j in range(3):
+            im = load(ROOT / f"materials/curry-music/images/0{(1,2,5)[j]}.jpg")
+            x = 341 + 619 * j
+            u = out((t - times[j] + 0.15) / 0.73)
+            w = 557 + 42 * u
+            h = w * im.height() / im.width()
+            y = 512 - h / 2 + 65 * (1 - u)
+            clip(x - w / 2, y, w, h, 18)
+            picture(im, x - w / 2, y, w, alpha=0.27 + 0.73 * u)
+            c.restore()
+    elif t < 160.95:
+        c.clear(cloud)
+        label("課題を共有する")
+        u = t - 158.55
+        window(frame("share", 1.75 if u >= 1.08 else 0.88), 373, 153, 1174, 748, 683, 405, 886)
+        ripple(667, 707, u - 0.84)
+    elif t < 162.98:
+        c.clear(night)
+        label("全員で同じ楽譜を見る　／　授業提示", True)
+        window(frame("share", 2.4), 110, 148, 1700, 742, 683, 341, 1129)
+    elif t < 165.88:
+        c.clear(cloud)
+        label("自分の練習を振り返る")
+        window(load(P / "export0.jpg"), 210, 185, 1500, 686, 1366, 936, 1470)
+    else:
+        c.clear(night)
+        w = 1114
+        picture(art, 72, 76, w)
+        text("次は、", 1286, 402, 69, sea, "left", f="title")
+        text("どう表現する？", 1286, 539, 69, white, "left", a=out((t - 166.65) / 1.1), f="title")
+        rule(1286, 620, 1286 + 493 * ease((t - 166.8) / 1.22), 620, sea, 4)
+
+
+def ending(t):
+    u = t - 170.4
+    j = int((u + 1e-7) / BEAT)
+    if j == 0:
+        window(pic("staff0"), 0, 0, W, H, 510, 237, 1050, 0)
+    elif j == 1:
+        hands(1)
+    elif j == 2:
+        window(pic("graph1"), 0, 0, W, H, 670, 193, 778, 0)
+    elif j == 3:
+        window(pic("score"), 0, 0, W, H, 973, 4130, 1450, 0)
+    else:
+        hero(u - 2.4, end=True)
 
 
 def render(t):
-    i = bisect_right([z[0] for z in cuts], t) - 1
-    start, k, offset = cuts[i]
-    u = t - start
-    if k in ("open", "end"):
-        hero(u, k == "end")
+    if t < 6:
+        opening(t)
+    elif t < 13.4:
+        hero(t - 6)
+    elif t < 24:
+        team(t - 13.4)
+    elif t < 36:
+        cycle(t - 24)
+    elif t < 60:
+        imagine(t)
+    elif t < 84:
+        prepare(t)
+    elif t < 115.2:
+        reflect(t)
+    elif t < 151.2:
+        together(t)
+    elif t < 170.4:
+        extend(t)
     else:
-        bg(t)
-        if k == "cycle":
-            cycle(u)
-        elif k == "sync":
-            sync(u)
-        elif k == "team":
-            team(u)
-        else:
-            demo(
-                k,
-                u,
-                cuts[i + 1][0] - start,
-                offset,
-                next(scene[2] for scene in reversed(story) if scene[0] <= t),
-            )
-    return u, k
+        ending(t)
+    sub(t)
 
 
-def poster():
-    hero(4.5, poster=True)
-    still().resize((1152, 648), Image.Resampling.LANCZOS).save(FILM / "poster.jpg", quality=90, optimize=True)
+chapters = [round(t * FPS) for t, *_ in story] + [END * FPS]
+
+
+def hold(t):
+    # Avoid re-rasterising identical holds. Every PTS is still encoded.
+    key = next((a for a, b, s in cues if a <= t < b), None)
+    if t >= 151.2 and t < 158.55:
+        for j in (151.2, 153.6, 156):
+            if j + 0.61 <= t < j + 2.24:
+                return j, key
+    if COUNT <= t < SCORE:
+        return "count", int((t - COUNT) / 0.75), key
+    for a, b in [
+        (99.2, 104.87),
+        (111.5, 115.2),
+        (121.2, 123.95),
+        (123.95, 127.2),
+        (136.2, BALANCE),
+        (158.55, 159.39),
+        (160.06, 160.93),
+        (160.95, 162.98),
+        (162.98, 165.88),
+        (168.25, 170.4),
+        (36, 37.55),
+        (43.22, 46),
+        (46, 46.4),
+        (47.1, 48.4),
+        (49.1, 49.92),
+        (49.92, 53.6),
+        (57.34, 60),
+        (60, 62.45),
+        (62.45, 63.98),
+        (76.8, RHYTHM),
+        (82.75, 84),
+    ]:
+        if a <= t < b:
+            return a, key
+    if BALANCE <= t < 144 and not 1.8 < t - BALANCE < 2.6:
+        return "mix", bisect_right(reel("mix"), (3.69 + t - BALANCE, 10000)), key
+    if 63.98 <= t < PULSE:
+        return "tune", bisect_right(reel("tune"), (0.9 + t - 63.98, 10000)), key
+    return t
+
+
+def encode(i):
+    # Re-encode one chapter without cascading compression to the other eight.
+    target = D / f"scene-{i}.mp4"
+    with av.open(str(target), "w") as container:
+        stream = container.add_stream("libx264", rate=FPS)
+        stream.width = W
+        stream.height = H
+        stream.pix_fmt = "yuv420p"
+        stream.options = {
+            "preset": "veryfast",
+            "crf": "21",
+            "g": "120",
+            "threads": "2",
+            "level": "4.2",
+            "x264-params": "colorprim=bt709:transfer=bt709:colormatrix=bt709",
+        }
+        last = None
+        converter = av.video.reformatter.VideoReformatter()
+        for j in range(chapters[i], chapters[i + 1]):
+            key = hold(j / FPS)
+            if key != last:
+                render(j / FPS)
+                f = converter.reformat(
+                    av.VideoFrame.from_numpy_buffer(pixels, format="bgra"),
+                    format="yuv420p",
+                    dst_colorspace="ITU709",
+                )
+                last = key
+            f.pts = j - chapters[i]
+            for packet in stream.encode(f):
+                container.mux(packet)
+            if j % 300 == 0:
+                print(j / FPS, flush=True)
+        for packet in stream.encode():
+            container.mux(packet)
+    print("encoded", i, target.stat().st_size, flush=True)
+
+
+def movie():
+    (D / "chapters.txt").write_text("".join(f"file 'scene-{i}.mp4'\n" for i in range(len(story))))
+    with tempfile.TemporaryDirectory(dir=FILM) as tmp:
+        target = Path(tmp) / "ultra-tune.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "concat",
+                "-i",
+                D / "chapters.txt",
+                "-i",
+                D / "mix.wav",
+                "-c:v",
+                "copy",
+                "-movflags",
+                "+faststart",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-metadata",
+                "title=ULTRA TUNE｜音楽を学ぶ過程を支える。",
+                "-metadata",
+                "comment=音声合成 VOICEVOX Nemo",
+                target,
+            ],
+            check=True,
+        )
+        subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", target, "-f", "null", "-"], check=True)
+        os.replace(target, FILM / "ultra-tune.mp4")
 
 
 def still():
-    return Image.fromarray(surface.toarray()[:, :, 2::-1])
-
-
-def proof():
-    shots = [
-        3,
-        8.9,
-        13.8,
-        18,
-        25.7,
-        29,
-        36.25,
-        37.88,
-        42,
-        45.9,
-        49.9,
-        53.3,
-        55.4,
-        60.2,
-        64.8,
-        68,
-        73.1,
-        76.1,
-        77,
-        78.8,
-        81.7,
-        85.3,
-        86.9,
-        89.25,
-        91.2,
-        95.34,
-        103.78,
-        113.86,
-        118,
-    ]
-    for i, t in enumerate(shots):
-        if i % 12 == 0:
-            board = Image.new("RGB", (1440, 1080), "white")
-        u, k = render(t)
-        if k not in ("open", "end"):
-            subtitles(t)
-        panel = still().resize((480, 270), Image.Resampling.LANCZOS)
-        board.paste(panel, ((i % 3) * 480, (i % 12) // 3 * 270))
-        if i % 12 == 11 or i == len(shots) - 1:
-            board.save(D / f"board{i // 12}.jpg", quality=94)
-
-
-def movie(target):
-    args = [
-        "ffmpeg",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-y",
-        "-f",
-        "rawvideo",
-        "-pix_fmt",
-        "bgra",
-        "-s",
-        "1920x1080",
-        "-framerate",
-        str(FPS),
-        "-i",
-        "-",
-        "-i",
-        str(D / "mix.wav"),
-        "-c:v",
-        "libx264",
-        "-preset",
-        "veryfast",
-        "-crf",
-        "21",
-        "-threads",
-        "2",
-        "-g",
-        "60",
-        "-vf",
-        "scale=out_color_matrix=bt709,format=yuv420p",
-        "-colorspace",
-        "bt709",
-        "-color_primaries",
-        "bt709",
-        "-color_trc",
-        "bt709",
-        "-movflags",
-        "+faststart",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-metadata",
-        "title=ULTRA TUNE｜音楽学習支援Web教材",
-        "-metadata",
-        "comment=音声合成 VOICEVOX Nemo",
-        str(target),
-    ]
-    with subprocess.Popen(args, stdin=subprocess.PIPE) as process:
-        for i in range(FPS * END):
-            t = i / FPS
-            if i and any((i - 1) / FPS < x <= t for x, *_ in cuts):
-                last = surface.makeImageSnapshot()
-            u, k = render(t)
-            if i and t >= 7 and u < 0.22:
-                c.drawImage(last, 0, 0, sample, paint(white, 1 - ease((u + 0.035) / 0.25)))
-            if k not in ("open", "end"):
-                subtitles(t)
-            if i % 150 == 0:
-                print(t, k, flush=True)
-            process.stdin.write(memoryview(surface.toarray()))
-        process.stdin.close()
-        if process.wait() != 0:
-            raise RuntimeError("Encoding failed")
-
-    subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(target), "-f", "null", "-"], check=True)
-    os.replace(target, FILM / "ultra-tune.mp4")
+    return Image.fromarray(pixels[:, :, 2::-1])
 
 
 if __name__ == "__main__":
-    poster()
     if "--proof" in sys.argv:
-        proof()
+        times = [float(t) for t in sys.argv[2:]] or [t + 0.5 for t in range(0, END, 3)]
+        for i in range(0, len(times), 9):
+            collage = Image.new("RGB", (1440, 810))
+            for j, t in enumerate(times[i : i + 9]):
+                render(t)
+                collage.paste(
+                    still().resize((480, 270), Image.Resampling.LANCZOS), (j % 3 * 480, j // 3 * 270)
+                )
+            collage.save(D / f"board{i//9}.jpg", quality=93)
+    elif "--assemble" in sys.argv:
+        movie()
     else:
-        # Each encoder needs a private filename while moving its MP4 index.
-        with tempfile.TemporaryDirectory(dir=FILM) as staging:
-            from pathlib import Path
-
-            movie(Path(staging) / "ultra-tune.mp4")
+        hero(4.5, poster=True)
+        still().resize((1152, 648), Image.Resampling.LANCZOS).save(
+            FILM / "poster.jpg", quality=91, optimize=True
+        )
+        for i in list(map(int, sys.argv[1:])) or range(len(story)):
+            encode(i)
+        if len(sys.argv) == 1:
+            movie()
