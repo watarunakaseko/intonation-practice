@@ -39,3 +39,20 @@
 .classScore .staff i{position:absolute;top:5%;bottom:5%;width:1%;background:#0e68c348;border-left:3px solid #0e68c3;transform:translateX(-50%)}
 .classScore p{font-size:1.5em!important;font-weight:bold;margin:0}
 @media(max-width:560px){#classroom fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}#classroom :is(input,select,button){padding:7px}#classroom .actions{gap:5px}#classroom .actions button{flex-grow:1}#classroom #compare select{width:90%}#classroom #step{clear:both}}
+
+#teacherAccess{box-sizing:border-box;width:min(92vw,416px);max-width:96vw;max-height:94dvh;margin:auto;padding:clamp(17px,5vw,26px);border:1px solid #b5c6d8;border-radius:18px;background:#f6f8fb;color:#172b40;color-scheme:light;text-align:left;font:normal 16px/1.55 system-ui,sans-serif}
+#teacherAccess::backdrop{background:#182f4b88}
+#teacherAccess h2{font-size:1.3em;margin:0 0 12px}
+#teacherAccess label{display:block;margin-bottom:8px;font-weight:500;color:inherit}
+#teacherAccess .teacher-field,#teacherAccess .teacher-actions{display:flex;gap:8px}
+#teacherAccess :is(input,button){box-sizing:border-box;width:auto;min-height:46px;margin:0;padding:8px 12px;border:1px solid #97adc4;border-radius:9px;font:600 16px/1.3 system-ui,sans-serif;box-shadow:none;touch-action:manipulation}
+#teacherAccess input{flex:1;min-width:0;background:#fff;color:#172b40;font-weight:400;letter-spacing:.04em}
+#teacherAccess button{color:#203f61;background:#eff4f9;cursor:pointer}
+#teacherAccess button:disabled{opacity:.65}
+#teacherAccess #teacherReveal{min-width:5em}
+#teacherAccess .teacher-actions button{flex:1}
+#teacherAccess #teacherNext{background:#21598f;border-color:#21598f;color:white}
+#teacherAccess :focus-visible{outline:3px solid #24558a;outline-offset:2px}
+#teacherAccess #teacherError{margin:10px 0 16px;color:#9a252e;font-size:.92em;font-weight:600}
+#teacherAccess #teacherError:empty{margin:20px 0}
+#teacherAccess input[aria-invalid=true]{border-color:#9a252e}
