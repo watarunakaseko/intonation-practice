@@ -674,6 +674,7 @@ def specification(model):
         "| `audio/metronome.js` | 四分音符の分割、音量の合成、振り子の位置と合流時刻 |",
         "| `audio/engine.js` | 共通クリック音源、独立したゲイン、共通の再生出力 |",
         "| `song-capture.js` | AudioWorklet でモノラル PCM を収集。マイク入力をスピーカーに流さない。 |",
+        "| `learning/classroom.mjs`、`class-link.mjs`、`class-music.mjs` | 一斉録音の授業進行、直接通信、演奏条件と合図 |",
         "| `sw.js` | HTTPS で登録。対象をネットワーク優先で取得し、通信障害時はキャッシュまたは再試行案内を返す。 |",
         "| `songs/` | 曲カタログ、MusicXML、譜面画像と位置情報 JSON |",
         "| `staff/`、`guide/` | 五線譜、音程判定例、色覚シミュレーション画像 |",
