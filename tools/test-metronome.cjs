@@ -80,19 +80,22 @@ if(!process.argv.includes('--clock-only'))(async()=>{
     await field('Open').click();
     const peaks=await page.evaluate(async()=>{
       const peaks=[];
-      for(const rate of [44100,48000]){
+      for(const type of ['wood','electronic'])for(const rate of [44100,48000]){
         const c=new OfflineAudioContext(1,rate,rate),stream=new Set();
         for(let i=0;i<48;i++){
           const p=UTMetronome.pulse(i,[100,100,100,100],4);
           if(!p)continue;
-          stream.add(UTAudio.scheduleClick(c,i/48,{role:p.role,pulse:p,stream,duration:p.next*.82/48}));
+          stream.add(UTAudio.scheduleClick(c,i/48,{type,role:p.role,pulse:p,stream,duration:p.next*.82/48}));
         }
         const pcm=(await c.startRendering()).getChannelData(0);
         peaks.push(pcm.reduce((v,x)=>Math.max(v,Math.abs(x)),0));
       }
       return peaks;
     });
-    for(const peak of peaks)close(peak,.38*12/11,.001);
+    for(const peak of peaks){
+      close(peak,.38*1.65*17/16,.001);
+      assert(peak+.75*.35<.94,'No headroom for a full reference tone');
+    }
     console.log('PASS full mix offline peaks at 44.1/48 kHz',peaks);
     assert.equal(await field('Standard').getAttribute('aria-pressed'),'true');
     for(let i=0;i<4;i++)assert.equal(await field('Mix'+i).inputValue(),i?'0':'80');

@@ -14,15 +14,17 @@
     reference:.35, songGuide:.74, songNote:.85, scaleClick:.50,
     reviewVoice:.44, reviewDrone:.20, reviewScale:.18, reviewClick:.60
   });
-  const clickDuration = .028;
+  const durations = Object.freeze({electronic:.028, wood:.055});
+  const clickDuration = Math.max(...Object.values(durations));
+  const clickBoost = 1.65;
   const roles = {
     accent:{hz:1200,peak:.38},beat:{hz:880,peak:.264},subdivision:{hz:700,peak:.192}
   };
   // Fixed peak allowances at 100%. The click and other sources never
   // change each other's gain. The score solo shares MASTER with the ensemble.
   const clickLevels = Object.freeze({
-    click:1, basicsSoloClick:1, basicsClick:.64, scaleClick:.84,
-    songClick:.47, reviewClick:.47, concurrentClick:.25
+    click:1, basicsSoloClick:1, basicsClick:.54, scaleClick:.84,
+    songClick:.30, reviewClick:.30, concurrentClick:.16
   });
 
   function mixer(context) {
@@ -59,22 +61,26 @@
     }
   }
 
-  function clickBuffer(context, graph, role, frames) {
-    const key=role+':'+frames;
+  function clickBuffer(context, graph, type, role, durationLimit) {
+    const frames=Math.max(4,Math.floor(Math.min(durations[type],durationLimit)*context.sampleRate));
+    const key=type+':'+role+':'+frames;
     const cached=graph.buffers.get(key);
     if (cached) return cached;
     if (graph.buffers.size>=48) graph.buffers.delete(graph.buffers.keys().next().value);
 
     const rate=context.sampleRate, {hz,peak}=roles[role];
     const buffer=context.createBuffer(1,frames,rate), data=buffer.getChannelData(0);
+    const wood=type==='wood', tau=wood ? .012:.0038;
     const duration=(frames-1)/rate, attack=Math.min(.002,duration/3);
     let largest=0;
     for (let i=1;i<frames-1;i++){
       const t=i/rate;
       const rise=Math.pow(Math.min(1,t/attack),2);
-      const decay=Math.exp(-Math.max(0,t-attack)/.0038);
+      const decay=Math.exp(-Math.max(0,t-attack)/tau);
       const fade=Math.min(1,(duration-t)/.004);
-      data[i]=Math.sin(2*Math.PI*hz*t)*rise*decay*fade;
+      const phase=2*Math.PI*hz*t;
+      const wave=Math.sin(phase)+(wood ? .32*Math.sin(phase*2.76)+.13*Math.sin(phase*5.40) : 0);
+      data[i]=wave*rise*decay*fade;
       largest=Math.max(largest,Math.abs(data[i]));
     }
     if(largest)for(let i=1;i<frames-1;i++)data[i]*=peak/largest;
@@ -83,24 +89,42 @@
   }
 
   function scheduleClick(context, at, {
-    role='beat', volume=1, pulse=null, duration=clickDuration, offset=0, playFor, output, stream, ended
+    type='electronic', role='beat', volume=1, probe=false, pulse=null, duration=clickDuration, offset=0, playFor, output, stream, ended
   }={}) {
     if (!Object.hasOwn(roles,role) || volume<=0 || playFor===0) return null;
-    const span=Math.min(clickDuration,duration);
+    if (!Object.hasOwn(durations,type)) type='electronic';
+    const span=Math.min(durations[type],duration);
     if (offset>=span || span<=0) return null;
-    const graph=mixer(context), frames=Math.max(4,Math.floor(span*context.sampleRate));
-    const buffer=clickBuffer(context,graph,role,frames);
-    const remaining=buffer.duration-offset;
-    if (remaining<=0) return null;
-    const osc=context.createBufferSource(),gain=context.createGain();
-    osc.buffer=buffer;
-    gain.gain.value=pulse ? Math.min(1.10,pulse.gain) : Math.min(1,volume);
-    osc.connect(gain);
+    const graph=mixer(context), gain=context.createGain();
+    const level=pulse ? Math.min(1.10,pulse.gain) : Math.min(1,volume);
+    // Preserve the original acoustic sync check. No boost on the common output.
+    gain.gain.value=level*(probe ? 1 : clickBoost);
     gain.connect(output||graph.click);
-    const length=Math.min(remaining,playFor??remaining);
-    const voice={osc,gain,start:at,end:at+length};
-    osc.onended=()=>{
-      osc.disconnect();gain.disconnect();ended?.(voice);
+    const voice={gain,start:at};
+    function start(timbre){
+      const buffer=clickBuffer(context,graph,timbre,role,duration);
+      const length=Math.min(buffer.duration-offset,playFor??Infinity);
+      if(length<=0)return false;
+      const osc=context.createBufferSource();
+      osc.buffer=buffer;
+      osc.connect(gain);
+      osc.onended=()=>{
+        osc.disconnect();
+        if(voice.osc!==osc)return;
+        gain.disconnect();ended?.(voice);
+      };
+      voice.osc=osc;voice.type=timbre;voice.end=at+length;
+      if(playFor===undefined)osc.start(at,offset);
+      else osc.start(at,offset,length);
+      return true;
+    }
+    if(!start(type)){gain.disconnect();return null}
+    // A song or exercise can be queued in full. Only replace unplayed
+    // buffers, keeping the same times, volume automation and stop handles.
+    if(!stream&&!probe)voice.retimbre=next=>{
+      if(next===voice.type||!Object.hasOwn(durations,next)||at<context.currentTime+.015)return;
+      const previous=voice.osc;
+      if(start(next)){previous.disconnect();previous.stop()}
     };
     // A tempo or subdivision change can shorten the interval after a click
     // was queued. Clear its tail without moving the next onset.
@@ -111,8 +135,6 @@
       previous.gain.gain.linearRampToValueAtTime(0,at);
       previous.osc.stop(at);previous.end=at;
     }
-    if (playFor===undefined) osc.start(at,offset);
-    else osc.start(at,offset,length);
     return voice;
   }
 
@@ -120,5 +142,5 @@
     return {guide:levels.songGuide/levels.songNote*guide/100,click:enabled?click/100:0};
   }
 
-  window.UTAudio=Object.freeze({mixer,scheduleClick,songLevels,levels,clickDuration,setBasicsMaster});
+  window.UTAudio=Object.freeze({mixer,scheduleClick,songLevels,levels,clickDuration,durations,setBasicsMaster});
 })();

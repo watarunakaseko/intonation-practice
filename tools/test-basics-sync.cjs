@@ -612,6 +612,11 @@ async function loopbackTest(modulePath){
     assert.equal((await events(guest,'click')).length,0);
     assert.equal((await events(guest,'speech')).length,0);
     assert((await events(main,'click')).length>0);
+    await main.locator('#basicsClickColor').selectOption('wood');
+    await main.waitForFunction(()=>syncAudio.events.some(e=>e.kind==='click'&&e.node.buffer.duration>.05));
+    assert.equal(await guest.locator('#basicsClickColor').inputValue(),'electronic');
+    await status(main,'再生中');await status(guest,'再生中');
+    console.log('PASS local click sound change during synchronized playback');
     const keyboardLevel=p=>p.evaluate(()=>{
       const {node}=syncAudio.events.find(e=>e.kind==='keyboard'), edges=syncAudio.edges;
       return edges.get(edges.get(node)).gain.value;
