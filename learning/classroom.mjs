@@ -39,9 +39,17 @@ function projection(container){
   if(status.textContent!==text)status.textContent=text;
  };
 }
-export async function openClass(audio,fragment,lifetime){
+export async function openClass(prepareAudio,fragment,lifetime){
  check(window.isSecureContext&&window.RTCPeerConnection&&crypto.subtle,'HTTPSとWebRTCに対応したブラウザが必要です。');
- const host=!fragment,room=host?await createRoom():await readRoom(fragment);
+ const host=fragment===''||fragment==='#classroom=teacher';
+ // Both the button and the teacher bookmark must pass this check before
+ // creating a session, constructing controls or touching existing playback.
+ if(host){
+  const {confirmTeacher}=await import('./teacher-access.mjs'+new URL(import.meta.url).search);
+  if(!await confirmTeacher(lifetime.signal))return;
+ }
+ const room=host?await createRoom():await readRoom(fragment);
+ const audio=prepareAudio();
  const dialog=document.createElement('dialog');
  dialog.id='classroom';dialog.setAttribute('aria-label','一斉録音');
  dialog.innerHTML=`<header><div><small>ULTRA TUNE　/　授業・楽曲　試験運用</small><h2>一斉録音　<span id="crRole"></span></h2></div><button id="leave">閉じる</button></header>
@@ -116,9 +124,15 @@ export async function openClass(audio,fragment,lifetime){
  const action=(id,fn)=>$(id).onclick=async()=>{try{await fn()}catch(e){notify(e.message)}};
  const signal=lifetime.signal;
  document.body.append(dialog);dialog.showModal();
- const closed=new Promise(resolve=>dialog.onclose=()=>{dialog.remove();resolve()});
+ // The native close event is queued for a later frame. Release the session
+ // immediately so a following teacher URL can start a fresh check.
+ const closed=new Promise(resolve=>lifetime.signal.addEventListener('abort',()=>resolve(),{once:true}));
+ function dispose(){
+  dialog.close();dialog.remove();lifetime.abort();
+ }
+ dialog.onclose=()=>{if(dialog.isConnected)dispose()};
  let pieces;
- try{pieces=await audio.pieces()}catch(e){dialog.close();throw e}
+ try{pieces=await audio.pieces()}catch(e){dispose();throw e}
  show('loading',false);
  const peers=new Set(),used=new Set(),takes=[],form=$('settings'),field=name=>form.elements.namedItem(name);
  let c,p,rev=0,role=host?'teacher':'student',stage='setup',selected=[],me,pairing,seq=0,peerNo=0,lastId=0,rounds=0;
@@ -366,7 +380,7 @@ export async function openClass(audio,fragment,lifetime){
   if(!popup){notify('別ウィンドウを開けません。ポップアップの許可を確認してください。');return}
   const doc=popup.document;
   doc.title='ULTRA TUNE　楽譜提示';
-  const link=doc.createElement('link');link.rel='stylesheet';link.href=new URL('learning/classroom.css?v=200',location.href);doc.head.append(link);
+  const link=doc.createElement('link');link.rel='stylesheet';link.href=new URL('learning/classroom.css?v=201',location.href);doc.head.append(link);
   doc.body.className='classScreen';const div=doc.createElement('div');div.className='classScore';doc.body.append(div);
   projector=projection(div);
  }
@@ -653,7 +667,7 @@ export async function openClass(audio,fragment,lifetime){
   if(!ended){end();if(takes.length||c)return}
   if(takes.length&&!confirm('未保存の録音は消えます。閉じますか？'))return;
   if(!host&&location.hash===fragment)window.history.replaceState(null,'',location.pathname+location.search);
-  lifetime.abort();dialog.close();
+  dispose();
  }
  action('leave',close);
  dialog.oncancel=e=>{e.preventDefault();close()};

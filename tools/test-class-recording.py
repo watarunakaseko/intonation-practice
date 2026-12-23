@@ -4,6 +4,8 @@ for the separate WebRTC loopback fixture. No test code is loaded by the app.
 """
 import asyncio
 import base64
+import runpy
+import secrets
 from io import BytesIO
 import zxingcpp
 from PIL import Image
@@ -21,7 +23,17 @@ async def run():
             executable_path=os.getenv('CHROMIUM') or None,
             args=['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
                   '--disable-background-timer-throttling', '--disable-renderer-backgrounding'])
-        context = await browser.new_context()
+        context = await browser.new_context(service_workers='block')
+        # Generate an ephemeral verifier for this test only. Never use a release
+        # password in CI, its environment, test sources, storage or traces.
+        access = runpy.run_path(str(HERE / 'set-teacher-password.py'))
+        key = 'Aa' + secrets.token_urlsafe(20)
+
+        async def fixture(route):
+            response = await route.fetch()
+            body = access['with_verifier'](await response.text(), key)
+            await route.fulfill(response=response, body=body)
+
         native = os.getenv('UT_CLASS_NATIVE') == '1'
         if not native:
             await context.add_init_script(path=HERE / 'class-test-transport.js')
@@ -29,7 +41,8 @@ async def run():
         pages = []
 
         async def page(url, width):
-            t = await browser.new_page() if native else await context.new_page()
+            t = await browser.new_page(service_workers='block') if native else await context.new_page()
+            await t.route('**/learning/teacher-access.mjs*', fixture)
             await t.set_viewport_size(dict(width=width, height=844))
             pages.append(t)
             t.on('pageerror', lambda e: errors.append(str(e)))
@@ -37,6 +50,9 @@ async def run():
             t.set_default_timeout(12000)
             await t.goto(url, wait_until='domcontentloaded')
             await t.evaluate("document.getElementById('utSplash')?.click()")
+            if '#classroom=' in url and not url.endswith('=teacher'):
+                await expect(t.locator('#welcome')).to_be_visible()
+                assert not await t.locator('#teacherAccess').count()
             return t
 
         def el(t, key):
@@ -59,6 +75,17 @@ async def run():
                 await click(dest, 'incoming summary')
             await el(dest, 'in').fill(value)
             await click(dest, 'accept')
+
+        async def verify_end():
+            await click(h, 'leave')
+            await h.click('#classTeacher')
+            await expect(h.locator('#teacherPassword')).to_have_value('')
+            assert not await h.locator('#classroom').count()
+            await h.keyboard.press('Escape')
+            await expect(h.locator('#teacherAccess')).to_have_count(0)
+            await h.click('[data-song-range=written]')
+            await expect(h.locator('#songStarting')).to_be_visible()
+            print('PASS end, re-entry, Escape and individual practice')
 
         async def connect(t, mode='join'):
             if not await el(h, 'pair').is_visible():
@@ -91,9 +118,37 @@ async def run():
             h = await page(URL, 1160)
             await h.click('[data-screen="song"]')
             await h.click('#classTeacher')
-            for key, value in [('grouping', 'manual'), ('hold', 'true'), ('record', 'true'),
+            password = h.locator('#teacherPassword')
+            await expect(password).to_have_attribute('type', 'password')
+            await h.click('#teacherReveal')
+            await expect(password).to_have_attribute('type', 'text')
+            await h.click('#teacherReveal')
+            await password.fill(key.swapcase())
+            await password.press('Enter')
+            await expect(h.locator('#teacherError')).to_contain_text('違います')
+            assert not await h.locator('#classroom').count()
+            await expect(password).to_have_value('')
+            await password.fill(key)
+            await h.click('#teacherBack')
+            await expect(password).to_have_count(0)
+            await h.click('#classTeacher')
+            await expect(password).to_have_value('')
+            await password.fill(key)
+            await password.press('Enter')
+            await expect(h.locator('#classroom #settings')).to_be_visible()
+            # Navigate before Chrome has dispatched the dialog's native close event.
+            await h.evaluate("""() => {
+                document.querySelector('#classroom #leave').click();
+                location.hash = 'classroom=teacher';
+            }""")
+            await expect(password).to_have_value('')
+            assert not await h.locator('#classroom').count()
+            await password.fill(key)
+            await h.click('#teacherNext')
+            print('PASS case, visibility, cancellation, Enter, fresh teacher URL')
+            for field, value in [('grouping', 'manual'), ('hold', 'true'), ('record', 'true'),
                                ('screen', 'display'), ('start', 'both'), ('reference', 'true')]:
-                await h.select_option('#settings [name='+key+']', value)
+                await h.select_option('#settings [name='+field+']', value)
             await click(h, 'apply')
             link = await el(h, 'out').input_value()
             assert '#classroom=' in link
@@ -135,8 +190,8 @@ async def run():
             assert (await (await download.value).path()).read_bytes()[:4] == b'RIFF'
             print('PASS B-only, teacher capture, manual release, mute, graph, note, WAV')
             await click(h, 'edit')
-            for key, value in [('rounds', '0'), ('start', 'none'), ('reference', 'false'), ('hold', 'false')]:
-                await h.select_option('#settings [name='+key+']', value)
+            for field, value in [('rounds', '0'), ('start', 'none'), ('reference', 'false'), ('hold', 'false')]:
+                await h.select_option('#settings [name='+field+']', value)
             await click(h, 'apply')
             await click(h, 'operate')
             await click(h, 'targets button:text-is("A")')
@@ -168,6 +223,7 @@ async def run():
                 await text(b, 'nTakes', '3回成功')
                 await click(h, 'leave')
                 await text(b, 'notice', '授業が終了')
+                await verify_end()
                 assert not errors, errors
                 print('PASS native Chrome DataChannels, 3 students + projection, synthetic inputs')
                 return
@@ -195,6 +251,7 @@ async def run():
             await text(b, 'nTakes', '3回成功')
             for t in pages:
                 assert await t.eval_on_selector('#classroom', 'd=>d.scrollWidth<=d.clientWidth+1')
+            await verify_end()
             assert not errors, errors
             print('PASS local stop, simulated loss, reconnect, denial and retry, class end, responsive layouts')
         finally:
