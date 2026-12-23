@@ -124,9 +124,15 @@ export async function openClass(prepareAudio,fragment,lifetime){
  const action=(id,fn)=>$(id).onclick=async()=>{try{await fn()}catch(e){notify(e.message)}};
  const signal=lifetime.signal;
  document.body.append(dialog);dialog.showModal();
- const closed=new Promise(resolve=>dialog.onclose=()=>{dialog.remove();resolve()});
+ // The native close event is queued for a later frame. Release the session
+ // immediately so a following teacher URL can start a fresh check.
+ const closed=new Promise(resolve=>lifetime.signal.addEventListener('abort',()=>resolve(),{once:true}));
+ function dispose(){
+  dialog.close();dialog.remove();lifetime.abort();
+ }
+ dialog.onclose=()=>{if(dialog.isConnected)dispose()};
  let pieces;
- try{pieces=await audio.pieces()}catch(e){dialog.close();throw e}
+ try{pieces=await audio.pieces()}catch(e){dispose();throw e}
  show('loading',false);
  const peers=new Set(),used=new Set(),takes=[],form=$('settings'),field=name=>form.elements.namedItem(name);
  let c,p,rev=0,role=host?'teacher':'student',stage='setup',selected=[],me,pairing,seq=0,peerNo=0,lastId=0,rounds=0;
@@ -661,7 +667,7 @@ export async function openClass(prepareAudio,fragment,lifetime){
   if(!ended){end();if(takes.length||c)return}
   if(takes.length&&!confirm('未保存の録音は消えます。閉じますか？'))return;
   if(!host&&location.hash===fragment)window.history.replaceState(null,'',location.pathname+location.search);
-  lifetime.abort();dialog.close();
+  dispose();
  }
  action('leave',close);
  dialog.oncancel=e=>{e.preventDefault();close()};

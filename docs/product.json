@@ -433,7 +433,7 @@
   ],
   "review": {
     "scope": "教員ボタンと直通URL、授業作成前の端末内照合、入力破棄、授業終了時の再確認、生徒・提示・個人練習への影響を照合。簡易制限の範囲と保存しない情報をデータの取扱いに反映。",
-    "fingerprint": "41b4220b092ee58bca219a082e82d6e33fb5888d3f349f563631ae54108a2715"
+    "fingerprint": "feaab715e4e68c8c1b99c323fbdd9c28b81b8aaebde4ce7db70391d9a05d6ad6"
   },
   "previousReleases": [
     {

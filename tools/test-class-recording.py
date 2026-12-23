@@ -136,8 +136,11 @@ async def run():
             await password.fill(key)
             await password.press('Enter')
             await expect(h.locator('#classroom #settings')).to_be_visible()
-            await click(h, 'leave')
-            await h.goto(URL + '#classroom=teacher', wait_until='domcontentloaded')
+            # Navigate before Chrome has dispatched the dialog's native close event.
+            await h.evaluate("""() => {
+                document.querySelector('#classroom #leave').click();
+                location.hash = 'classroom=teacher';
+            }""")
             await expect(password).to_have_value('')
             assert not await h.locator('#classroom').count()
             await password.fill(key)
