@@ -39,6 +39,14 @@ jobs:
         run: |
           node tools/test-peer-session.mjs
           node tools/test-output-timing.mjs
+          node tools/test-class-links.mjs
+      - name: Chrome標準のWebRTCで一斉録音を検証
+        timeout-minutes: 5
+        run: |
+          export CHROMIUM="$(command -v google-chrome)"
+          python -m http.server 3000 --bind 127.0.0.1 > "$RUNNER_TEMP/class-server.log" 2>&1 &
+          trap 'kill "$!"' EXIT
+          UT_CLASS_NATIVE=1 python tools/test-class-recording.py
       - name: メトロノームの拍位置・振り子の向き・細分拍の合成を検証
         run: node tools/test-metronome.cjs --clock-only
       - name: ステップ学習の拍子・音価・連桁を照合
