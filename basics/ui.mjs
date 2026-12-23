@@ -222,6 +222,7 @@ export function mount(host, score, conductor, api) {
     </dialog>`;
   const get = name => host.querySelector(`[data-b="${name}"]`);
   const put = (name,value) => {const node=get(name); if (node.textContent !== String(value)) node.textContent=value;};
+  get('mixer').querySelector('.basics-mixer-top').append(api.colorControl('basicsClickColor','basics'));
   api.metroIndicator(get('swing'),get('pendulum'));
   get('syncVoice').checked=stored.syncVoice!==false;
   const act = (name,callback) => get(name).addEventListener('click',callback);

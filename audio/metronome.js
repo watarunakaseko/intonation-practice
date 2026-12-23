@@ -19,9 +19,10 @@
     }
     if(!power)return null;
     // Equal-power addition for coincident pulses, one phase-coherent source.
-    // Leave all single clicks linear. Above unity bound the gain below 1.10.
+    // Single faders stay linear. At four full channels .627 × 17/16
+    // plus a .75 × .35 reference stays below the shared .94 knee.
     const sum=Math.sqrt(power), extra=Math.max(0,sum-1);
-    const gain=extra ? 1+extra/(1+10*extra) : sum;
+    const gain=extra ? 1+extra/(1+15*extra) : sum;
     const role=accent&&tick%barTicks(meter)===0?'accent':
       tick%ticksPerBeat(meter)===0?'beat':'subdivision';
     return {gain,role,next};

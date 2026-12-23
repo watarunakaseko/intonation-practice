@@ -9,7 +9,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
 const releases = {
   '1.5.2':'4cdd75b', '1.5.3':'883e420', '1.5.4':'8f7d8fa', '1.5.5':'d858627',
   '1.5.6':'255080e', '1.6.0':'f4a0e5e', '1.6.1':'b6d7bbb', '1.6.2':'1b606aa',
-  '1.6.3':'b93b4ca', '1.6.4':'8d7068a', '1.6.5':'165d0ca', '1.6.6':'ac630d5'
+  '1.6.3':'b93b4ca', '1.6.4':'8d7068a', '1.6.5':'165d0ca', '1.6.6':'ac630d5','1.7.13':'9d75d5b'
 };
 const preview = process.env.UT_AUDIO_SAMPLES;
 const rate = 48000;
@@ -177,7 +177,7 @@ function wav(samples) {
         for(const type of ['electronic','wood','claves'])for(const bpm of [40,240]){
           for(const layers of [[0],[1],[2],[3],[0,1,2,3]]){
             const clicks=layersSet(bpm,layers);
-            if(version==='preview'&&type!=='electronic')continue;
+            if(version==='preview'&&type==='claves')continue;
             checks.push(await measure(version,{type,clicks,notes:type==='wood'?[[442,.75,'organ']]:ref}));
           }
         }
@@ -226,7 +226,11 @@ function wav(samples) {
     assert(result.tailResidual<.000002,'Click fader changes altered the held tone after the click');
     const standard=after.electronic[100], old=before.electronic;
     assert(standard.clickRms>old[100].clickRms*1.8,'Fixed reference failed to increase the old standard output');
-    assert(standard.clickRms<old[300].clickRms && standard.clickPeak<old[300].clickPeak,'Old 300% output was reused');
+    const baseline=result.metrics['1.7.13'].electronic[100];
+    for(const metric of ['clickPeak','clickRms']){
+      assert(Math.abs(standard[metric]/baseline[metric]-1.65)<.0001,'Electronic output drifted: '+metric);
+    }
+    assert(standard.clickRms<old[300].clickRms,'Old 300% sustained energy was reused');
     assert(standard.clickAt880<old[200].clickAt880*.2,'Electronic tail masks the held partial');
     assert(Math.abs(after.solo.clickRms-standard.clickRms)<.000002,'Score solo and normal route disagree');
     assert(Math.abs(after['solo-soft'].clickRms/after.solo.clickRms-.46)<.000002,'Score solo bypassed MASTER');

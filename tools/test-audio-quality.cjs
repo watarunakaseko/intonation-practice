@@ -39,8 +39,10 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
   const equal=midi=>442*2**((midi-69)/12);
   const chord=(root,kind,_law,indices)=>indices.map(i=>root*[1,kind==='minor'?6/5:5/4,3/2][i]);
   const basicsChord=biggest.map(note=>tuningFrequency(note,equal,chord));
-  const measures=await page.evaluate(async basicsChord=>{
-   const {mixer,scheduleClick,songLevels,levels,setBasicsMaster,clickDuration}=window.UTAudio;
+  for(const type of ['electronic','wood']){
+  const measures=await page.evaluate(async ({basicsChord,type})=>{
+   const {mixer,songLevels,levels,setBasicsMaster,durations}=window.UTAudio;
+   const clickDuration=durations[type],scheduleClick=(c,time,options)=>UTAudio.scheduleClick(c,time,{...options,type});
    const app=[...document.scripts].find(script=>script.text.includes('const SYNTH_PROFILES=')).text;
    const profiles=JSON.parse(app.match(/const SYNTH_PROFILES=(\{[^\n]+\});/)[1]);
    const instruments=JSON.parse(app.match(/const INSTRUMENT_VOICES=(\[[^\n]+\]);/)[1]);
@@ -74,7 +76,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
     master.gain.value=guideLevel;master.connect(route==='shared'?graph.output:c.destination);
     const send=c.createGain();send.gain.value=clickLevel;send.connect(graph[clickRoute]);
     notes.forEach(note=>pitched(c,master,...note));
-    clicks.forEach(({time,role,duration})=>scheduleClick(c,time,{role,volume,duration,output:send}));
+    clicks.forEach(({time,role,duration,pulse})=>scheduleClick(c,time,{role,volume,duration,pulse,output:send}));
     return rendered(c);
    }
    const slice=(data,a,b,rate=sampleRate)=>data.slice(Math.round(a*rate),Math.round(b*rate));
@@ -127,11 +129,16 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
    const keys=Array.from({length:88},(_,i)=>[440*2**((i-48)/12),.75/88,'inst:trumpet']);
    stable(await take({notes:keys,guideLevel:levels.reference,route:'direct'}),await take({clicks:linked}),
     await take({notes:keys,guideLevel:levels.reference,clicks:linked}));
+   const full=linked.map((event,i)=>({...event,pulse:UTMetronome.pulse([0,12,3][i],[100,100,100,100],4)}));
+   const fullClick=await take({clicks:full});
+   require(peak(fullClick)+.75*levels.reference<.94,'Full faders left no reference headroom');
+   stable(await take({notes:keys,guideLevel:levels.reference,route:'direct'}),fullClick,
+    await take({notes:keys,guideLevel:levels.reference,clicks:full}));
    const keyboard=basicsChord.map(hz=>[hz,.24,'organ']);
    for(const voice of ['organ','clarinet','vocal'])for(const keyboardLevel of [.65,1]){
     const notes=basicsChord.map(hz=>[hz,.24,voice]);
     const guideLevel=levels.reference*keyboardLevel;
-    const options={clicks:linked,clickRoute:'basicsClick'};
+    const options={clicks:full,clickRoute:'basicsClick'};
     stable(await take({notes,guideLevel,route:'direct'}),await take(options),
      await take({notes,guideLevel,...options}));
    }
@@ -216,21 +223,22 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
     for(const {time} of clicks)require(peak(slice(pulse,time,time+.006,rate))>.04,'Missed click at '+bpm+' BPM');
    }
    return results;
-  },basicsChord);
-  console.log(JSON.stringify(measures,null,2));
+  },{basicsChord,type});
+  console.log(type,JSON.stringify(measures,null,2));
+  }
   await page.locator('#utSplash').waitFor({state:'hidden'});
   await page.locator('#metroOpen').click();
   await page.locator('#metroToggle').click();
-  const usesElectronic=()=>page.waitForFunction(()=>{
+  const usesColor=type=>page.waitForFunction(type=>{
    const buffer=window.audioInspection.clicks[0], [audio]=window.audioInspection.contexts;
-   if(!buffer||buffer.length!==Math.floor(audio.sampleRate*UTAudio.clickDuration))return false;
+   if(!buffer||buffer.length!==Math.floor(audio.sampleRate*UTAudio.durations[type]))return false;
    const offline=new OfflineAudioContext(1,4096,audio.sampleRate);
    return ['accent','beat','subdivision'].some(role=>{
-    const expected=UTAudio.scheduleClick(offline,0,{role}).osc.buffer.getChannelData(0);
+    const expected=UTAudio.scheduleClick(offline,0,{type,role}).osc.buffer.getChannelData(0);
     return expected.every((sample,i)=>sample===buffer[i]);
    });
-  });
-  await usesElectronic();
+  },type);
+  await usesColor('wood');
   await page.locator('#metroToggle').click();
   await page.locator('#metroClose').click();
   const clearClicks=()=>page.evaluate(()=>{window.audioInspection.clicks.length=0});
@@ -238,21 +246,21 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
   await page.locator('[data-screen=basics]').click();
   await page.locator('[data-b=all]').click();
   await page.locator('[data-b=play]').click();
-  await usesElectronic();
+  await usesColor('electronic');
   await page.locator('[data-b=stop]').click();
   await page.locator('#homeToggle').click();
   await clearClicks();
   await page.locator('[data-screen=song]').click();
   await page.locator('#songSetup [data-song-range=written]').click();
   await page.locator('#songPlay:enabled').click();
-  await usesElectronic();
+  await usesColor('wood');
   await page.locator('#songPlay').click();
   await page.locator('#homeToggle').click();
   await clearClicks();
   await page.locator('[data-screen=staff]').click();
   await page.locator('#staffScaleMode').click();
   await page.locator('#scalePlay').click();
-  await usesElectronic();
+  await usesColor('wood');
   await page.locator('#scaleStop').click();
   await page.locator('#homeToggle').click();
   await clearClicks();
@@ -260,9 +268,9 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
   await page.locator('#studyRhythm').click();
   await page.locator('#rhythmChooseNormal').click();
   await page.locator('#rhythmStart').click();
-  await usesElectronic();
+  await usesColor('wood');
   assert.equal(await page.evaluate(()=>window.audioInspection.contexts.size),1);
   assert.deepEqual(errors,[]);
-  console.log('PASS fixed electronic audio in metronome, ULTRA BASICS, song, scale and rhythm');
+  console.log('PASS mode-specific click audio in metronome, ULTRA BASICS, song, scale and rhythm');
  } finally {await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
