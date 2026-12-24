@@ -34,6 +34,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{o
  .controls>a,.controls>button{padding-inline:6px!important}
 }
 @media screen and (max-height:500px) and (orientation:landscape){
+ .sheet.cover{padding-block:10px;gap:16px}
  #film{padding-block:8px}
  #film h2{font-size:1rem;margin-bottom:4px}
  #film video,#film-cover{max-width:calc((100dvh - var(--bar-offset,6rem) - 56px)*16/9);margin:auto}
@@ -50,11 +51,10 @@ h2{margin-bottom:4px;font-size:clamp(1.35rem,4vw,2rem);line-height:1.32}
 h3{font-size:1.06em;line-height:1.35}
 .subtitle{color:var(--muted);font-size:.93em}
 .sheet footer{display:flex;justify-content:space-between;gap:12px;margin-top:24px;padding-top:9px;border-top:1px solid var(--line);color:var(--muted);font-size:.75em}
-.cover{min-height: min(67vh,710px);align-items:center;justify-content:center;text-align:center;background:#f2f5f8;border-color:#164b95}
-.cover-mark{width:94px;color:#0049d5;margin-bottom:14px}
+.cover{min-height:min(62vh,660px);align-items:center;justify-content:center;gap:clamp(18px,3vw,28px);text-align:center;background:#f2f5f8;border-color:#164b95}
+.cover-mark{width:94px;color:#0049d5}
 .cover h1{max-width:100%;font-size:clamp(1.8rem,7vw,3.45rem);line-height:1.25}
 .cover h1 span{display:block;margin-bottom:10px;font-size:.56em;letter-spacing:.13em}
-.cover .subtitle{margin-top:12px}
 .icon{width:42px;height:42px;flex:none;color:var(--teal)}
 .card{display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:10px;background:var(--wash)}
 .card p{color:var(--muted);font-size:.91em;margin-top:3px}
@@ -174,7 +174,7 @@ strong.branch{word-break:keep-all}
  .feature-list{grid-template-columns:1fr;gap:9px}
 }
 @page{size:A4 portrait;margin:10mm 11mm}
-.cover-version{margin-top:1.2em;padding-top:.7em;border-top:1px solid #b9cce3;font-weight:700;color:var(--blue);font-size:.95em}
+.cover-version{padding-top:.7em;border-top:1px solid #b9cce3;font-weight:700;color:var(--blue);font-size:.95em}
 .sheet,.reference{scroll-margin-top:var(--bar-offset,9rem)}
 .contents{margin:0;padding:0;list-style:none}
 .contents li+li{border-top:1px solid var(--line)}
