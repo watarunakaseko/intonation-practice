@@ -56,3 +56,10 @@
 - [Open JTalk 辞書](https://github.com/r9y9/open_jtalk/releases/download/v1.11.1/open_jtalk_dic_utf_8-1.11.tar.gz)
 - [Noto CJK のライセンス](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE)
 - [GitHub Pages の配信上限](https://docs.github.com/ja/pages/getting-started-with-github-pages/github-pages-limits)
+
+## メトロノームの出力とiPhoneでの比較
+
+- [Apple｜AVAudioSession](https://developer.apple.com/documentation/avfaudio/avaudiosession) と [defaultToSpeaker](https://developer.apple.com/documentation/avfaudio/avaudiosession/categoryoptions-swift.struct/defaulttospeaker)。ネイティブのカテゴリ・モードと、playAndRecordでのスピーカー経路の指定。
+- [Apple｜outputVolume](https://developer.apple.com/documentation/avfaudio/avaudiosession/outputvolume) と [iPhoneの音量を調整する](https://support.apple.com/ja-jp/guide/iphone/iphb71f9b54d/ios)。利用者が操作するシステム音量とスピーカー・ヘッドフォンの制限。
+- [Apple｜Safari 16.4 Release Notes](https://developer.apple.com/documentation/safari-release-notes/safari-16_4-release-notes) のMedia欄はAudioSession Web APIの一部への対応を記載。個々のiOSでの経路・レベルは別途実機で確認する。
+- [W3C｜Audio Session 草案](https://www.w3.org/TR/audio-session/) の再生・収録種別、AudioContext、マイクと音量に関する例、および [Web Audio API](https://www.w3.org/TR/webaudio/) のAudioDestinationNode、GainNode、ChannelSplitterNode、OfflineAudioContext。

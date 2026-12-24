@@ -21,8 +21,10 @@ AudioNode.prototype.connect=function(node,...args){
     edges.set(this,node);return connect.call(this,node,...args);
 };
 for(const type of [AudioBufferSourceNode,OscillatorNode]){
+    const start=type.prototype.start;
     type.prototype.start=function(at=0,offset=0,duration){
         const c=this.context;
+        if(c instanceof OfflineAudioContext)return start.apply(this,arguments);
         if(this.buffer){
             window.clock=c;
             const bus=edges.get(edges.get(this)), graph=UTAudio.mixer(c);
@@ -70,6 +72,23 @@ def check(page, smoke):
     page.locator("#utSplash").wait_for(state="hidden")
     assert page.locator('meta[name="app-version"]').get_attribute("content") == str(RELEASE["build"])
     assert page.locator('meta[name="app-release"]').get_attribute("content") == RELEASE["version"]
+    # Verify the actual served engine as well as the release labels. These
+    # contexts render only the two existing clicks, with no playback device.
+    levels = page.evaluate("""async()=>{
+        const result=[];
+        for(const type of ['electronic','wood'])for(const basics of [false,true]){
+            const c=new OfflineAudioContext(1,9600,48000),g=UTAudio.mixer(c);
+            const pulse=UTMetronome.pulse(0,[100,100,100,100],4);
+            UTAudio.setMetroLevel(c,basics,'solo');
+            UTAudio.scheduleClick(c,.1,{type,pulse,role:pulse.role,output:basics?g.basicsMetro:g.metro});
+            const data=(await c.startRendering()).getChannelData(0).subarray(4800);
+            result.push([Math.max(...data.map(Math.abs)),10*Math.log10(data.reduce((s,x)=>s+x*x,0)/data.length)]);
+        }
+        return result;
+    }""")
+    for (peak, db), expected in zip(levels, [-15.312, -15.312, -14.821, -14.821], strict=True):
+        assert abs(peak - .9326625) < .00001 and abs(db - expected) < .002, levels
+    print("PASS", url, "48 kHz 100 ms peak/RMS dBFS, normal and BASICS", levels)
     page.locator("[data-screen=tone]").click()
     page.locator("#metroOpen").click()
     page.locator("#metroBpm").fill("120")

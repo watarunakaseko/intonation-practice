@@ -29,6 +29,21 @@
   // At most .38 × 1.65 × 17/16 × 1.4 = .9326625, below the .94 knee.
   const soloLevel = 1.4;
 
+  // Both channels come from one scheduled source. Sum the original and
+  // its short envelope correction back to mono before MASTER and the guard.
+  const soloMix = new WeakMap();
+  function metroBus(context, destination) {
+    const bus=context.createGain(), parts=context.createChannelSplitter(2);
+    const extra=context.createGain();
+    extra.gain.value=0;
+    bus.connect(parts);
+    parts.connect(destination,0);
+    parts.connect(extra,1);
+    extra.connect(destination);
+    soloMix.set(bus,extra.gain);
+    return bus;
+  }
+
   function mixer(context) {
     if (!mixers.has(context)) {
       const output = context.createGain(), basicsMaster = context.createGain();
@@ -39,9 +54,7 @@
         bus.connect(key==='basicsClick'||key==='basicsSoloClick'?basicsMaster:output);
         return [key,bus];
       }));
-      const metro = context.createGain(), basicsMetro = context.createGain();
-      metro.connect(output);
-      basicsMetro.connect(basicsMaster);
+      const metro=metroBus(context,output), basicsMetro=metroBus(context,basicsMaster);
       const range = context.createGain(), guard = context.createWaveShaper();
       range.gain.value = .5;
       guard.curve = curve;
@@ -53,14 +66,18 @@
     return mixers.get(context);
   }
 
-  // One gain after the standalone scheduler, including its lookahead.
-  // No rescheduling, change to the click envelopes or gain on other audio.
+  // Both ramps include the scheduler's lookahead. No new sources or clocks.
   const metroTargets = new WeakMap();
   function setMetroLevel(context, basics, route) {
     const graph=mixer(context), bus=basics?graph.basicsMetro:graph.metro;
     const level=route==='solo'?soloLevel:clickLevels[route];
-    const now=context.currentTime, param=bus.gain;
-    const previous=metroTargets.get(bus);
+    const now=context.currentTime;
+    ramp(bus.gain,level,now);
+    ramp(soloMix.get(bus),route==='solo'?1:0,now);
+  }
+
+  function ramp(param,level,now) {
+    const previous=metroTargets.get(param);
     if(previous?.level===level){
       // A short click can end during a ramp. Browsers may stop updating
       // an idle GainNode at that sample. Anchor the completed ramp once.
@@ -76,7 +93,7 @@
     // Cede headroom within the attack, restore it gently after release.
     const end=now+(level<current ? .002 : .020);
     param.linearRampToValueAtTime(level,end);
-    metroTargets.set(bus,{level,end});
+    metroTargets.set(param,{level,end});
   }
 
   function setBasicsMaster(context, keyboard, level, immediate=false) {
@@ -92,15 +109,15 @@
     }
   }
 
-  function clickBuffer(context, graph, type, role, durationLimit) {
+  function clickBuffer(context, graph, type, role, durationLimit, metro) {
     const frames=Math.max(4,Math.floor(Math.min(durations[type],durationLimit)*context.sampleRate));
-    const key=type+':'+role+':'+frames;
+    const key=(metro?'metro:':'')+type+':'+role+':'+frames;
     const cached=graph.buffers.get(key);
     if (cached) return cached;
     if (graph.buffers.size>=48) graph.buffers.delete(graph.buffers.keys().next().value);
 
     const rate=context.sampleRate, {hz,peak}=roles[role];
-    const buffer=context.createBuffer(1,frames,rate), data=buffer.getChannelData(0);
+    const buffer=context.createBuffer(metro?2:1,frames,rate), data=buffer.getChannelData(0);
     const wood=type==='wood', tau=wood ? .012:.0038;
     const duration=(frames-1)/rate, attack=Math.min(.002,duration/3);
     let largest=0;
@@ -115,6 +132,18 @@
       largest=Math.max(largest,Math.abs(data[i]));
     }
     if(largest)for(let i=1;i<frames-1;i++)data[i]*=peak/largest;
+    if(metro&&largest){
+      // Hold the early decay briefly, then return smoothly to the original
+      // samples. Delay the hold if the sampled peak missed the wave crest.
+      const delta=buffer.getChannelData(1);
+      const bound=wood ? 1+.32+.13 : 1;
+      const from=Math.max(wood ? .00375 : .00275,attack+tau*Math.log(bound/largest)+.0001);
+      const hold=wood ? .0135 : .0085, end=wood ? .0185 : .015;
+      for(let i=Math.ceil(from*rate);i<frames&&i<end*rate;i++){
+        const t=i/rate, u=Math.min(1,(end-t)/(end-hold));
+        delta[i]=data[i]*Math.expm1(Math.max(0,Math.min(t,hold)-from)/tau)*u*u*(3-2*u);
+      }
+    }
     graph.buffers.set(key,buffer);
     return buffer;
   }
@@ -133,7 +162,7 @@
     gain.connect(output||graph.click);
     const voice={gain,start:at};
     function start(timbre){
-      const buffer=clickBuffer(context,graph,timbre,role,duration);
+      const buffer=clickBuffer(context,graph,timbre,role,duration,!probe&&soloMix.has(output));
       const length=Math.min(buffer.duration-offset,playFor??Infinity);
       if(length<=0)return false;
       const osc=context.createBufferSource();
