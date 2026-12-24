@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import shutil
+import subprocess
 from threading import Thread
 from urllib.parse import urljoin, urlsplit
 
@@ -84,7 +85,8 @@ def check_navigation(page, model, width, height):
     assert ids == ["cover", "contents", *(key for key, _, _ in plan)]
     cover = page.locator("#cover")
     assert cover.locator("a").count() == 0 and cover.locator("svg").is_visible()
-    assert model["summary"] in cover.inner_text() and baseline(model) in cover.inner_text()
+    assert cover.locator(".subtitle").count() == 0
+    assert " ".join(cover.inner_text().split()) == f'{model["title"]} {baseline(model)}'
     links = page.locator("#contents a")
     assert links.count() == len(plan)
     for i, (key, title, subtitle) in enumerate(plan):
@@ -227,7 +229,11 @@ def check(browser, root, model, no_media):
             view.locator("a[download]").click()
         name = pdf_name(model)
         assert download.value.suggested_filename == name
-        assert checksum(download.value.path().read_bytes()) == checksum((GUIDE / name).read_bytes())
+        path = download.value.path()
+        assert checksum(path.read_bytes()) == checksum((GUIDE / name).read_bytes())
+        cover = subprocess.check_output(["pdftotext", "-raw", "-l", "1", path, "-"], encoding="utf-8")
+        assert "".join(cover.split()) == "".join((model["title"] + baseline(model)).split())
+        print("PASS PDF cover", download.value.url, " ".join(cover.split()))
     print("PASS", baseline(model), root, "help, workflow, contents, share, copy/fallback, QR, viewports, PDF")
 
 

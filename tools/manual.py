@@ -559,7 +559,6 @@ def guide_html(model):
     brand, heading = model["title"].rsplit(" ", 1)
     cover = (f'<section class="sheet cover" id="cover">{icon("logo", "cover-mark")}'
              f'<h1><span>{escape(brand)}</span> {escape(heading)}</h1>'
-             f'<p class="subtitle">{escape(model["summary"])}</p>'
              f'<p class="cover-version">{escape(baseline(model))}</p></section>')
     plan = guide_plan(model)
     guide = model["guide"]
@@ -929,8 +928,8 @@ def validate_pdf(path, model):
     pages = [normalize(page) for page in raw.split("\f") if page.strip()]
     if len(texts) != total or len(pages) != total or "\ufffd" in raw:
         raise ValueError("Every PDF page must contain extractable text")
-    if not all(normalize(text) in pages[0] for text in (model["title"], model["summary"], baseline(model))):
-        raise ValueError("Incomplete PDF cover")
+    if pages[0] != normalize(model["title"] + baseline(model)):
+        raise ValueError("PDF cover text must contain only the title and version")
     if "目次" not in pages[1] or not texts[1].endswith(f"2/{total}"):
         raise ValueError("Missing contents page")
     if any(normalize(title) in pages[0] for _, title, _ in plan):
