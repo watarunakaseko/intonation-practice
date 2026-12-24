@@ -116,6 +116,21 @@ def check(page, smoke):
     print("PASS", url, RELEASE["version"], RELEASE["build"],
           "wood/electronic, standalone 1.4, note/chord 1, release 1.4, queued click and 120 BPM (silent)")
     if smoke:
+        page.locator("#homeToggle").click()
+        page.locator("[data-screen=tonguing]").click()
+        page.locator("#tonguingContent h1").wait_for()
+        assert page.locator("[data-t=patterns] button").count() == 30
+        lanes = page.locator(".tonguing-lane")
+        assert "第1小節" in lanes.first.inner_text() and "第2小節" in lanes.last.inner_text()
+        page.locator("[data-t=countIn]").select_option("0")
+        page.evaluate("clicks.length=0")
+        page.locator("[data-t=start]").click()
+        lanes.first.locator(".tonguing-guide").wait_for(state="visible")
+        level(page, 1)
+        assert page.evaluate("clicks[0].name==='metro'")
+        page.locator("[data-t=start]").click()
+        assert not errors, errors
+        print("PASS", url, "tonguing home entry, 30 patterns, two bars, guide and common click")
         return
     page.locator("#judgeToggle").click()
     level(page, 1)
@@ -218,7 +233,7 @@ def check(page, smoke):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--smoke", action="store_true", help="Only test the public entry and tone controls")
+    parser.add_argument("--smoke", action="store_true", help="Test public entry, tone controls and tonguing")
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM") or shutil.which("chromium"),

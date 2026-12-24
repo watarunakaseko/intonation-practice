@@ -1,0 +1,365 @@
+import {patterns, presets, meterInfo} from './patterns.mjs';
+import {defaults, prepare} from './settings.mjs';
+import {mountReading} from './reading.mjs';
+
+const storageKey = 'tonguing-settings-v1';
+const orders = {fixed:'固定反復',sequence:'順序指定',random:'ランダム',progressive:'易から難へ'};
+const labels = {single:'シングル',double:'ダブル',triple:'トリプル',k:'Kタンギング',mixed:'混合',all:'全選択',none:'全解除'};
+const makeSeed = () => Math.floor(Math.random() * 2 ** 32);
+const describe = s => [s.meter,meterInfo(s.meter).unit + '＝' + s.bpm,orders[s.order],
+  s.selected.length + '種類',s.change === 'bar' ? '小節ごと' : '拍ごと'].join(' ／ ');
+
+export function mount(host,api) {
+  const get = key => host.querySelector('[data-t="' + key + '"]');
+  const button = (key,label) => '<button type="button" class="study-btn" data-t="' + key + '">' + label + '</button>';
+  const select = (key,title,options) => '<label>' + title + '<select data-t="' + key + '">' +
+    Object.entries(options).map(([value,text]) => '<option value="' + value + '">' + text + '</option>').join('') + '</select></label>';
+  const number = (key,title,value,min=1,max=9999) => '<label>' + title + '<input type="number" inputmode="numeric" min="' +
+    min + '" max="' + max + '" value="' + value + '" data-t="' + key + '"></label>';
+  const toggle = (key,title) => '<label><input type="checkbox" data-t="' + key + '">' + title + '</label>';
+  host.innerHTML = `
+    <div class="tk-head"><div><small>演奏技術トレーニング</small><h1 tabindex="-1" data-t="title">タンギング</h1></div>
+      <div data-t="tools"></div></div>
+    <div class="tk-stage" data-t="stage">
+      <div data-t="score"></div><div data-t="arm" hidden></div>
+      <div class="tk-buttons">${button('start','▶ 開始')}${toggle('guide','ガイド線')}
+        ${button('metro','メトロノーム')}${button('zoom','拡大表示')}</div>
+      <p data-t="error" role="alert"></p>
+    </div>
+    <div class="tk-record">
+      ${button('record','● 録音する')}<span data-t="recordStatus" role="status"></span>
+      <div data-t="review" hidden><audio controls preload="metadata" aria-label="録音の聴き直し"></audio>
+        <a data-t="save" download="tonguing.wav">WAV保存</a>${button('delete','削除')}</div>
+    </div>
+    <fieldset data-t="settings">
+      <div class="tk-row tk-basics">
+        ${select('meter','拍子',{'2/4':'2/4','3/4':'3/4','4/4':'4/4','6/8':'6/8'})}
+        ${number('bpm','開始BPM',80,40,240)}
+        ${select('countIn','予備拍',{0:'なし',1:'1小節',2:'2小節'})}
+      </div>
+      <p data-t="unit"></p>
+      <details open><summary>パターン <span data-t="total"></span></summary>
+        <div class="tk-row tk-presets" data-t="presets"></div>
+        <div data-t="patterns"></div>
+        <div class="tk-row tk-orders">
+          ${select('order','出題順',orders)}
+          ${select('change','切替', {bar:'小節内で同じ',beat:'1拍ごと'})}
+          ${number('stageRepeats','各段階の反復',2)}${button('shuffle','並べ替える')}
+        </div>
+        <p data-t="explain"></p>
+        <label class="tk-sequence">指定順（空欄なら選択順）<input type="text" spellcheck="false" autocomplete="off" placeholder="例　TK KT TK" data-t="sequence"></label>
+      </details>
+      <details><summary>休符・アクセント</summary>
+        <p>押すたびに通常（・）→ 休符 → アクセントと切り替わります。各拍の分割数まで使います。</p>
+        <div data-t="marks"></div>${button('clearMarks','印をリセット')}
+      </details>
+      <details><summary>終了条件・テンポアップ・休息</summary>
+        <div class="tk-row">${select('limit','終了',{none:'無制限',bars:'小節数',seconds:'時間'})}
+          ${number('bars','演奏小節数',8)}${number('seconds','秒数',60)}</div>
+        <p>時間には休息を含み、予備拍は含みません。指定時刻で小節の途中でも終了します。</p>
+        ${toggle('ramp','自動テンポアップ')}
+        <div class="tk-row" data-t="rampOptions">
+          ${number('target','到達BPM',120,40,240)}${number('step','上昇幅',4,1,200)}
+          ${number('every','変更までの小節数',4)}
+          ${select('finish','到達後',{continue:'継続',end:'同じ小節数で終了'})}</div>
+        ${toggle('rest','ブレス／休息')}
+        <div class="tk-row" data-t="restOptions">
+          ${number('interval','演奏小節ごと',4)}${number('pause','休息小節数',1)}</div>
+        <p>休息中もクリックは続きます。テンポ変更と重なれば休息の頭で変更します。終了条件を先に満たせばそこで止まります。</p>
+      </details>
+    </fieldset>
+    <div class="tk-row tk-bottom">${button('help','練習ガイド')}<span>課題の共有に録音は含まれません。</span></div>`;
+  const paint = mountReading(get('score'));
+  const audio = host.querySelector('audio');
+  let selected, marks, seed, settings, plan, state, running = false, shared = false;
+  let capture, request, recordingPending = false, finishing = false, recordingTimer, url, serial = 0;
+  const visible = (key,show) => get(key).closest('label').hidden = !show;
+  const field = key => get(key).value;
+  const value = key => get(key).valueAsNumber;
+  const checked = key => get(key).checked;
+  function read() {
+    const sequence = field('sequence').trim().toUpperCase();
+    const limit = field('limit');
+    return {
+      meter:field('meter'),bpm:value('bpm'),countIn:Number(field('countIn')),guide:checked('guide'),
+      selected:[...selected],order:field('order'),change:field('change'),marks:[...marks],
+      sequence:field('order') === 'sequence' && sequence ? sequence.split(/[\s,、]+/) : [],
+      stageRepeats:field('order') === 'progressive' ? value('stageRepeats') : defaults.stageRepeats,
+      limit:limit === 'none' ? null : {[limit]:value(limit)},
+      ramp:checked('ramp') ? {every:value('every'),step:value('step'),target:value('target'),finish:field('finish') === 'end'} : null,
+      rest:checked('rest') ? {every:value('interval'),bars:value('pause')} : null
+    };
+  }
+  function restore(s) {
+    prepare(s,0);
+    selected = [...s.selected];
+    marks = [...s.marks];
+    for (const k of ['meter','bpm','countIn','order','change','stageRepeats']) get(k).value = s[k];
+    get('sequence').value = s.sequence.join(' ');
+    get('guide').checked = s.guide;
+    get('limit').value = s.limit ? Object.keys(s.limit)[0] : 'none';
+    get('bars').value = s.limit?.bars ?? 8;
+    get('seconds').value = s.limit?.seconds ?? 60;
+    get('ramp').checked = !!s.ramp;
+    get('target').value = s.ramp?.target ?? Math.min(240,s.bpm + 40);
+    get('step').value = s.ramp?.step ?? 4;
+    get('every').value = s.ramp?.every ?? 4;
+    get('finish').value = s.ramp?.finish ? 'end' : 'continue';
+    get('rest').checked = !!s.rest;
+    get('interval').value = s.rest?.every ?? 4;
+    get('pause').value = s.rest?.bars ?? 1;
+    seed = makeSeed();
+    buildMarks();
+    refresh();
+  }
+
+  const rows = [], choices = new Map();
+  for (let length=1; length<=4; length++) {
+    const row = document.createElement('div');
+    row.className = 'tk-patterns';
+    const title = document.createElement('strong');
+    rows.push(title);
+    row.append(title);
+    for (const p of patterns.filter(p => p.length === length)) {
+      const choice = api.learning.button(row,p,() => {
+        selected = selected.includes(p) ? selected.filter(x => x !== p) : [...selected,p];
+        refresh();
+      });
+      choices.set(p,choice);
+    }
+    get('patterns').append(row);
+  }
+  for (const [key,label] of Object.entries(labels)) {
+    api.learning.button(get('presets'),label,() => {
+      selected = [...presets[key]];
+      get('sequence').value = '';
+      refresh();
+    });
+  }
+  function buildMarks() {
+    const box = get('marks');
+    box.replaceChildren();
+    marks.forEach((_,i) => {
+      const row = document.createElement('div');
+      row.className = 'tk-row';
+      row.append((i+1) + '拍目');
+      for (let j=0; j<4; j++) {
+        const btn = api.learning.button(row,'',() => {
+          const previous = marks[i];
+          const next = {'.':'-','-':'>','>':'.'}[previous[j]];
+          marks[i] = previous.slice(0,j) + next + previous.slice(j+1);
+          update();
+          refresh();
+        });
+        function update() {
+          const code = marks[i][j];
+          btn.textContent = {'.':'・','-':'休','>':'>'}[code];
+          btn.setAttribute('aria-label',(i+1)+'拍目の'+(j+1)+'番目 '+{'.':'通常','-':'休符','>':'アクセント'}[code]);
+        }
+        update();
+      }
+      box.append(row);
+    });
+  }
+  function save() {
+    if (!shared && !api.learning.active() && plan) try { localStorage.setItem(storageKey,JSON.stringify(settings)); } catch {}
+  }
+  function refresh() {
+    const info = meterInfo(field('meter'));
+    rows.forEach((el,i) => el.textContent = info.divisions[i]);
+    for (const [p,btn] of choices) btn.setAttribute('aria-pressed',String(selected.includes(p)));
+    get('total').textContent = selected.length + ' / 30';
+    get('unit').textContent = info.meter === 6
+      ? 'BPMは八分音符基準。1小節を大きな2拍で読み、1拍は八分音符3つです。2・4等分は大きな1拍を割ります。'
+      : 'BPMは四分音符基準。異なる分割を混ぜるには「1拍ごと」を選びます。';
+    get('explain').textContent = {
+      fixed:'先頭のパターンを反復します。対象は ' + (selected[0] ?? '未選択') + ' です。',
+      sequence:'選択したパターンを空白で区切り、同じものを何度でも指定できます（最大40個）。',
+      random:'選択分を1巡するたびに順番を変えます。',
+      progressive:'分割が少なく、Kの少ないものから繰り返します。'
+    }[field('order')];
+    get('shuffle').hidden = field('order') !== 'random';
+    visible('sequence',field('order') === 'sequence');
+    visible('stageRepeats',field('order') === 'progressive');
+    visible('bars',field('limit') === 'bars');
+    visible('seconds',field('limit') === 'seconds');
+    get('rampOptions').hidden = !checked('ramp');
+    get('restOptions').hidden = !checked('rest');
+    try {
+      settings = read();
+      plan = prepare(settings,seed);
+      get('error').textContent = '';
+      get('score').hidden = false;
+      paint(state = plan.read(-1),settings.guide);
+      api.configure(settings);
+      save();
+    } catch (error) {
+      plan = null;
+      get('score').hidden = true;
+      get('error').textContent = error.message;
+    }
+    get('start').disabled = !plan;
+  }
+
+  function draw(elapsed) {
+    state = plan.read(elapsed);
+    paint(state,checked('guide'));
+    return state.current.bpm;
+  }
+  function stop(ended = false) {
+    if (!running) return;
+    running = false;
+    api.stop();
+    get('settings').disabled = false;
+    get('start').textContent = '▶ もう一度';
+    host.classList.remove('tk-running');
+    draw(ended ? plan.end : -1);
+    if (capture || recordingPending) finishRecording();
+  }
+  function toggleRun() {
+    if (running) return stop();
+    if (!plan) return;
+    audio.pause();
+    running = true;
+    get('settings').disabled = true;
+    get('start').textContent = '■ 停止';
+    host.classList.add('tk-running');
+    draw(-1);
+    if (!api.start(plan,settings,draw,stop)) {
+      stop();
+      get('error').textContent = '開始できませんでした。他の録音と音声の設定を確認してください。';
+      return;
+    }
+    get('error').textContent = '';
+    get('stage').scrollIntoView({block:'start'});
+  }
+  function clearTake() {
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    if (url) URL.revokeObjectURL(url);
+    url = null;
+    get('save').removeAttribute('href');
+    get('review').hidden = true;
+    get('recordStatus').textContent = '';
+  }
+  function recordState(message) {
+    get('record').disabled = finishing;
+    get('record').textContent = recordingPending ? '準備を中止' : capture ? '■ 録音終了' : '● 録音する';
+    get('recordStatus').textContent = message;
+    api.updateMetroLevel();
+  }
+  async function beginRecording() {
+    audio.pause();
+    const id = ++serial;
+    request = new AbortController();
+    recordingPending = true;
+    recordState('マイクを準備しています。');
+    try {
+      const take = await api.capture(request.signal);
+      if (id !== serial) return api.discardCapture(take);
+      request = null;
+      capture = take;
+      recordingPending = false;
+      recordingTimer = setTimeout(finishRecording,600000);
+      recordState('録音中（最長10分）。練習の停止時も録音を終了します。');
+    } catch (error) {
+      if (id !== serial) return;
+      request = null;
+      recordingPending = false;
+      recordState(error.name === 'NotAllowedError' ? 'マイクが許可されていません。録音なしで練習できます。' : error.message);
+    }
+  }
+  async function finishRecording() {
+    const id = ++serial;
+    clearTimeout(recordingTimer);
+    request?.abort();
+    request = null;
+    recordingPending = false;
+    if (!capture) return recordState('録音準備を中止しました。');
+    const take = capture;
+    capture = null;
+    finishing = true;
+    recordState('録音をまとめています。');
+    let message;
+    try {
+      const result = await api.finishCapture(take);
+      if (id !== serial) return;
+      clearTake();
+      url = URL.createObjectURL(result.blob);
+      audio.src = get('save').href = url;
+      get('review').hidden = false;
+      message = '自分の演奏を聴き直せます。';
+    } catch (error) {
+      message = error.message;
+    } finally {
+      if (id === serial) {
+        finishing = false;
+        recordState(message);
+      }
+    }
+  }
+  function leave() {
+    serial++;
+    clearTimeout(recordingTimer);
+    request?.abort();
+    request = null;
+    if (capture) api.discardCapture(capture);
+    capture = null;
+    finishing = recordingPending = false;
+    stop();
+    clearTake();
+    recordState('');
+    host.classList.remove('tk-zoom');
+    get('zoom').textContent = '拡大表示';
+  }
+  for (const event of ['play','pause','ended']) audio.addEventListener(event,api.updateMetroLevel);
+  get('record').onclick = () => capture || recordingPending ? finishRecording() : beginRecording();
+  get('delete').onclick = clearTake;
+  get('start').onclick = toggleRun;
+  get('metro').onclick = api.openMetro;
+  get('zoom').onclick = () => {
+    const on = host.classList.toggle('tk-zoom');
+    get('zoom').textContent = on ? '元の表示' : '拡大表示';
+    if (on) document.querySelector('.app').scrollTop = 0;
+    else get('stage').scrollIntoView({block:'start'});
+  };
+  get('help').onclick = api.help;
+  get('guide').onchange = () => {
+    if (!plan) return;
+    settings.guide = checked('guide');
+    paint(state,settings.guide);
+    save();
+  };
+  get('settings').oninput = event => {
+    if (event.target === get('meter')) {
+      marks = Array.from({length:meterInfo(field('meter')).beats},(_,i) => marks[i] ?? '....');
+      buildMarks();
+    }
+    refresh();
+  };
+  get('shuffle').onclick = () => { seed = makeSeed(); refresh(); };
+  get('clearMarks').onclick = () => { marks.fill('....'); buildMarks(); refresh(); };
+  api.learning.controls('tonguing',get('tools'));
+  api.indicator(get('arm'));
+  function local() {
+    shared = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved) return restore(saved);
+    } catch {}
+    restore(defaults);
+  }
+  local();
+  return {
+    enter(){ get('title').focus({preventScroll:true}); if (plan) api.configure(settings); },
+    suspend(){ audio.pause(); stop(); if (capture || recordingPending) finishRecording(); },
+    leave, toggleRun, describe,
+    recording:() => !!capture || recordingPending || finishing,
+    duplex:() => !!capture,
+    reviewing:() => !audio.paused,
+    capture(){ if (!plan) throw Error(get('error').textContent); return {s:settings}; },
+    restore(s){ prepare(s,0); leave(); shared = true; restore(s); },
+    reset(){ leave(); local(); }
+  };
+}

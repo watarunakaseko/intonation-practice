@@ -1,0 +1,117 @@
+@import './reading.css';
+
+#tonguingPanel {
+  margin: 0 auto;
+  max-width: 800px;
+  padding: 10px 4px 24px;
+  line-height: 1.5;
+  color: #172b40;
+  text-align: left;
+}
+#tonguingPanel [hidden] { display: none !important; }
+#tonguingPanel :is(input,select,button) { font: inherit; color: inherit; }
+#tonguingPanel :is(select,input:not([type=checkbox]),button) {
+  padding: 7px 10px;
+  min-height: 40px;
+  border: 1px solid #8297ab;
+  border-radius: 8px;
+  background: white;
+  text-align: center;
+  max-width: 100%;
+}
+#tonguingPanel button { cursor: pointer; font-weight: 650; }
+#tonguingPanel :is(input,select,button,summary):focus-visible {
+  outline: 3px solid #0049d5;
+  outline-offset: 2px;
+}
+#tonguingPanel button:disabled { opacity: .6; cursor: default; }
+#tonguingPanel .tk-head, #tonguingPanel .tk-buttons, #tonguingPanel .tk-row,
+#tonguingPanel .tk-record, #tonguingPanel [data-t=review] {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+#tonguingPanel .tk-head { justify-content: space-between; margin-bottom: 6px; }
+#tonguingPanel .tk-head small { font-size: .85rem; color: #455e78; font-weight: 650; }
+#tonguingPanel h1 { font-size: clamp(23px,4vw,31px); margin: 0; line-height: 1.25; }
+#tonguingPanel .tk-buttons { margin: 10px 0; }
+#tonguingPanel button[data-t=start], #tonguingPanel button[aria-pressed=true] {
+  color: white;
+  background: #0049d5;
+  border-color: #003ea9;
+  box-shadow: inset 0 -3px #123878;
+}
+#tonguingPanel button[data-t=start] { flex: 1 1 8em; font-size: 1.16em; min-height: 46px; }
+#tonguingPanel .tk-running button[data-t=start] { background: #223f61; }
+#tonguingPanel [data-t=arm] { max-width: 290px; margin: auto; }
+#tonguingPanel fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+#tonguingPanel .tk-record { padding-block: 6px; font-size: .9rem; }
+#tonguingPanel [data-t=record] { color: #8c2900; }
+#tonguingPanel [data-t=review] { width: 100%; }
+#tonguingPanel audio { max-width: 100%; flex: 1 1 200px; }
+#tonguingPanel :is(.tk-row,.tk-bottom) { margin: 10px 0; }
+#tonguingPanel :is(.tk-basics,details) {
+  background: white; border: 1px solid #b2c4d6; border-radius: 12px; padding: 12px; margin: 10px 0;
+}
+#tonguingPanel label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-weight: 600; }
+#tonguingPanel .tk-basics label { flex: 1 0 auto; justify-content: space-between; }
+#tonguingPanel .tk-basics { gap: 10px 24px; }
+#tonguingPanel input[type=number] { width: 5.4em; }
+#tonguingPanel input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: #0049d5; }
+#tonguingPanel :is(p,.tk-bottom) { font-size: .91rem; margin: 6px 0; color: #35495f; }
+#tonguingPanel p:empty { display:none; }
+#tonguingPanel [data-t=error] { font-weight: 700; color: #923200; }
+#tonguingPanel summary { cursor: pointer; font-weight: 700; }
+#tonguingPanel [data-t=total] { color: #0049d5; margin-inline-start: 8px; }
+#tonguingPanel .tk-presets { gap: 5px; }
+#tonguingPanel .tk-presets button { font-size: .9rem; padding: 7px 9px; }
+#tonguingPanel .tk-patterns {
+  display: grid; grid-template-columns: repeat(8,minmax(0,1fr)); gap: 6px; margin-block: 12px;
+}
+#tonguingPanel .tk-patterns strong { font-size: .9rem; grid-column: 1 / -1; }
+#tonguingPanel .tk-patterns button { padding: 4px 0; font-family: Arial,sans-serif; }
+#tonguingPanel .tk-patterns button[aria-pressed=true] { border: 2px solid #123878; text-decoration: underline; text-underline-offset: 3px; }
+#tonguingPanel .tk-sequence { display: flex; }
+#tonguingPanel .tk-sequence input { flex: 1 1 12em; text-align: left; }
+#tonguingPanel [data-t=marks] button { min-width: 42px; }
+#tonguingPanel details > label { margin: 6px 12px 6px 0; }
+#tonguingPanel .tk-bottom { margin-top:14px; }
+#tonguingPanel :is(.tk-zoom,.learning-projection) > :is(.tk-head,fieldset,.tk-bottom) { display:none; }
+#tonguingPanel:has(.tk-zoom,.learning-projection) { max-width: none; }
+body.tonguing-view .app:has(.tk-zoom,.learning-projection) { max-width: none; }
+#tonguingPanel .learning-present-tools { position: static; padding: 5px 10px; margin: 0; }
+#tonguingPanel .learning-present-tools .learning-tools { margin:0; }
+#tonguingPanel .learning-present-tools strong { display:none; }
+#tonguingPanel :is(.tk-zoom,.learning-projection) .tonguing-track {
+  font-size: clamp(12px,min(5.4cqw,8dvh),104px);
+}
+@media (max-width:650px) {
+  #tonguingPanel .tk-patterns { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  #tonguingPanel .tk-buttons > * { flex: 1 1 42%; justify-content: center; }
+  #tonguingPanel .tk-buttons button:not([data-t=start]) { font-size: 14px; padding: 5px; }
+  #tonguingPanel .tk-head .learning-entry { margin: 0; }
+  #tonguingPanel .tk-head button { font-size: .84rem; }
+  #tonguingPanel .tk-row { gap: 6px; }
+  #tonguingPanel .tk-basics { gap: 8px 18px; }
+  #tonguingPanel .tk-presets button { padding: 6px; font-size: .84rem; }
+}
+@media (orientation:landscape) and (max-height:520px) {
+  #tonguingPanel { padding-block-start: 2px; }
+  #tonguingPanel .tk-buttons { margin: 4px 0; gap: 4px; font-size: 14px; }
+  #tonguingPanel .tk-buttons > * { flex: 1 0 auto; }
+  #tonguingPanel .tk-buttons button { min-height: 36px; padding: 4px; }
+}
+#tonguingPanel .tk-stage { scroll-margin-top: 60px; }
+@media (orientation: portrait) and (max-width:900px) {
+  #tonguingPanel .tk-stage { scroll-margin-top: 94px; }
+}
+@media (orientation: landscape) and (max-height:520px) {
+  #tonguingPanel .tk-stage { scroll-margin-top: 39px; }
+  #tonguingPanel .tk-stage:has([data-t=arm]:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0,3fr) minmax(0,1fr);
+    align-items: center;
+  }
+  #tonguingPanel .tk-stage > :is(.tk-buttons,p) { grid-column: 1/-1; }
+  #tonguingPanel .tk-stage .tonguing-track { font-size: min(5.4cqw,6dvh); }
+  #tonguingPanel .tk-stage .tonguing-hint { display:none; }
+  #tonguingPanel .tk-stage [data-t=arm] { width: 100%; }
+}

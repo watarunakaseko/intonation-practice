@@ -1,5 +1,5 @@
-/* ULTRA TUNE 1.7.16 (build 205): resilient network-first navigation and score assets; rhythm training revision. */
-const CACHE_NAME = 'intonation-nav-v205';
+/* ULTRA TUNE 1.7.17 (build 206): resilient network-first navigation and score assets; rhythm training revision. */
+const CACHE_NAME = 'intonation-nav-v206';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const BASICS_HOME_ICON = 'basics/home-icon.png';
@@ -96,7 +96,8 @@ self.addEventListener('fetch', event => {
   const learningAsset = /^learning\/(?:core\.js|(?:peer-session|qr-camera)\.mjs|steps\.js|results\.js|learning\.css|vendor\/qrcode\.js)$/.test(relative);
   const audioAsset = relative==='audio/output-timing.mjs' || /^audio\/(?:metronome\.js|engine\.js|spoken-count\.js|pa-mixer\.css|count-(?:ja|en)\.wav)$/.test(relative);
   const sightAsset = /^solfege\/sight-(?:ui|score|analysis|notation)\.mjs$/.test(relative) || relative === 'solfege/sight.css';
-  if (!navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset && relative !== BASICS_HOME_ICON) return;
+  const tonguingAsset = /^technique\/tonguing\/(?:(?:ui|settings|patterns|practice|reading)\.mjs|(?:ui|reading)\.css)$/.test(relative);
+  if (!tonguingAsset && !navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset && relative !== BASICS_HOME_ICON) return;
   event.respondWith((async () => {
     let network = null;
     try {
