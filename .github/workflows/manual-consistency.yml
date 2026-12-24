@@ -69,8 +69,8 @@ jobs:
       - name: 視唱の出題・共有データと判定を照合
         if: env.UT_MANUAL_BASE == ''
         run: node tools/test-sight-score.mjs
-      - name: 資料改訂後のPagesで本体・開発説明書・PDFを照合
-        if: github.event_name == 'push' && env.UT_MANUAL_BASE != ''
+      - name: Pagesで本体・メトロノーム・開発説明書・PDFを照合
+        if: github.event_name == 'push'
         timeout-minutes: 12
         env:
           UT_TEST_URL: https://watarunakaseko.github.io/intonation-practice/
@@ -78,6 +78,8 @@ jobs:
           export CHROMIUM="$(command -v google-chrome)"
           for delay in 0 15 30 60 120 240; do
             sleep "$delay"
-            if python tools/test-manual-browser.py --no-media; then exit 0; fi
+            if python tools/test-manual-browser.py --no-media; then
+              if [ -n "$UT_MANUAL_BASE" ] || python tools/test-metro-browser.py --smoke; then exit 0; fi
+            fi
           done
           exit 1
