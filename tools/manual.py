@@ -713,6 +713,7 @@ def specification(model):
         "| `staff/`、`guide/` | 五線譜、音程判定例、色覚シミュレーション画像 |",
         "| `icon.svg`、`logo.svg`、`apple-touch-icon.png` | アイコン・ロゴ |",
         "| `development-guide/` | 開発説明書の公開ページと印刷用PDF |",
+        "| `technique/tonguing/` | タンギングのパターン、練習時間、先読み、設定と操作画面 |",
         "| `basics/` | 基礎合奏の教材データ、再生時計、練習・録音・提示の画面 |",
         "| `materials/` | 音楽教材の一覧、共通ビューア、教材ごとのページデータ・挿絵・原本PDF |", "",
         "## 現行コードで確認した機能", "", "| 画面・機能 | 動作 |", "|---|---|",
@@ -856,6 +857,9 @@ def runtime_fingerprint(model):
     sources["basics/home-icon.png"] = checksum((ROOT / "basics" / "home-icon.png").read_bytes())
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for path in (ROOT / "solfege").glob("sight*") if path.suffix in (".mjs", ".css")})
+    sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
+                    for path in (ROOT / "technique/tonguing").glob("*")
+                    if path.suffix in (".mjs", ".css") and not path.name.startswith("test-")})
     sources["audio/spoken-count.js"] = (ROOT / "audio/spoken-count.js").read_text(encoding="utf-8")
     for language in ("ja", "en"):
         path = ROOT / "audio" / f"count-{language}.wav"
@@ -1151,7 +1155,7 @@ def check_against_commit(ref, model):
     # Check added and removed API calls; semantics still require review of the full diff.
     diff = subprocess.check_output(
         ["git", "diff", "--no-color", "--unified=0", commit, "--", "index.html", "sw.js", "song-capture.js",
-         "audio/*.js", "audio/*.mjs", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs"],
+         "audio/*.js", "audio/*.mjs", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs", "technique/tonguing/*.mjs"],
         cwd=ROOT, text=True)
     sensitive = re.compile(r"^[+-].*?\b(?:getUserMedia|setItem|indexedDB|RTCPeerConnection|sendBeacon|fetch|"
                            r"WebSocket|XMLHttpRequest|navigator\.share)\b", re.M)

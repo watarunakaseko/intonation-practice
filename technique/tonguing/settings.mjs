@@ -1,0 +1,35 @@
+import {createDrill, meterInfo, patterns} from './patterns.mjs';
+import {planPractice} from './practice.mjs';
+
+export const defaults = {
+  meter:'4/4', bpm:80, countIn:1, guide:true,
+  selected:['TK'], order:'sequence', change:'bar', sequence:[], stageRepeats:2,
+  marks:['....','....','....','....'], limit:null, rest:null, ramp:null
+};
+
+const fields = (value,keys) => value && typeof value === 'object' && !Array.isArray(value) &&
+  Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value,k));
+const count = n => Number.isInteger(n) && n >= 1 && n <= 9999;
+
+// The same allowlist applies to the local preference and to a classroom task.
+// The seed belongs to the prepared drill only, never to the shared conditions.
+export function prepare(s,seed) {
+  if (!fields(s,Object.keys(defaults)) || typeof s.guide !== 'boolean' ||
+      !Array.isArray(s.selected) || s.selected.length > patterns.length ||
+      new Set(s.selected).size !== s.selected.length || !Array.isArray(s.sequence) ||
+      !Array.isArray(s.marks) || s.marks.length !== meterInfo(s.meter).beats ||
+      s.marks.some(m => typeof m !== 'string' || m.length !== 4) ||
+      (s.order !== 'sequence' && s.sequence.length)) throw Error('練習条件を確認してください。');
+  if (s.sequence.length > 40) throw Error('指定する順序は40個までです。');
+  if (!count(s.stageRepeats) ||
+      (s.limit !== null && !['bars','seconds'].some(k => fields(s.limit,[k]) && count(s.limit[k]))) ||
+      (s.rest !== null && !(fields(s.rest,['every','bars']) && count(s.rest.every) && count(s.rest.bars)))) {
+    throw Error('反復回数・小節数・秒数は1〜9999の整数で指定してください。');
+  }
+  if (s.ramp !== null && !(fields(s.ramp,['every','step','target','finish']) &&
+      count(s.ramp.every) && count(s.ramp.step) && s.ramp.step <= 200)) {
+    throw Error('上昇幅は1〜200、変更間隔は1〜9999小節で指定してください。');
+  }
+  const drill = createDrill({...s,sequence:s.sequence.length ? s.sequence : s.selected},seed);
+  return planPractice(drill,s);
+}

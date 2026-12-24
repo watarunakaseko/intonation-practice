@@ -1,0 +1,104 @@
+.tonguing-reading {
+  container-type: inline-size;
+  min-width: 0;
+  color: #172b40;
+  font-variant-numeric: tabular-nums;
+}
+.tonguing-reading * { box-sizing: border-box; }
+.tonguing-summary, .tonguing-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  line-height: 1.45;
+  padding: 0.25em 0.6em;
+  font-size: clamp(13px, 2.5cqw, 28px);
+}
+.tonguing-summary {
+  padding-inline: 0.15em;
+  font-size: clamp(16px, 3.6cqw, 42px);
+}
+.tonguing-status { color: #0049d5; }
+.tonguing-lane {
+  background: white;
+  border: 2px solid #94a6b7;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.tonguing-lane + .tonguing-lane { margin-top: clamp(6px, 1.3cqw, 16px); }
+.tonguing-heading { background: #edf2f7; color: #35495f; }
+.tonguing-lane.is-current { border-color: #0049d5; }
+.tonguing-lane.is-current .tonguing-heading { background: #e5efff; color: #123f87; }
+
+/* Both lanes always have the same size, including a rest or empty last lane.
+   The entire time axis runs from the centre of the first letter to the right tick. */
+.tonguing-track {
+  position: relative;
+  margin-inline: 0.69em;
+  height: max(3.35em, calc(2.3em + 24px));
+  font: 700 clamp(12px, 5.4cqw, 104px)/1 Arial, sans-serif;
+}
+.tonguing-mark, .tonguing-beat, .tonguing-guide, .tonguing-accent {
+  position: absolute;
+  transform: translateX(-50%);
+}
+.tonguing-mark { top: 0.85em; }
+.tonguing-accent {
+  top: -0.88em;
+  left: 50%;
+  font-size: 0.68em;
+}
+.tonguing-rail {
+  position: absolute;
+  top: 2.3em;
+  height: 0.35em;
+  width: 100%;
+  border-top: 2px solid #a9bbcb;
+  box-shadow: inset -2px 0 #72869c;
+}
+.tonguing-beat {
+  color: #465a70;
+  font-size: clamp(11px, 0.42em, 32px);
+  font-weight: 500;
+}
+.tonguing-beat::before {
+  display: block;
+  content: "";
+  height: 0.5em;
+  margin: 0 auto 0.12em;
+  width: 2px;
+  background: #72869c;
+}
+.tonguing-cut {
+  position: absolute;
+  top: -0.25em;
+  bottom: -0.25em;
+  right: 0;
+  border-left: 2px dashed #35495f;
+  background: #f1f4f7;
+}
+.tonguing-guide {
+  top: 2.3em;
+  width: 0.88em;
+  height: max(4px, 0.13em);
+  transform: translate(-50%, -100%);
+  border-radius: 3px;
+  background: #0049d5;
+}
+.tonguing-message {
+  display: block;
+  padding-top: 1.1em;
+  text-align: center;
+  font: 700 0.8em/1.2 system-ui, sans-serif;
+}
+.tonguing-hint {
+  color: #35495f;
+  margin-top: 0.55em;
+  font-size: clamp(12px, 2.2cqw, 24px);
+  line-height: 1.5;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .tonguing-track { font-size: clamp(12px, min(5.4cqw, 7.5vh), 34px); }
+  .tonguing-summary, .tonguing-heading { padding-block: 0; font-size: 14px; }
+  .tonguing-hint { margin-top: 2px; font-size: 12px; }
+}

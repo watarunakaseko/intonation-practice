@@ -63,7 +63,8 @@
       !Number.isInteger(data.t) || data.t < 0 || data.t >= names.length ||
       !Object.keys(data).every(k => ['v','f','m','n','t','s','p','l'].includes(k)) ||
       (data.l !== undefined && !adapter.steps?.some(item => item.id === data.l)) ||
-      (data.m === 'conditions' && data.p !== undefined) || (adapter.fixed && data.m !== 'fixed')) invalid();
+      (data.m === 'conditions' && data.p !== undefined) || (adapter.fixed && data.m !== 'fixed') ||
+      (adapter.conditionsOnly && data.m !== 'conditions')) invalid();
   adapter.read(data);
   return adapter;
  }
@@ -145,7 +146,7 @@
   const dialog = buildDialog('課題を共有');
   if (presentation) dialog.classList.add('learning-side');
   element('p', adapter.name, dialog);
-  const mode = adapter.fixed ? null : choices(dialog, '共有方式', [['fixed','同一問題'],['conditions','同一条件']]);
+  const mode = adapter.fixed || adapter.conditionsOnly ? null : choices(dialog, '共有方式', [['fixed','同一問題'],['conditions','同一条件']]);
   const count = (adapter.max ?? MAX_QUESTIONS) > 1 ? choices(dialog, '問題数', [1,3,5].map(n => [n,n+'問'])) : null;
   const title = choices(dialog, '課題名（任意）', names.map((name,i) => [i,name||'名前を付けない']));
   const confirmation = element('div', '', dialog);
@@ -158,7 +159,7 @@
   button(dialog, '共有URLを作る', () => {
    try {
     clear();
-    const type = mode?.value ?? 'fixed', length = Number(count?.value || 1);
+    const type = mode?.value ?? (adapter.conditionsOnly ? 'conditions' : 'fixed'), length = Number(count?.value || 1);
     const {s,p} = adapter.capture(type, length);
     const data = {v:FORMAT,f:id,m:type,n:length,t:Number(title.value),s};
     if (type === 'fixed') data.p = p;
