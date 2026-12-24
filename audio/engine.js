@@ -20,12 +20,14 @@
   const roles = {
     accent:{hz:1200,peak:.38},beat:{hz:880,peak:.264},subdivision:{hz:700,peak:.192}
   };
-  // Fixed peak allowances at 100%. The click and other sources never
-  // change each other's gain. The score solo shares MASTER with the ensemble.
+  // Fixed mixed-use allowances at 100%. The score solo shares MASTER
+  // with the ensemble. Leave its calibration and test signals independent.
   const clickLevels = Object.freeze({
     click:1, basicsSoloClick:1, basicsClick:.54, scaleClick:.84,
     songClick:.30, reviewClick:.30, concurrentClick:.16
   });
+  // At most .38 × 1.65 × 17/16 × 1.4 = .9326625, below the .94 knee.
+  const soloLevel = 1.4;
 
   function mixer(context) {
     if (!mixers.has(context)) {
@@ -37,15 +39,44 @@
         bus.connect(key==='basicsClick'||key==='basicsSoloClick'?basicsMaster:output);
         return [key,bus];
       }));
+      const metro = context.createGain(), basicsMetro = context.createGain();
+      metro.connect(output);
+      basicsMetro.connect(basicsMaster);
       const range = context.createGain(), guard = context.createWaveShaper();
       range.gain.value = .5;
       guard.curve = curve;
       output.connect(range);
       range.connect(guard);
       guard.connect(context.destination);
-      mixers.set(context,{output,basicsMaster,...clickBuses,buffers:new Map()});
+      mixers.set(context,{output,basicsMaster,metro,basicsMetro,...clickBuses,buffers:new Map()});
     }
     return mixers.get(context);
+  }
+
+  // One gain after the standalone scheduler, including its lookahead.
+  // No rescheduling, change to the click envelopes or gain on other audio.
+  const metroTargets = new WeakMap();
+  function setMetroLevel(context, basics, route) {
+    const graph=mixer(context), bus=basics?graph.basicsMetro:graph.metro;
+    const level=route==='solo'?soloLevel:clickLevels[route];
+    const now=context.currentTime, param=bus.gain;
+    const previous=metroTargets.get(bus);
+    if(previous?.level===level){
+      // A short click can end during a ramp. Browsers may stop updating
+      // an idle GainNode at that sample. Anchor the completed ramp once.
+      if(now>=previous.end&&!previous.settled){
+        if(Math.abs(param.value-level)>1e-6)param.setValueAtTime(level,now);
+        previous.settled=true;
+      }
+      return;
+    }
+    const current=previous&&now>=previous.end?previous.level:param.value;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(current,now);
+    // Cede headroom within the attack, restore it gently after release.
+    const end=now+(level<current ? .002 : .020);
+    param.linearRampToValueAtTime(level,end);
+    metroTargets.set(bus,{level,end});
   }
 
   function setBasicsMaster(context, keyboard, level, immediate=false) {
@@ -142,5 +173,5 @@
     return {guide:levels.songGuide/levels.songNote*guide/100,click:enabled?click/100:0};
   }
 
-  window.UTAudio=Object.freeze({mixer,scheduleClick,songLevels,levels,clickDuration,durations,setBasicsMaster});
+  window.UTAudio=Object.freeze({mixer,scheduleClick,songLevels,levels,clickDuration,durations,setBasicsMaster,setMetroLevel});
 })();

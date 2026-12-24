@@ -988,6 +988,7 @@ export function mount(host, score, conductor, api) {
 
   let recordTimer=0, sliceEnd=null;
   function recordStatus(){
+    api.updateMetroLevel();
     put('record',record?'■ 録音を止める':'● 録音する');
     get('record').disabled=recording;
     get('review').disabled=!take;
@@ -1061,6 +1062,9 @@ export function mount(host, score, conductor, api) {
     try {put('sliceStatus','');audio.currentTime=start;sliceEnd=end;await audio.play()}
     catch {put('sliceStatus','録音を再生できません。')}
   });
+  for(const event of ['play','pause','ended','emptied','error']){
+    get('take').addEventListener(event,api.updateMetroLevel);
+  }
   get('take').addEventListener('timeupdate',()=>{
     const audio=get('take');if(sliceEnd!==null&&audio.currentTime>=sliceEnd){audio.pause();sliceEnd=null}
   });
@@ -1261,6 +1265,7 @@ export function mount(host, score, conductor, api) {
   return {
     capture,describe,restore,leaveTask,leave,render,playing,projectScore,showMetroSolo,showMetroBeat,metroPosition,openSync,
     transportBusy:()=>playing()||settingBusy,
+    recordingOrReview:()=>!!(record||recording||!get('take').paused),
     tempo:setTempo,
     mix:setMix,
     toggleMetro

@@ -110,7 +110,8 @@ const url=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
   await page.waitForFunction(()=>{
    const [context]=window.metroEvents.contexts;
    const graph=window.UTAudio.mixer(context);
-   return graph.basicsSoloClick.gain.value===graph.click.gain.value&&Math.abs(graph.basicsMaster.gain.value-.65)<.00001;
+   return Math.abs(graph.basicsMetro.gain.value-1.4)<.00001&&
+     graph.basicsSoloClick.gain.value===graph.click.gain.value&&Math.abs(graph.basicsMaster.gain.value-.65)<.00001;
   });
   assert.equal(await e('soloToggle').getAttribute('aria-pressed'),'true');
   assert.equal(await e('measure').textContent(),'49');
