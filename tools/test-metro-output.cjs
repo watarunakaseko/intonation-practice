@@ -1,7 +1,7 @@
 // Existing click signals only. No audio files, playback, voices or microphone.
 const {execFileSync}=require('node:child_process');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24'].map(ref=>
+const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24','3678261'].map(ref=>
   execFileSync('git',['show',ref+':audio/engine.js'],{cwd:__dirname,encoding:'utf8'}));
 
 (async()=>{
@@ -11,7 +11,7 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24'].map(ref=>
   for(const file of ['engine','metronome'])await page.addScriptTag({path:__dirname+'/../audio/'+file+'.js'});
   page.on('console',message=>console.log(message.text()));
   await page.evaluate(async history=>{
-   const [v153,v154,v155,v166,prior]=history.map(source=>{
+   const [v153,v154,v155,v166,prior,b204]=history.map(source=>{
     const w={};new Function('window',source)(w);return w.UTAudio;
    });
    const near=(x,y,e=5e-7)=>{if(!(Math.abs(x-y)<e))throw Error(x+' vs '+y)};
@@ -19,21 +19,23 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24'].map(ref=>
    const energy=a=>a.reduce((s,x)=>s+x*x,0);
    const db=x=>20*Math.log10(x);
    const diff=(a,b,level=1)=>peak(a.map((v,i)=>v-level*b[i]));
-   // Check the top of each accent between samples with a windowed sinc.
-   // This is an estimate, not a measurement of a physical converter.
+   // Windowed sinc at 8x across the complete accent, including the hold.
+   const sinc=x=>x===0?1:Math.sin(Math.PI*x)/(Math.PI*x);
+   const kernels=Array.from({length:7},(_,j)=>Float64Array.from({length:64},(_,k)=>{
+    const d=k-31-(j+1)/8;
+    return sinc(d)*sinc(d/32);
+   }));
    function interpolatedPeak(data,rate){
-    const sinc=x=>x===0?1:Math.sin(Math.PI*x)/(Math.PI*x);
-    let p=0;
-    for(let i=0;i<.006*rate;i++)for(let j=0;j<8;j++){
+    let p=peak(data);
+    for(let i=0;i<.055*rate;i++)for(const kernel of kernels){
      let y=0;
-     for(let k=-31;k<=32;k++){
-      const d=k-j/8;
-      y+=(data[i+k]||0)*sinc(d)*sinc(d/32);
-     }
+     for(let k=0;k<64;k++)y+=(data[i+k-31]||0)*kernel[k];
      p=Math.max(p,Math.abs(y));
     }
     return p;
    }
+   const rmsDB=a=>db(Math.sqrt(energy(a)/a.length));
+   let guardError=0,preMax=0,stereoError=0,polarityError=0,loss=0;
    const report=(name,pcm,rate=48000)=>{
     const p=peak(pcm),r=Math.sqrt(energy(pcm)/pcm.length);
     // Relative projections at the three accent frequencies and energy after 15 ms.
@@ -46,17 +48,29 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24'].map(ref=>
      return Math.hypot(x,y);
     };
     const tail=energy(pcm.subarray(.015*rate))/energy(pcm);
-    console.log(name,[p,db(p),r,db(r),100*tail,db(band(3312)/band(1200)),db(band(6480)/band(1200))]
+    console.log(name,[p,db(p),r,db(r),100*tail,db(band(3312)/band(1200)),db(band(6480)/band(1200)),
+      ...[2,5,10,15].map(ms=>rmsDB(pcm.subarray(0,rate*ms/1000)))]
      .map(n=>n.toFixed(6)).join(' '));
    };
    const one=[100,0,0,0],all=[100,100,100,100];
    const rates=[44100,48000,96000];
    async function render(api,{type='electronic',rate=48000,bpm=120,meter=4,accent=true,
-     mix=one,ticks=1,route='click',level,master=1,percent,probe=false}={}){
+     mix=one,ticks=1,route='click',level,master=1,percent,probe=false,tap=false,stereo=false}={}){
     const step=60/bpm/UTMetronome.ticksPerBeat(meter),start=.1;
     const length=ticks===1?.1:ticks*step;
-    const c=new OfflineAudioContext(1,Math.round(rate*(length+start)),rate);
+    const c=new OfflineAudioContext(tap||stereo?2:1,Math.round(rate*(length+start)),rate);
+    let guard;
+    if(tap){
+     const create=c.createWaveShaper.bind(c);
+     c.createWaveShaper=()=>guard=create();
+    }
     const graph=api.mixer(c),stream=new Set();
+    if(tap){
+     // Keep the real guard in channel 0. Channel 1 taps the mono bus before it.
+     const out=c.createChannelMerger(2);
+     guard.disconnect();guard.connect(out,0,0);
+     graph.output.connect(out,0,1);out.connect(c.destination);
+    }
     if(level)api.setMetroLevel(c,route==='basicsMetro',level);
     if(percent)api.setClickVolume(c,percent);
     if(master!==1)api.setBasicsMaster(c,c.createGain(),master,true);
@@ -68,35 +82,78 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24'].map(ref=>
       stream,duration:percent?step*.82:room,room:Math.min(room,.075)});
      stream.add(node);
     }
-    return (await c.startRendering()).getChannelData(0).slice(Math.round(rate*start));
+    const buffer=await c.startRendering(),x=buffer.getChannelData(0);
+    if(tap){
+     const raw=buffer.getChannelData(1);
+     preMax=Math.max(preMax,peak(raw));
+     guardError=Math.max(guardError,diff(x,raw));
+    }
+    if(stereo)stereoError=Math.max(stereoError,diff(x,buffer.getChannelData(1)));
+    return x.slice(Math.round(rate*start));
    }
-   console.log('48 kHz BPM 120 4/4 first 100 ms: peak dBFS RMS dBFS tail% 3312dBr 6480dBr');
+   console.log('48 kHz BPM 120 4/4 first 100 ms: peak dBFS RMS dBFS tail% 3312dBr 6480dBr RMS dBFS at 2/5/10/15ms');
    for(const [api,percent] of [[v153,150],[v154,200],[v155,300],[v166,300]])
     report((api===v166?'1.6.6 ':'1.5.x ')+percent+'%',await render(api,{percent}));
    let residual=0,max=0,interpolated=0,unchanged=0,comparisons=0;
    for(const type of ['electronic','wood']){
-    for(const mix of [one,all]){
-     const opts={type,mix},name=type+(mix===one?' quarter':' all');
+    let minGain=Infinity,maxGain=0,clicks=0;
+    for(const mix of [one,all,[1,53,0,81]]){
+     const opts={type,mix},name=type+(mix===one?' quarter':mix===all?' all':' partial');
      const old=await render(prior,opts);
-     const solo=await render(UTAudio,{...opts,route:'metro',level:'solo'});
-     report(name+' 203',old);report(name+' 204',solo);
-     near(peak(solo),.38*1.65*1.4*(mix===one?1:17/16));
-     // The 100 ms window also contains the 1/4 and 1/3 subdivisions at 240 BPM.
+     const optsSolo={...opts,route:'metro',level:'solo'};
+     const base=await render(b204,optsSolo);
+     const solo=await render(UTAudio,{...optsSolo,stereo:true});
+     report(name+' 203',old);report(name+' 204',base);report(name+' 205',solo);
+     near(peak(solo),peak(base));
+     near(diff(solo,await render(UTAudio,{...optsSolo,route:'basicsMetro'})),0);
+     const delta=type==='wood'?2.42:4.03;
+     near(rmsDB(solo)-rmsDB(base),delta,.01);
+     near(diff(solo.slice(0,96),base.slice(0,96)),0);
+     near(diff(solo.slice(888),base.slice(888)),0);
+     // Compare complete bars, including all subdivisions at 240 BPM.
      for(const rate of rates)for(const bpm of [40,120,240])for(const meter of [2,3,4,6])for(const accent of [true,false]){
       const params={...opts,rate,bpm,meter,accent,ticks:meter*UTMetronome.ticksPerBeat(meter)};
       const before=await render(prior,params);
-      const after=await render(UTAudio,{...params,route:'metro',level:'solo'});
-      residual=Math.max(residual,diff(after,before,1.4));
+      const plan={...params,route:'metro',level:'solo'};
+      const current=await render(b204,{...plan,tap:true});
+      const after=await render(UTAudio,{...plan,tap:true});
+      residual=Math.max(residual,diff(current,before,1.4));
+      const gain=rmsDB(after)-rmsDB(current);
+      minGain=Math.min(minGain,gain);maxGain=Math.max(maxGain,gain);
+      near(peak(after),peak(current),1e-6);
+      // Each expected click keeps its start, original polarity, release and
+      // gap to the next click. No extra samples outside the correction.
+      const step=60*rate/bpm/UTMetronome.ticksPerBeat(meter);
+      let end=0;
+      for(let tick=0;tick<params.ticks;tick++){
+       const pulse=UTMetronome.pulse(tick,mix,meter,accent);
+       if(!pulse)continue;
+       const from=Math.round(tick*step),next=Math.round((tick+pulse.next)*step);
+       const onset=Math.floor(rate*.002),limit=1+Math.ceil(rate*(type==='wood' ? .0185 : .015));
+       if(from!==end||peak(after.subarray(from,from+onset))<1e-5)throw Error('Missing click');
+       near(diff(after.subarray(from,from+onset),current.subarray(from,from+onset)),0);
+       near(diff(after.subarray(from+limit,next),current.subarray(from+limit,next)),0);
+       // Fractional start times can interpolate two samples across zero.
+       for(let i=from+onset;i<from+limit;i++){
+        if(after[i]*current[i]<0)polarityError=Math.max(polarityError,Math.abs(after[i]-current[i]));
+        loss=Math.max(loss,Math.abs(current[i])-Math.abs(after[i]));
+       }
+       near(peak(after.subarray(next-Math.floor(.003*rate),next)),0);
+       clicks++;end=next;
+      }
+      near(end,after.length,1.1);
       max=Math.max(max,peak(after));comparisons++;
-      if(accent&&meter===4)interpolated=Math.max(interpolated,interpolatedPeak(after,rate));
+      if(meter===4)interpolated=Math.max(interpolated,interpolatedPeak(after,rate));
       if(rate===48000&&bpm===120&&meter===4&&accent)
-       console.log(name+' bar RMS dBFS',...[before,after].map(x=>db(Math.sqrt(energy(x)/x.length)).toFixed(6)));
+       console.log(name+' bar RMS dBFS',...[before,current,after].map(x=>rmsDB(x).toFixed(6)));
      }
     }
+    console.log(type,clicks,'events. Bar improvement range (dB)',minGain,maxGain);
+    if(minGain<(type==='wood'?1.8:3.8))throw Error('Insufficient short-click energy');
     const routes=['click','scaleClick','concurrentClick','songClick','reviewClick','basicsClick','basicsSoloClick'];
     for(const route of routes){
      const opts={type,route,mix:all,ticks:48,bpm:240};
-     const old=await render(prior,opts);
+     const old=await render(b204,opts);
      unchanged=Math.max(unchanged,diff(await render(UTAudio,opts),old));
      if(['click','scaleClick','concurrentClick','basicsSoloClick'].includes(route)){
       const bus=route==='basicsSoloClick'?'basicsMetro':'metro';
@@ -105,36 +162,48 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24'].map(ref=>
     }
     const probe={type,probe:true,route:'basicsSoloClick'};
     near(diff(await render(UTAudio,probe),await render(prior,probe)),0);
+    const full=await render(UTAudio,{type,route:'metro',level:'solo'});
     for(const master of [0,.46,1]){
      const x=await render(UTAudio,{type,route:'basicsMetro',level:'solo',master});
-     near(peak(x),.627*1.4*master);
+     near(peak(x),.627*1.4*master);near(diff(x,full,master),0);
     }
     for(let i=0;i<4;i++)for(const v of [0,1,53,100]){
      const mix=[0,0,0,0];mix[i]=v;
-     near(peak(await render(UTAudio,{type,mix,route:'metro',level:'solo'})),.627*1.4*v/100);
+     near(diff(await render(UTAudio,{type,mix,route:'metro',level:'solo'}),full,v/100),0);
     }
    }
    near(residual,0);near(unchanged,0);near(max,.9326625);
-   if(!(interpolated<1))throw Error('Intersample peak '+interpolated);
+   near(polarityError,0,1e-4);near(loss,0,1e-4);
+   console.log('Interpolated zero crossings',polarityError,'decrease',loss);
+   near(preMax,max);near(guardError,0);near(stereoError,0);
+   console.log('Before guard',preMax,'max guard error',guardError,'L/R error',stereoError);
+   if(!(interpolated<.944))throw Error('Intersample peak '+interpolated);
    console.log('PASS bars',comparisons,'max',max,'8x estimate',interpolated,'scaled error',residual,'mixed error',unchanged);
-   // Queue all four clicks before changing the route in both directions.
+   // Queue all five clicks before changing the route in both directions.
    for(const type of ['wood','electronic'])for(const basics of [false,true]){
     const c=new OfflineAudioContext(1,48000,48000),graph=UTAudio.mixer(c);
     const output=basics?graph.basicsMetro:graph.metro;
     const set=route=>UTAudio.setMetroLevel(c,basics,route);
     set('solo');
-    for(const t of [.1,.3,.5,.7])UTAudio.scheduleClick(c,t,{type,role:'accent',output});
-    for(const [t,route] of [[.25,'click'],[.43,'solo'],[.44,'click'],[.45,'solo'],[.702,'click']]){
+    for(const t of [.1,.3,.5,.7,.9])UTAudio.scheduleClick(c,t,{type,role:'accent',output});
+    for(const [t,route] of [[.25,'click'],[.43,'solo'],[.44,'click'],[.45,'solo'],[.706,'click'],[.902,'solo']]){
      c.suspend(t).then(()=>{set(route);return c.resume()});
     }
     const data=(await c.startRendering()).getChannelData(0);
     const samples=i=>data.slice(4800+9600*i,9600+9600*i);
     const base=await render(prior,{type});
-    for(const [i,gain] of [1.4,1,1.4].entries())near(diff(samples(i),base,gain),0);
+    const solo=await render(UTAudio,{type,route:'metro',level:'solo'});
+    for(const [i,wave] of [solo,base,solo].entries())near(diff(samples(i),wave),0);
     // Web Audio suspension rounds up to the next 128-frame boundary.
-    const change=Math.ceil(.702*48000/128)*128-.7*48000;
-    const expected=base.map((x,i)=>x*(1.4-.4*Math.max(0,Math.min(1,(i-change)/96))));
-    near(diff(samples(3),expected),0,1e-6);
+    for(const [index,at,duration] of [[3,.706,96],[4,.902,960]]){
+     const change=Math.ceil(at*48000/128)*128-(4800+index*9600);
+     const expected=base.map((x,i)=>{
+      const ramp=Math.max(0,Math.min(1,(i-change)/duration));
+      const wet=index===3?1-ramp:ramp;
+      return (x+(solo[i]/1.4-x)*wet)*(1+.4*wet);
+     });
+     near(diff(samples(index),expected),0,1e-6);
+    }
     near(peak(data),.627*1.4);
     // Start restoring the level 8 ms before the last buffer ends, then
     // schedule the next click only after a silent gap on the same bus.
@@ -150,9 +219,9 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24'].map(ref=>
      UTAudio.setMetroLevel(gap,basics,'solo');play(.3);return gap.resume();
     });
     const next=(await gap.startRendering()).getChannelData(0).slice(14400,19200);
-    near(diff(next,base,1.4),0);
+    near(diff(next,solo),0);
    }
-   console.log('PASS prequeued switches, rapid reversal, a 2 ms ramp mid-click and recovery across silence');
+   console.log('PASS prequeued switches, rapid reversal, 2/20 ms ramps mid-click and recovery across silence');
   },history);
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
