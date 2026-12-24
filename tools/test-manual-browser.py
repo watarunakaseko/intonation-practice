@@ -1,15 +1,41 @@
 """Check the app help, versioned link, canonical shared guide and PDF in Chromium."""
+import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import shutil
 from threading import Thread
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import sync_playwright
 from manual import (ROOT, MODEL, GUIDE, app_guide_href, baseline, instruction_sections, chapter_text, checksum,
                     guide_plan, guide_text, guide_url, pdf_name, workflow_text)
+
+
+def new_page(browser, no_media, **options):
+    if not no_media:
+        return browser.new_page(**options)
+    # A service worker could fetch assets outside Playwright's page routes.
+    page = browser.new_page(service_workers="block", **options)
+
+    def guard(route):
+        request = route.request
+        path = urlsplit(request.url).path.lower()
+        if request.resource_type == "media" or path.endswith((".mp4", ".webm", ".m4a", ".wav", ".mp3", ".ogg", ".aac")):
+            route.abort()
+        else:
+            route.continue_()
+
+    page.route("**/*", guard)
+    page.add_init_script("""
+        HTMLMediaElement.prototype.play = () => Promise.reject(new Error('Playback disabled'));
+        for (const key of ['AudioContext', 'OfflineAudioContext', 'webkitAudioContext',
+                           'webkitOfflineAudioContext']) {
+            Object.defineProperty(window, key, {value: undefined});
+        }
+    """)
+    return page
 
 
 def check_chapters(text, model, topic):
@@ -87,12 +113,20 @@ def check_navigation(page, model, width, height):
         page.wait_for_url("**/#" + key)
         target = page.locator("#" + key).bounding_box()
         assert page.locator(".toolbar").bounding_box()["height"] <= target["y"] < height, (width, key, target)
+    cards = page.locator("#services .team .card")
+    assert cards.locator("h4").all_text_contents() == [item["title"] for item in model["services"][0]["items"]]
+    assert cards.evaluate_all("""cards => cards.every((c,i) => {
+        const box = c.getBoundingClientRect();
+        return c.scrollWidth <= c.clientWidth + 1 && (!i ||
+            cards[i-1].getBoundingClientRect().right <= box.left ||
+            cards[i-1].getBoundingClientRect().bottom <= box.top);
+    })"""), width
     check_workflow(page.locator("#cycle"), model)
 
 
-def check_film(browser, root, model):
+def check_film(browser, root, model, no_media):
     for width, height in ((390, 844), (768, 1024), (1280, 800)):
-        page = browser.new_page(viewport={"width": width, "height": height})
+        page = new_page(browser, no_media, viewport={"width": width, "height": height})
         requests = []
         page.on("request", lambda request: requests.append(request.url) if ".mp4" in request.url else None)
         page.goto(urljoin(root, model["guidePath"]))
@@ -104,6 +138,9 @@ def check_film(browser, root, model):
         assert player.evaluate("v => !v.currentSrc && v.preload === 'none' && !v.autoplay && v.controls")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert cover.bounding_box()["y"] >= page.locator(".toolbar").bounding_box()["height"] - 1
+        if no_media:
+            page.close()
+            continue
         codecs = player.evaluate("""v => v.canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"')""")
         assert codecs, f"{browser.version} cannot play H.264/AAC. Set CHROMIUM to a compatible browser."
         if width == 390:
@@ -126,15 +163,20 @@ def check_film(browser, root, model):
         player.evaluate("v => {v.pause(); v.volume = .36}")
         assert player.evaluate("v => v.paused && Math.abs(v.volume - .36) < .01")
         page.close()
+    if no_media:
+        print("PASS film poster and preload settings, three viewports. Media blocked, playback omitted.")
+        return
     print("PASS film: poster, deferred fetch, retry, playback, duration, pause, volume, three viewports")
 
 
-def check(browser, root, model):
-    page = browser.new_page(viewport={"width": 390, "height": 844})
+def check(browser, root, model, no_media):
+    page = new_page(browser, no_media, viewport={"width": 390, "height": 844})
     page.set_default_timeout(15000)
     page.goto(root)
     page.locator("#utSplash").wait_for(state="hidden")
     assert page.locator('meta[name="app-version"]').get_attribute("content") == str(model["release"]["build"])
+    assert page.locator('meta[name="app-release"]').get_attribute("content") == model["release"]["version"]
+    assert page.locator(".brand-version").first.inner_text() == model["release"]["version"]
     groups = page.locator("#timbre optgroup").evaluate_all("gs => gs.map(g => [g.label, g.children.length])")
     ensemble = dict(groups)["合奏"]
     instruments = sum(count for name, count in groups if name != "合奏")
@@ -170,7 +212,7 @@ def check(browser, root, model):
     assert page.locator("#manual-url").input_value() == canonical
     check_guide(page, model)
     # Use a fresh context so a previous visit cannot supply the shared page.
-    shared = browser.new_page()
+    shared = new_page(browser, no_media)
     shared.goto(urljoin(root, model["guidePath"]))
     for width, height in [(320, 640), (844, 390), (768, 1024), (1280, 800)]:
         shared.set_viewport_size({"width": width, "height": height})
@@ -190,13 +232,17 @@ def check(browser, root, model):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-media", action="store_true", help="Block media requests and playback, check only the poster")
+    args = parser.parse_args()
     model = json.loads(MODEL.read_text(encoding="utf-8"))
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=ROOT)) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         root = os.environ.get("UT_TEST_URL", f"http://127.0.0.1:{server.server_port}/")
         with sync_playwright() as pw:
             exe = os.environ.get("CHROMIUM") or shutil.which("chromium") or shutil.which("google-chrome")
-            chromium = pw.chromium.launch(executable_path=exe)
-            check(chromium, root, model)
-            check_film(chromium, root, model)
+            flags = ["--autoplay-policy=user-gesture-required", "--mute-audio"] if args.no_media else []
+            chromium = pw.chromium.launch(executable_path=exe, args=flags)
+            check(chromium, root, model, args.no_media)
+            check_film(chromium, root, model, args.no_media)
             chromium.close()

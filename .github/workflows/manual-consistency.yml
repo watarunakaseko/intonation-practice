@@ -13,6 +13,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !*.mp4
+            !*.m4a
+            !*.wav
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -25,23 +32,52 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          git fetch --no-tags --depth=1 origin "$BASE"
+          git fetch --filter=blob:none --no-tags --depth=1 origin "$BASE"
+          mode=$(PYTHONPATH=tools python -c 'import os, manual; print(manual.manual_only(os.environ["BASE"]))')
+          if [ "$mode" = True ]; then
+            export UT_MANUAL_BASE="$BASE"
+            echo "UT_MANUAL_BASE=$BASE" >> "$GITHUB_ENV"
+          else
+            git sparse-checkout disable
+          fi
           python tools/manual.py --check --base "$BASE"
           python tools/test-manual-review.py
-          MOV="$RUNNER_TEMP" python tools/film/check.py
+          if [ -z "$UT_MANUAL_BASE" ]; then
+            MOV="$RUNNER_TEMP" python tools/film/check.py
+          fi
       - name: アプリ内・共有URL・PDFダウンロードを確認
         # Some Linux Chromium builds omit H.264/AAC. Use the runner's Google Chrome.
         run: |
           export CHROMIUM="$(command -v google-chrome)"
           "$CHROMIUM" --version
-          python tools/test-manual-browser.py
+          if [ -n "$UT_MANUAL_BASE" ]; then
+            python tools/test-manual-browser.py --no-media
+          else
+            python tools/test-manual-browser.py
+          fi
       - name: 通信候補、同期精度と復旧処理を検証
         run: |
           node tools/test-peer-session.mjs
-          node tools/test-output-timing.mjs
+          if [ -z "$UT_MANUAL_BASE" ]; then
+            node tools/test-output-timing.mjs
+          fi
       - name: メトロノームの拍位置・振り子の向き・細分拍の合成を検証
         run: node tools/test-metronome.cjs --clock-only
       - name: ステップ学習の拍子・音価・連桁を照合
+        if: env.UT_MANUAL_BASE == ''
         run: node tools/check-learning-steps.cjs
       - name: 視唱の出題・共有データと判定を照合
+        if: env.UT_MANUAL_BASE == ''
         run: node tools/test-sight-score.mjs
+      - name: 資料改訂後のPagesで本体・開発説明書・PDFを照合
+        if: github.event_name == 'push' && env.UT_MANUAL_BASE != ''
+        timeout-minutes: 12
+        env:
+          UT_TEST_URL: https://watarunakaseko.github.io/intonation-practice/
+        run: |
+          export CHROMIUM="$(command -v google-chrome)"
+          for delay in 0 15 30 60 120 240; do
+            sleep "$delay"
+            if python tools/test-manual-browser.py --no-media; then exit 0; fi
+          done
+          exit 1

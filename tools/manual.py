@@ -29,6 +29,7 @@ MANIFEST = ROOT / "docs/manual-artifacts.json"
 BASICS_BLOCK = "BASICS HELP"
 BASICS_CHAPTERS = ("practice", "sync", "technology")
 ROUTES = (("A", "normal"), ("B", "preview"))
+COMMANDS = {"normal": "【開発】", "preview": "【プレビュー】", "implement": "【実装】"}
 APP_BLOCK = "DEVELOPMENT GUIDE"
 HISTORY_BLOCK = "RELEASE HISTORY"
 CHANGE_BLOCK = "RELEASE ENTRIES"
@@ -37,7 +38,7 @@ FEATURES_HEADING = "主な機能と学びのねらい"
 LINKS_HEADING = "ULTRA TUNEへのアクセス"
 WEB_URL = re.compile(r"""(?:https?://|(?<![:/])//(?=[\w-]+\.[\w.-]+)|\bwww\.)[^\s<>"'`\\)\]}]+""", re.I)
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
-SPEAKERS = {"教員": "teacher", "ChatGPT": "chat", "Codex": "code"}
+SPEAKERS = {"教員": "teacher", "ChatGPT": "chat", "Dot": "check", "Codex": "code"}
 ICON_PATHS = {
     "document": '<path d="M11 4h17l9 9v31H11zM28 4v10h9M17 22h14m-14 6h14m-14 6h9"/>',
     "repeat": '<path d="M40 19a16 16 0 0 0-28-7l-5 6m0-9v9h9m-8 11a16 16 0 0 0 28 7l5-6m0 9v-9h-9"/>',
@@ -149,8 +150,8 @@ def guide_plan(model):
     return [
         chapter("purpose"),
         ("features", FEATURES_HEADING, "音程・リズム・歌唱から、合奏と授業での活用まで"),
-        ("development", DEVELOPMENT_HEADING, "教員の役割、開発に使うサービス、資料の更新"),
-        ("cycle", "新しい機能ができるまで", "リズム練習の例で見る通常開発とプレビュー経由の開発"),
+        ("development", DEVELOPMENT_HEADING, "教員とAIの役割分担、開発環境、資料の更新"),
+        ("cycle", "新しい機能ができるまで", "リズム練習の例で見る三つの指示と公開までの流れ"),
         chapter("technology"),
         chapter("sync"),
         ("data", "個人情報とデータの取扱い", "端末に残るもの、接続相手や外部サービスに伝わるもの"),
@@ -291,17 +292,19 @@ def dialogue_html(dialogue, illustrated=False):
     return '<dl class="cycle-dialogue">' + "".join(turns) + "</dl>"
 
 
-def route_label(letter, route):
-    return f'{letter}　{route["title"]}｜「{route["command"]}」'
+def route_label(letter, key, routes):
+    commands = routes[key]["command"]
+    if key == "preview":
+        commands += " → 承認後" + routes["implement"]["command"]
+    return f'{letter}　{commands}'
 
 
 def workflow_items(d):
-    first, second, choose, handoff, follow = d["phases"]
-    items = [first, second, choose, handoff]
-    for letter, key in ROUTES:
-        route = d["routes"][key]
-        items.append({"title": route_label(letter, route), "text": route["text"] + route.get("resume", "")})
-    return [*items, d["publish"], follow, {"title": "指示のルール", "text": d["exampleNote"]}]
+    *start, follow = d["phases"]
+    instructions = [{"title": route["command"] + route["title"], "text": route["text"]}
+                    for route in (d["routes"][key] for key in COMMANDS)]
+    return [*start, *instructions, *d["checks"], d["publish"], follow,
+            {"title": "指示のルール", "text": d["exampleNote"]}]
 
 
 def workflow_text(d):
@@ -311,12 +314,12 @@ def workflow_text(d):
         for turn in phase.get("dialogue", []):
             yield turn["text"]
     for letter, key in ROUTES:
-        route = d["routes"][key]
-        yield route_label(letter, route)
+        yield route_label(letter, key, d["routes"])
+    for route in d["routes"].values():
         yield route["text"]
-        yield route["example"]
-    yield d["routes"]["preview"]["resume"]
+        yield route["command"] + route["example"]
     yield d["recommendation"]
+    yield d["report"]
     yield d["publish"]["title"]
     yield d["publish"]["text"]
     yield d["exampleNote"]
@@ -335,7 +338,7 @@ def cycle_html(d, illustrated=True):
             body = f'<div class="cycle-row">{intro}{dialogue}{image}</div>'
         elif number == 3:
             choices = "".join(
-                f'<strong class="branch {key}">{escape(route_label(letter, d["routes"][key]))}</strong>'
+                f'<strong class="branch {key}">{escape(route_label(letter, key, d["routes"]))}</strong>'
                 for letter, key in ROUTES
             )
             body = f'{intro}<div class="branches">{choices}</div>'
@@ -344,10 +347,15 @@ def cycle_html(d, illustrated=True):
             paths = []
             for letter, key in ROUTES:
                 route = d["routes"][key]
-                reply = dialogue_html([{"speaker": "Codex", "text": route["example"]}], illustrated)
-                resume = f'<p>{escape(route["resume"])}</p>' if key == "preview" else ""
+                steps = [route] if key == "normal" else [route, d["routes"]["implement"]]
+                items = []
+                for step in steps:
+                    request = {"speaker": "教員", "text": step["command"] + step["example"]}
+                    items.append(f'<p>{escape(step["text"])}</p>' + dialogue_html([request], illustrated))
+                if key == "normal":
+                    items.append(dialogue_html([{"speaker": "Dot", "text": d["report"]}], illustrated))
                 paths.append(f'<section class="branch {key}"><h4>{letter}　{escape(route["title"])}</h4>'
-                             f'<p>{escape(route["text"])}</p>{reply}{resume}</section>')
+                             + "".join(items) + '</section>')
             publish = d["publish"]
             body += ('<div class="branches">' + "".join(paths) + '</div>'
                      f'<div class="publish"><strong>{escape(publish["title"])}</strong>'
@@ -358,6 +366,12 @@ def cycle_html(d, illustrated=True):
 
 
 def service_group(group):
+    if len(group["items"]) == 3:
+        cards = "".join(card(item, heading="h4") for item in group["items"])
+        return (f'<section class="service-group {escape(group["tone"])}">'
+                f'<h3>{escape(group["title"])} <small>{escape(group["role"])}</small></h3>'
+                f'<div class="service-track team">{cards}</div>'
+                f'<p class="delegation">{escape(group["handoff"])}</p></section>')
     first, second = group["items"]
     return (f'<section class="service-group {escape(group["tone"])}">'
             f'<h3>{escape(group["title"])} <small>{escape(group["role"])}</small></h3>'
@@ -379,6 +393,8 @@ def development_html(model):
             f'{service_group(publish)}{arrow}</div>'
             f'<section class="dev-app">{card(d["audience"])}'
             f'<p class="service-note">{escape(model["serviceNote"])}</p></section>'
+            f'<section class="maintenance"><h3>{escape(d["coordination"]["title"])}</h3>'
+            f'<p>{escape(d["coordination"]["text"])}</p></section>'
             f'<section class="maintenance"><h3>{escape(d["maintenance"]["title"])}</h3>'
             f'<p>{escape(d["maintenance"]["text"])}</p></section>')
 
@@ -513,9 +529,28 @@ def app_guide_href(model):
 
 
 @lru_cache(maxsize=1)
+def media_metadata():
+    """A sparse, documentation-only CI run compares Git trees without fetching media."""
+    base = os.environ.get("UT_MANUAL_BASE")
+    if base:
+        if not manual_only(base):
+            raise ValueError("Media-free CI requires a documentation-only diff")
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        previous = json.loads(subprocess.check_output(["git", "show", base + ":docs/manual-artifacts.json"], cwd=ROOT))
+        if manifest["film"] != previous["film"]:
+            raise ValueError("Film changed during a documentation-only revision")
+        if "media" in previous and previous["media"] != manifest["media"]:
+            raise ValueError("Media metadata changed without a media update")
+        return {**manifest["media"], "movie": manifest["film"]["ultra-tune.mp4"]}
+    movie = GUIDE / "film/ultra-tune.mp4"
+    return {"movie": checksum(movie.read_bytes()), "bytes": movie.stat().st_size,
+            "counts": {lang: checksum((ROOT / f"audio/count-{lang}.wav").read_bytes()) for lang in ("ja", "en")}}
+
+
 def film_assets():
-    return {name: checksum((GUIDE / "film" / name).read_bytes())
-            for name in ("poster.jpg", "ultra-tune.mp4", "captions.vtt")}
+    return {"poster.jpg": checksum((GUIDE / "film/poster.jpg").read_bytes()),
+            "ultra-tune.mp4": media_metadata()["movie"],
+            "captions.vtt": checksum((GUIDE / "film/captions.vtt").read_bytes())}
 
 
 def guide_html(model):
@@ -549,7 +584,7 @@ def guide_html(model):
     revision = checksum((template + content).encode("utf-8"))[:12]
     film = model["film"]
     media_key = checksum(json.dumps(film_assets(), sort_keys=True).encode())[:12]
-    size = (GUIDE / "film/ultra-tune.mp4").stat().st_size
+    size = media_metadata()["bytes"]
     values = {"film_key": media_key, "film_size": f"{size / 1_000_000:.1f}",
               "film_duration": "%d:%02d" % divmod(film["seconds"], 60),
               "film_credit": escape(film["credit"]),
@@ -574,7 +609,7 @@ def replace_once(text, pattern, substitution, flags=0):
 
 def product_groups(model):
     d = model["development"]
-    flow = [d["owner"], *workflow_items(d), d["maintenance"]]
+    flow = [d["owner"], d["coordination"], *workflow_items(d), d["maintenance"]]
     return [
         ("開発と公開", flow),
         ("利用サービス", [item for group in model["services"] for item in group["items"]]
@@ -594,7 +629,7 @@ def app_facts(model):
         **{key: section["items"] for key, section in model["guide"].items() if "items" in section},
         "features": [{"title": f["title"], "text": feature_text(f, "summary")} for f in model["features"]],
         "development": [d["owner"], *(item for group in model["services"] for item in group["items"]),
-                        {"title": "開発時と利用時", "text": model["serviceNote"]}, d["maintenance"]],
+                        {"title": "開発時と利用時", "text": model["serviceNote"]}, d["coordination"], d["maintenance"]],
         **practice_groups(model),
     }
     texts["safety"] += verification_items(model)
@@ -712,7 +747,9 @@ def sync_documents(model, outputs):
         path = ROOT / name
         source = replace_once(path.read_text(encoding="utf-8"), pattern, text)
         if name == "AGENTS.md":
-            rules = "\n".join(f'- **{item["title"]}**　{item["text"]}' for item in workflow_items(model["development"]))
+            d = model["development"]
+            rules = "\n".join(f'- **{item["title"]}**　{item["text"]}' for item in
+                              [d["owner"], *model["services"][0]["items"], d["coordination"], *workflow_items(d)])
             source = generated_block(source, "WORKFLOW", rules)
         if name == "CHANGELOG.md":
             entries = "\n".join(f'| {i["version"]}（Build {i["build"]}） | {i["change"]} | 共通データ・アプリ内履歴 |'
@@ -823,7 +860,7 @@ def runtime_fingerprint(model):
     sources["audio/spoken-count.js"] = (ROOT / "audio/spoken-count.js").read_text(encoding="utf-8")
     for language in ("ja", "en"):
         path = ROOT / "audio" / f"count-{language}.wav"
-        sources[str(path.relative_to(ROOT))] = checksum(path.read_bytes())
+        sources[str(path.relative_to(ROOT))] = media_metadata()["counts"][language]
     return checksum(json.dumps(sources, ensure_ascii=False, sort_keys=True).encode("utf-8"))
 
 
@@ -836,7 +873,8 @@ def render_pdf(html):
     with sync_playwright() as playwright:
         chromium = playwright.chromium.launch(executable_path=browser, args=["--disable-dev-shm-usage"])
         try:
-            page = chromium.new_page()
+            page = chromium.new_page(java_script_enabled=False)
+            page.route("**/*", lambda route: route.abort())
             page.set_content(html.decode("utf-8"))
             page.evaluate("document.fonts.ready")
             return page.pdf(prefer_css_page_size=True, print_background=True)
@@ -855,7 +893,7 @@ def guide_text(model, diagrams=True):
     sections["purpose"] = [purpose["subtitle"], *purpose["paragraphs"]]
     sections["cycle"] = list(workflow_text(d))
     sections["features"] = [f[k] for f in model["features"] for k in ("title", "summary", "notice") if k in f]
-    team = [d["owner"]["title"], *pairs([d["maintenance"]]), model["serviceNote"]]
+    team = [d["owner"]["title"], *pairs([d["coordination"], d["maintenance"]]), model["serviceNote"]]
     if diagrams:
         team.extend([*d["ownerActions"], d["publicationApproval"], *pairs([d["audience"]])])
         for key, field in (("technology", "timeline"), ("sync", "exchange")):
@@ -952,15 +990,24 @@ def validate_model(model):
     stages = development["phases"]
     routes = development["routes"]
     if (len(stages) != 5 or [i for i, stage in enumerate(stages, 1) if stage.get("dialogue")] != [1, 2, 5]
-            or set(routes) != {"normal", "preview"}
-            or routes["normal"]["command"] != "Codex" or routes["preview"]["command"] != "Codexプレビュー"
-            or "「実装」" not in routes["preview"].get("resume", "")
-            or "正式公開しません" not in routes["preview"]["text"]
-            or "追加の「実装」は不要" not in routes["normal"]["text"]
-            or not all(term in stages[3]["text"] for term in ("推奨思考量", "理由", "教員", "Codex"))
+            or {key: item["command"] for key, item in routes.items()} != COMMANDS
+            or [i["title"] for i in model["services"][0]["items"]] != ["ChatGPT", "Dot（AIアシスタント）", "Codex"]
+            or not all(term in stages[2]["text"] for term in ("担当", "開発経路", "推奨モデル", "思考量", "実行時期", "並行"))
+            or not all(term in stages[3]["text"] for term in ("教員が明示", "Dot", "承認範囲", "Codex Cloudに直接委任"))
+            or "mainへのマージも正式公開も行いません" not in routes["preview"]["text"]
+            or "確認・承認したプレビュー" not in routes["implement"]["text"]
+            or "最終検証" not in routes["implement"]["text"]
+            or "一括" not in routes["normal"]["text"]
+            or any("正式公開" not in routes[key]["text"] or "公開確認" not in routes[key]["text"]
+                   for key in ("normal", "implement"))
+            or not all(term in development["checks"][0]["text"] for term in ("委任直前", "mainのSHA", "起動時のHEAD"))
+            or not all(term in development["checks"][1]["text"] for term in ("承認対象", "最新main", "競合"))
             or not all(term in development["publish"]["text"] for term in ("PR", "main", "GitHub Pages"))
             or not all(value.strip() for value in workflow_text(development))):
         raise ValueError("Check the development workflow, handoff, preview and publication instructions")
+    for value in public_copy([development, model["services"], model["serviceNote"]]):
+        if re.search(r"Codexプレビュー|[「【]Codex[」】]|サポーター", value):
+            raise ValueError("Use the public roles and current workflow instructions")
     for section in instruction_sections(model).values():
         if not section["items"] or not all(value.strip() for value in chapter_text(section)):
             raise ValueError("Empty guide content")
@@ -1074,6 +1121,28 @@ def check_review(base, model, paths, data_changed=False):
         print("Review required: only detailed help/specification changed:", reason)
 
 
+def manual_only(base):
+    """Only the development help and its revision link may differ in the application."""
+    def without_guide(source):
+        source = generated_block(source, APP_BLOCK, "")
+        return replace_once(source, r'data-development-guide href="[^"]+"', 'data-development-guide href=""')
+
+    paths = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"],
+                                    cwd=ROOT, text=True).split("\0")
+    allowed = {"", "index.html", "AGENTS.md", "TESTING.md", "SPECIFICATION.md", "ROADMAP.md", "CHANGELOG.md",
+               "docs/product.json", "docs/manual-artifacts.json", "development-guide/index.html",
+               "tools/manual.html", "tools/manual.py", "tools/test-manual-browser.py", "tools/test-manual-review.py",
+               ".github/workflows/manual-consistency.yml"}
+    model = json.loads(MODEL.read_text(encoding="utf-8"))
+    if not set(paths) <= allowed | {"development-guide/" + pdf_name(model)}:
+        return False
+    previous = json.loads(subprocess.check_output(["git", "show", base + ":docs/product.json"], cwd=ROOT))
+    if any(model[key] != previous[key] for key in ("release", "film", "featureAvailability")):
+        return False
+    before = subprocess.check_output(["git", "show", base + ":index.html"], cwd=ROOT, text=True)
+    return without_guide(before) == without_guide((ROOT / "index.html").read_text(encoding="utf-8"))
+
+
 def check_against_commit(ref, model):
     commit = subprocess.check_output(
         ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], cwd=ROOT, text=True
@@ -1171,7 +1240,9 @@ def main():
     expected_pdf = {p.name for p in GUIDE.glob("ULTRA_TUNE_Ver.*_開発説明書.pdf")}
     if expected_pdf != {pdf.name}:
         raise ValueError("Regenerate to remove obsolete PDF versions")
-    manifest = {"film": film_assets(), "model": checksum(MODEL.read_bytes()), "html": checksum(html), "pdf": checksum(pdf.read_bytes())}
+    media = {key: media_metadata()[key] for key in ("counts", "bytes")}
+    manifest = {"film": film_assets(), "media": media, "model": checksum(MODEL.read_bytes()),
+                "html": checksum(html), "pdf": checksum(pdf.read_bytes())}
     outputs[MANIFEST] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
     if args.write:
         for path, content in outputs.items():
