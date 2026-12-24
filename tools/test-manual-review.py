@@ -31,8 +31,31 @@ class ManualReview(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "review.scope"):
             check_review(self.base, self.model, ["docs/product.json"])
 
-    def test_preview_needs_explicit_handoff(self):
-        self.model["development"]["routes"]["preview"]["resume"] = "そのまま公開します。"
+    def test_workflow_requires_approval_and_distinct_commands(self):
+        for key, field, replacement in (
+            ("normal", "command", "Codex"),
+            ("preview", "command", "Codexプレビュー"),
+            ("implement", "command", "【開発】"),
+            ("normal", "text", "検証で終了します。"),
+            ("preview", "text", "そのまま公開します。"),
+            ("implement", "text", "最終検証・正式公開・公開確認を行います。"),
+        ):
+            with self.subTest(route=key, field=field):
+                model = deepcopy(self.base)
+                model["development"]["routes"][key][field] = replacement
+                with self.assertRaisesRegex(ValueError, "workflow"):
+                    validate_model(model)
+
+    def test_workflow_requires_handoff_and_starting_revision(self):
+        d = self.model["development"]
+        for item in [d["phases"][3], *d["checks"]]:
+            with self.subTest(item=item["title"]):
+                original = item["text"]
+                item["text"] = "自動的に進めます。"
+                with self.assertRaisesRegex(ValueError, "workflow"):
+                    validate_model(self.model)
+                item["text"] = original
+        self.model["services"][0]["items"].pop(1)
         with self.assertRaisesRegex(ValueError, "workflow"):
             validate_model(self.model)
 

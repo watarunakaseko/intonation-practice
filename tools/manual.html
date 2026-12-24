@@ -75,6 +75,10 @@ h3{font-size:1.06em;line-height:1.35}
 .service-group h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px;font-size:1.14em}
 .service-group small{color:var(--muted);font-size:.76em;font-weight:700}
 .service-track{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.62fr) minmax(0,1fr);align-items:stretch;gap:6px}
+.service-track.team{grid-template-columns:repeat(3,minmax(0,1fr))}
+.team .card{flex-direction:column;align-items:start;gap:5px}
+.team .card .icon{width:26px;height:26px}
+.delegation{margin-top:.6em;text-align:center;font-weight:700;color:#145f65;font-size:.9em;text-wrap:balance}
 .service-track .card{padding:10px 12px;gap:10px;border:1px solid var(--line);background:#fff}
 .service-track .icon{width:34px;height:34px}
 .service-track h4{margin:0;font-size:1.02em;line-height:1.3}
@@ -106,7 +110,7 @@ h3{font-size:1.06em;line-height:1.35}
 .cycle-dialogue{grid-area:dialogue;display:grid;gap:6px;margin:0;min-width:0}
 .cycle-turn{padding:6px 9px;border-radius:8px;background:#e6eff9;border-inline-start:3px solid #698fb4}
 .cycle-turn.chat{background:#e9f3ea;border-color:#6d9878}
-.cycle-turn.code{background:#eeeaf7;border-color:#8b76ad}
+.cycle-turn.code,.cycle-turn.check{background:#eeeaf7;border-color:#8b76ad}
 .cycle-turn dt{display:flex;align-items:center;gap:5px;font-size:.87em;font-weight:750;line-height:1.15}
 .cycle-speaker-icon{flex:none;width:16px;height:16px}
 .cycle-turn dd{margin:3px 0 0;line-height:1.48}
@@ -123,6 +127,7 @@ h3{font-size:1.06em;line-height:1.35}
 .branches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:8px}
 .branch{padding:12px 14px;border:1px solid #a7cdd3;border-radius:10px;background:#e7f5f6;color:#135861;overflow-wrap:anywhere}
 .branch.preview{background:var(--wash);border-color:#bbcee4;color:#184477}
+strong.branch{word-break:keep-all}
 .branch h4{margin:0 0 .3em}
 .branch p{color:var(--ink);font-size:.94em}
 .branch .cycle-dialogue,.branch p+p,.branch dl+p{margin-top:.55em}
@@ -162,7 +167,8 @@ h3{font-size:1.06em;line-height:1.35}
  .dev-owner{gap:10px;padding:12px}
  .dev-phone{width:45px;height:45px}
  .service-group{padding:10px}
- .service-track{grid-template-columns:1fr}
+ .service-track,.service-track.team{grid-template-columns:1fr}
+ .team .card{flex-direction:row;align-items:center}
  .service-handoff{display:flex;align-items:center;justify-content:center;gap:7px}
  .service-handoff::before{content:"↓"}
  .feature-list{grid-template-columns:1fr;gap:9px}
@@ -242,15 +248,18 @@ h3{font-size:1.06em;line-height:1.35}
  .cover-mark{width:100px}
  .card{padding:9px 12px;break-inside:avoid}
  #development{line-height:1.54}
- .dev-owner{min-height:33mm;padding:4mm}
+ .dev-owner{padding:3mm}
  .dev-phone{width:19mm;height:19mm}
  .dev-owner li{font-size:10pt}
- .dev-connector{padding:2mm 0}
+ .dev-connector{padding:1mm 0}
  .service-group{padding:3mm}
- .service-track .card{min-height:29mm}
+ .service-track .card{padding:2mm;gap:1.5mm}
+ .team .card .icon{display:none}
+ .team .card h4{font-size:9.8pt}
+ #development .maintenance{margin-top:2mm;padding:2mm 3mm}
  .service-handoff{font-size:10pt}
- .dev-app .card{padding:4mm}
- .service-note{font-size:10pt;margin:0 4mm 4mm}
+ .dev-app .card{padding:2mm 4mm}
+ .service-note{font-size:10pt;margin:0 4mm 2mm}
  #features{padding:6mm 5mm 5mm}
  #features header{margin-bottom:3.4mm}
  .feature-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm}
@@ -296,6 +305,7 @@ h3{font-size:1.06em;line-height:1.35}
  .branch{padding:1.7mm 2mm;border-radius:2mm}
  .branch p,.publish{font-size:10pt}
  .branch .cycle-dialogue,.branch dl+p,.cycle>li>.cycle-dialogue{margin-top:1mm}
+ .branch .cycle-turn{grid-template-columns:14mm minmax(0,1fr)}
  .branch .cycle-turn dd{font-size:9.5pt}
  .publish{margin-top:1.5mm;padding:1.5mm 2mm}
  .cycle-note{margin-top:1.4mm;font-size:9pt}
