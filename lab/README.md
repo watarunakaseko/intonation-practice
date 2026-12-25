@@ -1,6 +1,10 @@
 # ULTRA LAB メトロノーム実験
 
-[基盤](https://watarunakaseko.github.io/intonation-practice/lab/)と[総合](https://watarunakaseko.github.io/intonation-practice/lab/?view=all)・[音響](https://watarunakaseko.github.io/intonation-practice/lab/?view=sound)・[視認性と操作性](https://watarunakaseko.github.io/intonation-practice/lab/?view=visual)を同じ比較画面で提供する。QRは [入口](qr/lab.svg)・[総合](qr/all.svg)・[音響](qr/sound.svg)・[視認性と操作性](qr/visual.svg)。設定や利用者情報はURLに入れない。
+[メトロノーム実験](https://watarunakaseko.github.io/intonation-practice/lab/)と[配布用QR](qr/lab.svg)から同じ画面を開く。配布済みの [総合](qr/all.svg)（`?view=all`）、[音響](qr/sound.svg)（`?view=sound`）、[視認性と操作性](qr/visual.svg)（`?view=visual`）は互換入口として維持する。`views` の旧名称は配布済みQRの識別用。URLに設定や利用者情報を含めない。
+
+番号で候補を選び、左右のボタンで一つずつ切り替える。再生したままでも音色・振り子・拍頭強調を独立して変えられる。拡大表示では振り子・拍・再生停止・テンポ操作を残す。
+
+「詳細設定」は初め閉じている。出力方式は個別最大、再生音量は20%。音量100%には確認が必要で、停止時に20%に戻る。詳細設定では出力方式・アクセント・細分拍、現行との比較、端末内の3枠の保存と呼び出し、現在の設定のテキストコピーを扱う。以前の保存形式を維持し、上書きは確認後のみ。呼び出し時の音量は最大20%とする。
 
 ## 公開と終了
 
