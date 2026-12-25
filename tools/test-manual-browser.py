@@ -74,9 +74,9 @@ def check_workflow(view, model):
     assert view.locator(".branches").count() == 2
     for group in view.locator(".branches").all():
         normal = group.locator(".normal").bounding_box()
-        preview = group.locator(".preview").bounding_box()
-        assert (preview["x"] >= normal["x"] + normal["width"] - 1 or
-                preview["y"] >= normal["y"] + normal["height"] - 1)
+        lab = group.locator(".lab").bounding_box()
+        assert (lab["x"] >= normal["x"] + normal["width"] - 1 or
+                lab["y"] >= normal["y"] + normal["height"] - 1)
 
 
 def check_navigation(page, model, width, height):

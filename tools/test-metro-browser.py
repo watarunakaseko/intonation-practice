@@ -131,6 +131,8 @@ def check(page, smoke):
         page.locator("[data-t=start]").click()
         assert not errors, errors
         print("PASS", url, "tonguing home entry, 30 patterns, two bars, guide and common click")
+        from lab_browser import smoke as lab_smoke
+        lab_smoke(page)
         return
     page.locator("#judgeToggle").click()
     level(page, 1)
