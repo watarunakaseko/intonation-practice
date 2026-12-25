@@ -10,6 +10,14 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = json.loads((ROOT / "docs/product.json").read_text())["release"]
 
+# Captured from the Build 207 QR. Keep this independent of the current encoder.
+TASK_207 = (
+    "eyJ2IjoxLCJmIjoidG9uZ3VpbmciLCJtIjoiY29uZGl0aW9ucyIsIm4iOjEsInQiOjAsInMiOnsibWV0ZXIiOiIzLzQiLCJi"
+    "cG0iOjExNiwiY291bnRJbiI6MSwiZ3VpZGUiOmZhbHNlLCJzZWxlY3RlZCI6WyJUSyJdLCJvcmRlciI6InNlcXVlbmNlIiwi"
+    "Y2hhbmdlIjoiYmFyIiwibWFya3MiOlsiLi4uLiIsIi4uLi4iLCIuLi4uIl0sInNlcXVlbmNlIjpbXSwic3RhZ2VSZXBlYXRz"
+    "IjoyLCJsaW1pdCI6bnVsbCwicmFtcCI6bnVsbCwicmVzdCI6bnVsbH19"
+)
+
 # Keep the native graph, gain automation and ended listeners. No real microphone,
 # media playback or pitched signal. Observe the scheduler before each silent timer.
 FIXTURE = """
@@ -60,6 +68,31 @@ HTMLMediaElement.prototype.play=()=>Promise.reject(Error('media disabled'));
 def level(page, value, bus="metro"):
     page.wait_for_function("""([name,v])=>window.clock &&
         Math.abs(UTAudio.mixer(clock)[name].gain.value-v)<1e-5""", arg=[bus, value], timeout=4000)
+
+
+def open_tonguing(page):
+    title = "楽器演奏技術トレーニング"
+    page.locator("#homePanel [data-screen=technique]").click()
+    page.get_by_role("heading", name=title, exact=True).wait_for()
+    cards = page.locator("#techniquePanel .home-card")
+    assert cards.count() == 1 and cards.locator("strong").inner_text() == "タンギング"
+    assert cards.locator(".home-copy > span").inner_text() == "T・Kの反復と先読み練習"
+    cards.click()
+    page.locator("#tonguingContent h1").wait_for()
+
+
+def check_legacy_tonguing_task(page, url):
+    saved = page.evaluate("localStorage.getItem('tonguing-settings-v1')")
+    page.goto(url + "#task=" + TASK_207)
+    page.locator(".learning-session").wait_for()
+    assert page.locator("#techniquePanel").is_hidden()
+    assert page.locator("[data-t=bpm]").input_value() == "116"
+    assert page.locator("[data-t=meter]").input_value() == "3/4"
+    assert not page.locator("[data-t=guide]").is_checked()
+    page.locator("[data-t=back]").click()
+    page.locator("#techniqueTitle").wait_for()
+    assert "#task=" not in page.url and page.evaluate("localStorage.getItem('tonguing-settings-v1')") == saved
+    print("PASS", url, "Build 207 QR task directly opened, settings preserved on return")
 
 
 def check(page, smoke):
@@ -117,8 +150,7 @@ def check(page, smoke):
           "wood/electronic, standalone 1.4, note/chord 1, release 1.4, queued click and 120 BPM (silent)")
     if smoke:
         page.locator("#homeToggle").click()
-        page.locator("[data-screen=tonguing]").click()
-        page.locator("#tonguingContent h1").wait_for()
+        open_tonguing(page)
         assert page.locator("[data-t=patterns] button").count() == 30
         lanes = page.locator(".tonguing-lane")
         assert "第1小節" in lanes.first.inner_text() and "第2小節" in lanes.last.inner_text()
@@ -129,8 +161,21 @@ def check(page, smoke):
         level(page, 1)
         assert page.evaluate("clicks[0].name==='metro'")
         page.locator("[data-t=start]").click()
+        page.locator("[data-t=back]").click()
+        page.locator("#techniqueTitle").wait_for()
+        page.locator("#utModeMenu summary").click()
+        page.locator("#toneToggle").click()
+        page.locator("#notes").wait_for()
+        page.locator("#utModeMenu summary").click()
+        page.locator("#techniqueToggle").click()
+        page.locator("#techniquePanel [data-screen=tonguing]").click()
+        page.locator("#tonguingContent h1").wait_for()
+        page.locator("#homeToggle").click()
+        page.locator("#homeTitle").wait_for()
+        check_legacy_tonguing_task(page, url)
+        page.locator("#homeToggle").click()
         assert not errors, errors
-        print("PASS", url, "tonguing home entry, 30 patterns, two bars, guide and common click")
+        print("PASS", url, "tonguing via home and mode menu, back, 30 patterns, two bars, guide and common click")
         from lab_browser import smoke as lab_smoke
         lab_smoke(page)
         return

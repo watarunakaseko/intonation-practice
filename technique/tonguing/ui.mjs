@@ -18,7 +18,7 @@ export function mount(host,api) {
     min + '" max="' + max + '" value="' + value + '" data-t="' + key + '"></label>';
   const toggle = (key,title) => '<label><input type="checkbox" data-t="' + key + '">' + title + '</label>';
   host.innerHTML = `
-    <div class="tk-head"><div><small>演奏技術トレーニング</small><h1 tabindex="-1" data-t="title">タンギング</h1></div>
+    <div class="tk-head"><div>${button('back','‹ 楽器演奏技術トレーニングに戻る')}<h1 tabindex="-1" data-t="title">タンギング</h1></div>
       <div data-t="tools"></div></div>
     <div class="tk-stage" data-t="stage">
       <div data-t="score"></div><div data-t="arm" hidden></div>
@@ -324,6 +324,7 @@ export function mount(host,api) {
     if (on) document.querySelector('.app').scrollTop = 0;
     else get('stage').scrollIntoView({block:'start'});
   };
+  get('back').onclick = api.back;
   get('help').onclick = api.help;
   get('guide').onchange = () => {
     if (!plan) return;
