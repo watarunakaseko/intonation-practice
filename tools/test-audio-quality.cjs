@@ -39,7 +39,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
   const equal=midi=>442*2**((midi-69)/12);
   const chord=(root,kind,_law,indices)=>indices.map(i=>root*[1,kind==='minor'?6/5:5/4,3/2][i]);
   const basicsChord=biggest.map(note=>tuningFrequency(note,equal,chord));
-  for(const type of ['electronic','wood']){
+  for(const type of ['electronic','wood','core']){
   const measures=await page.evaluate(async ({basicsChord,type})=>{
    const {mixer,songLevels,levels,setBasicsMaster,durations}=window.UTAudio;
    const clickDuration=durations[type],scheduleClick=(c,time,options)=>UTAudio.scheduleClick(c,time,{...options,type});
@@ -238,7 +238,7 @@ const url = process.env.UT_TEST_URL || 'http://127.0.0.1:3000/';
     return expected.every((sample,i)=>sample===buffer[i]);
    });
   },type);
-  await usesColor('wood');
+  await usesColor('core');
   await page.locator('#metroToggle').click();
   await page.locator('#metroClose').click();
   const clearClicks=()=>page.evaluate(()=>{window.audioInspection.clicks.length=0});

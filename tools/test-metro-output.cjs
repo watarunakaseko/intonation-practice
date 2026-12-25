@@ -179,8 +179,32 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24','3678261'].map(
    console.log('Before guard',preMax,'max guard error',guardError,'L/R error',stereoError);
    if(!(interpolated<.944))throw Error('Intersample peak '+interpolated);
    console.log('PASS bars',comparisons,'max',max,'8x estimate',interpolated,'scaled error',residual,'mixed error',unchanged);
+   // The core's uncorrected channel is the mixed-use reference. Every
+   // legacy route must apply exactly the existing allowance to this signal.
+   for(const rate of rates)for(const bpm of [40,150,240])for(const meter of [2,3,4,6]){
+    const opts={type:'core',mix:all,rate,bpm,meter,ticks:UTMetronome.barTicks(meter)};
+    const dry=await render(UTAudio,opts);
+    for(const [level,gain] of Object.entries({click:1,scaleClick:.84,concurrentClick:.16,
+            songClick:.30,reviewClick:.30,basicsClick:.54,basicsSoloClick:1})){
+      near(diff(await render(UTAudio,{...opts,route:level}),dry,gain),0,1e-6);
+      near(diff(await render(UTAudio,{...opts,route:'metro',level}),dry,gain),0,1e-6);
+    }
+    const solo=await render(UTAudio,{...opts,route:'metro',level:'solo',tap:true});
+    near(diff(await render(UTAudio,{...opts,route:'basicsMetro',level:'solo',master:.64}),solo,.64),0,1e-6);
+    if(peak(dry)+.75*.35>=.94||peak(solo)>=.94||interpolatedPeak(solo,rate)>=1)throw Error('Core headroom');
+    const step=60*rate/bpm/UTMetronome.ticksPerBeat(meter);
+    for(let i=0;i<opts.ticks;i++){
+      const pulse=UTMetronome.pulse(i,all,meter);
+      if(!pulse)continue;
+      const start=Math.round(i*step),end=Math.round((i+pulse.next)*step);
+      if(peak(solo.subarray(start,start+Math.floor(rate*.002)))<1e-5)throw Error('Lost onset');
+      near(peak(solo.subarray(end-Math.floor(rate*.003),end)),0);
+    }
+   }
+   near(guardError,0);
+   console.log('PASS core peak, guard, tails, seven mixed buses and MASTER across rates, meters and tempos');
    // Queue all five clicks before changing the route in both directions.
-   for(const type of ['wood','electronic'])for(const basics of [false,true]){
+   for(const type of ['wood','electronic','core'])for(const basics of [false,true]){
     const c=new OfflineAudioContext(1,48000,48000),graph=UTAudio.mixer(c);
     const output=basics?graph.basicsMetro:graph.metro;
     const set=route=>UTAudio.setMetroLevel(c,basics,route);
@@ -191,7 +215,7 @@ const history=['883e420','8f7d8fa','d858627','ac630d5','8755e24','3678261'].map(
     }
     const data=(await c.startRendering()).getChannelData(0);
     const samples=i=>data.slice(4800+9600*i,9600+9600*i);
-    const base=await render(prior,{type});
+    const base=await render(type==='core'?UTAudio:prior,{type});
     const solo=await render(UTAudio,{type,route:'metro',level:'solo'});
     for(const [i,wave] of [solo,base,solo].entries())near(diff(samples(i),wave),0);
     // Web Audio suspension rounds up to the next 128-frame boundary.

@@ -106,10 +106,10 @@ def check(page, smoke):
     assert page.locator('meta[name="app-version"]').get_attribute("content") == str(RELEASE["build"])
     assert page.locator('meta[name="app-release"]').get_attribute("content") == RELEASE["version"]
     # Verify the actual served engine as well as the release labels. These
-    # contexts render only the two existing clicks, with no playback device.
+    # contexts render only the three common clicks, with no playback device.
     levels = page.evaluate("""async()=>{
         const result=[];
-        for(const type of ['electronic','wood'])for(const basics of [false,true]){
+        for(const type of ['electronic','wood','core'])for(const basics of [false,true]){
             const c=new OfflineAudioContext(1,9600,48000),g=UTAudio.mixer(c);
             const pulse=UTMetronome.pulse(0,[100,100,100,100],4);
             UTAudio.setMetroLevel(c,basics,'solo');
@@ -119,18 +119,31 @@ def check(page, smoke):
         }
         return result;
     }""")
-    for (peak, db), expected in zip(levels, [-15.312, -15.312, -14.821, -14.821], strict=True):
+    for (peak, db), expected in zip(levels, [-15.312, -15.312, -14.821, -14.821, -11.088, -11.088], strict=True):
         assert abs(peak - .9326625) < .00001 and abs(db - expected) < .002, levels
     print("PASS", url, "48 kHz 100 ms peak/RMS dBFS, normal and BASICS", levels)
     page.locator("[data-screen=tone]").click()
     page.locator("#metroOpen").click()
+    assert page.locator("#metroColor").input_value() == "core"
+    page.locator("#metroPendulum").click()
+    weight = page.locator("#metroStage [data-weight]")
+    assert page.locator("#metroStage [data-rings]").count() == 2
+    weight.press("End")
+    assert page.locator("#metroBpm").input_value() == "240"
     page.locator("#metroBpm").fill("120")
     page.locator("#metroBpm").press("Tab")
     page.locator("#metroToggle").click()
     level(page, 1.4)
-    assert page.evaluate("clicks[0].name==='metro' && clicks[0].length===55")
+    assert page.evaluate("clicks[0].name==='metro' && clicks[0].length===40")
+    assert weight.get_attribute("aria-valuenow") == "120"
+    page.wait_for_function("Array.from(document.querySelectorAll('#metroStage [data-light]')).some(g=>+g.getAttribute('opacity')>0)")
+    page.locator("#metroColor").select_option("wood")
+    page.wait_for_function("clicks.at(-1).length===55")
     page.locator("#metroColor").select_option("electronic")
     page.wait_for_function("clicks.at(-1).length===28")
+    page.locator("#metroColor").select_option("core")
+    page.wait_for_function("clicks.at(-1).length===40")
+    page.locator("#metroStandard").click()
     page.locator("#metroClose").click()
     # Use a future pulse inside the 120 ms lookahead and verify its identity.
     page.wait_for_function("""()=>{
@@ -147,7 +160,7 @@ def check(page, smoke):
     assert page.evaluate("clicks.every((e,i)=>!i||Math.abs(e.at-clicks[i-1].at-.5)<1e-6)")
     assert not errors, errors
     print("PASS", url, RELEASE["version"], RELEASE["build"],
-          "wood/electronic, standalone 1.4, note/chord 1, release 1.4, queued click and 120 BPM (silent)")
+          "core/wood/electronic, adjustable weight, fixed endpoints, standalone 1.4, note/chord 1, release 1.4, queued click and 120 BPM (silent)")
     if smoke:
         page.locator("#homeToggle").click()
         open_tonguing(page)

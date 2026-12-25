@@ -80,7 +80,7 @@ if(!process.argv.includes('--clock-only'))(async()=>{
     await field('Open').click();
     const peaks=await page.evaluate(async()=>{
       const peaks=[];
-      for(const type of ['wood','electronic'])for(const rate of [44100,48000]){
+      for(const type of ['wood','electronic','core'])for(const rate of [44100,48000]){
         const c=new OfflineAudioContext(1,rate,rate),stream=new Set();
         for(let i=0;i<48;i++){
           const p=UTMetronome.pulse(i,[100,100,100,100],4);
@@ -123,7 +123,7 @@ if(!process.argv.includes('--clock-only'))(async()=>{
     assert(active.length>10&&active.at(-1)[0]>first+2);
     for(const [at,degrees,number] of active){
       const q=(at-first)*2;
-      close(angle(q),degrees,2.5);
+      close(angle(q)*46/56,degrees,2.5);
       if(Math.abs(q-Math.round(q))>.01)assert.equal(number,String(Math.floor(q)%4+1));
     }
     await field('MixReset').click();await field('Meter').selectOption('6');
