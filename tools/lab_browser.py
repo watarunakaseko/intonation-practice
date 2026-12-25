@@ -15,6 +15,96 @@ MODEL = json.loads((ROOT / "docs/product.json").read_text())
 URL = os.environ.get("UT_TEST_URL", "http://127.0.0.1:3000/")
 
 
+# Chromium models the Web API contract only. No access to an iPhone switch.
+SESSION_PROBE = """
+if (location.pathname.endsWith('/lab/')) {
+    const probe=window.labProbe={type:'auto',events:[],fault:'',unexpected:[]};
+    const session={
+        get type() { return probe.type },
+        set type(value) {
+            if(probe.fault==='set' || probe.fault==='restore' && value!=='playback')
+                throw Error('session unavailable');
+            probe.type=value;
+            probe.events.push(value);
+        }
+    };
+    Object.defineProperty(navigator,'audioSession',{get(){
+        if(probe.fault==='get')throw Error('session unavailable');
+        if(probe.fault==='absent')return undefined;
+        return session;
+    }});
+    for(const [object,key] of [[navigator.mediaDevices,'getUserMedia'],
+                               [AudioContext.prototype,'setSinkId'],[HTMLMediaElement.prototype,'play']]){
+        if(object?.[key])object[key]=async()=>{ probe.unexpected.push(key); throw Error(key) };
+    }
+    const inClick=()=>window.event?.type==='click' && window.event.isTrusted;
+    window.AudioContext=class extends AudioContext {
+        constructor(...args) {
+            probe.events.push(['new',probe.type,inClick()]);
+            super(...args);
+        }
+        resume() {
+            probe.events.push(['resume',probe.type,inClick()]);
+            if(probe.fault==='resume')return Promise.reject(Error('resume failed'));
+            if(probe.fault==='wait')return new Promise(resolve=>probe.finish=resolve);
+            return super.resume();
+        }
+    };
+}
+"""
+
+
+def check_sessions(page):
+    play = page.locator("#play")
+    for initial, fault, during in [
+        ("auto", "", "playback"), ("ambient", "", "playback"), ("playback", "", "playback"),
+        ("play-and-record", "", "play-and-record"), ("auto", "absent", "auto"),
+        ("auto", "get", "auto"), ("auto", "set", "auto"), ("auto", "restore", "playback")
+    ]:
+        count = page.evaluate("""([type,fault])=>{
+            Object.assign(labProbe,{type,fault,events:[]});
+            return clicks.length;
+        }""", [initial, fault])
+        play.tap()
+        page.wait_for_function("n=>clicks.length>n", arg=count)
+        assert page.evaluate("labProbe.type") == during
+        assert page.evaluate("labProbe.events.at(-1)") == ["resume", during, True]
+        play.tap()
+        assert page.evaluate("labProbe.type") == (initial if fault != "restore" else "playback")
+        if initial == during:
+            assert page.evaluate("labProbe.events.every(Array.isArray)")
+    page.evaluate("Object.assign(labProbe,{type:'auto',fault:'resume'})")
+    play.tap()
+    page.locator("#status").wait_for()
+    assert page.evaluate("labProbe.type") == "auto" and play.is_enabled()
+    count = page.evaluate("() => { labProbe.fault='wait'; return clicks.length }")
+    play.tap()
+    page.evaluate("() => { dispatchEvent(new PageTransitionEvent('pagehide')) }")
+    page.wait_for_function("!document.querySelector('#play').disabled")
+    assert page.evaluate("[labProbe.type,clicks.length]") == ["auto", count]
+    page.evaluate("labProbe.fault=''")
+    play.tap()
+    page.wait_for_function("n=>clicks.length>n", arg=count)
+    page.evaluate("() => labProbe.finish()")
+    assert page.evaluate("labProbe.type==='playback' && clicks.length>0")
+    page.evaluate("labProbe.type='play-and-record'")
+    play.tap()
+    assert page.evaluate("labProbe.type") == "play-and-record"
+    page.evaluate("labProbe.type='auto'")
+    play.tap()
+    page.evaluate("""addEventListener('pagehide',()=>{
+        sessionStorage.setItem('test-session-on-exit',labProbe.type);
+    })""")
+    assert page.evaluate("labProbe.unexpected") == []
+    page.locator("header a").tap()
+    page.locator("#utSplash").wait_for(state="hidden")
+    assert page.evaluate("sessionStorage.getItem('test-session-on-exit')") == "auto"
+    page.locator('a[href="./lab/"]').tap()
+    play.wait_for()
+    assert page.evaluate("[labProbe.events,clicks.length]") == [[], 0]
+    print("PASS session restart, missing/throwing API, ownership, failed and pending resume, exit/reentry")
+
+
 def smoke(page):
     requests = []
     errors = []
@@ -30,6 +120,7 @@ def smoke(page):
         return
     if not any(p["id"] == "metro" for p in active):
         return
+    page.add_init_script(SESSION_PROBE)
     original = page.evaluate("localStorage.getItem('metro-bpm')")
     home.click()
     page.locator("#play").wait_for()
@@ -44,6 +135,7 @@ def smoke(page):
         assert page.locator(f"#{key} option").evaluate_all("list=>list.map(el=>el.value)") == ids
     page.locator("#bpm").fill("200")
     page.locator("#bpm").press("Enter")
+    assert page.evaluate("[labProbe.events,clicks.length]") == [[], 0]
     page.locator("#play").click()
     page.wait_for_function("clicks.length>=2")
     page.locator("#sound").select_option("R01")
@@ -52,6 +144,11 @@ def smoke(page):
     page.wait_for_function("clicks.some(x=>x.length===55)")
     assert page.locator("#current").text_content().split("  ·  ") == ["R01", "P08", "E06"]
     page.locator("#play").click()
+    assert page.evaluate("labProbe.events") == [
+        "playback", ["new", "playback", True], ["resume", "playback", True], "auto"
+    ]
+    assert page.evaluate("labProbe.unexpected") == []
+    print("PASS", URL, "LAB simulated Audio Session: explicit click, playback before context/resume, stop restores auto")
     assert page.evaluate("localStorage.getItem('metro-bpm')") == original
     for key in ("lab", "all", "sound", "visual"):
         suffix = "lab/" + ("" if key == "lab" else "?view=" + key)
@@ -84,12 +181,13 @@ def smoke(page):
 
 def exercise(browser, fixture):
     page = browser.new_page(has_touch=True, viewport={"width": 390, "height": 844})
-    page.add_init_script(fixture)
+    page.add_init_script(fixture + SESSION_PROBE)
     page.set_default_timeout(8000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(urljoin(URL, "lab/"))
     page.locator("#play").wait_for()
+    check_sessions(page)
     field = lambda key: page.locator("#"+key)
     sizes = [(320, 568), (360, 640), (375, 667), (390, 844), (412, 915), (430, 932),
              (568, 320), (667, 375), (844, 390), (768, 1024), (1024, 768), (1280, 720), (1920, 1080)]

@@ -66,7 +66,7 @@ export function mount(host){
       </div>
       <div class="notes">
         <p id="hint"></p>
-        <p>端末の音量も小さくして始めてください。</p>
+        <p>消音中も鳴る場合があります。小音量でお試しください。</p>
       </div>
     </section>
   </div>
@@ -115,7 +115,7 @@ export function mount(host){
     <p>中央の番号から一覧を開き、左右のボタンで前後の候補を試せます。Rは現行音、Sは実験音、Pは振り子、Eは拍頭の目印です。E07では先端・軌道・拍番号を強調します。</p>
     <p>数値と＋−で40〜240 BPMを指定。P01〜P12のおもりを上に動かすと遅く、下に動かすと速くなります。6/8では八分音符が1拍、2拍で片道です。毎拍鳴らすには「詳細設定」で八分も上げます。</p>
     <p>「詳細設定」で音量の基準を変更できます。同一ピークは波形の最大値、同一実効値は発音から100 msのエネルギーを役割別に揃えます。個別最大ではピークを保護しながら音色ごとに調整します。端末での聞こえ方は異なります。</p>
-    <p>再生音量は20%から始まり、100%は停止時に解除されます。音を消して振り子だけでも試せます。負担を感じたら停止してください。</p>
+    <p>対応するブラウザでは「開始」でメディア再生を指定します。iPhoneの消音モード中も音が出る場合があります。端末の音量を下げてからお試しください。再生音量は20%から始まり、100%は停止時に解除されます。音を消して振り子だけでも試せます。負担を感じたら停止してください。</p>
   </dialog>`;
 
   const s=structuredClone(defaults), player=new Player(s);
@@ -269,6 +269,7 @@ export function mount(host){
   apply();
   function stop(){
     player.stop();
+    $('play').disabled=false;
     cancelAnimationFrame(frame);
     if(boost)level(20);
     $('play').textContent='▶ 開始';
@@ -288,7 +289,8 @@ export function mount(host){
     $('play').disabled=true;
     $('status').textContent='';
     try{
-      await player.start();
+      if(await player.start()===false)return;
+      $('play').disabled=false;
       if(document.hidden)return stop();
       $('play').textContent='■ 停止';
       $('play').classList.add('playing');
@@ -298,7 +300,7 @@ export function mount(host){
     }catch{
       stop();
       $('status').textContent='音声を開始できません。端末の設定をご確認ください。';
-    }finally{$('play').disabled=false}
+    }
   };
   addEventListener('pagehide',stop);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
