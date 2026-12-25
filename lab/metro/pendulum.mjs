@@ -1,3 +1,4 @@
+import {signals,endpoints} from './endpoints.mjs';
 const grid=globalThis.UTMetronome;
 
 // id, name, angle, thickness, rod, tip, weight, size, travel, marks,
@@ -22,7 +23,7 @@ export const designs=styles.map(([id,name,angle,width,rod,tip,weight,size,travel
 export const emphasis=[
   ['E00','標準'],['E01','先端'],['E02','左右の端点'],['E03','針全体'],
   ['E04','軌道'],['E05','大型ランプ'],['E06','拍番号'],['E07','複合']
-].map(([id,name])=>({id,name}));
+].map(([id,name])=>({id,name})).concat(signals);
 
 function pose(d,q){
   const cosine=grid.angle(q)/56;
@@ -112,8 +113,10 @@ export function pendulum(svg,settings,setBpm){
       if(n){e.preventDefault();setBpm(settings.bpm+n)}
     };
   }
+  const lights=endpoints(svg,d,point);
   let lastBpm,lastCue;
-  function draw(q,pulse,first){
+  function draw(q,pulse,first,turnMs){
+    lights.draw(settings.emphasis,q,first,turnMs);
     const {a,scale}=pose(d,q);
     arm.setAttribute('transform',`translate(180 173) rotate(${a}) scale(1 ${scale})`);
     if(lastBpm!==settings.bpm){
@@ -135,5 +138,5 @@ export function pendulum(svg,settings,setBpm){
     trackLine.setAttribute('stroke-width',lit?(first?8:5):(fixed?3:2));
     trackLine.setAttribute('opacity',lit||fixed?1:.48);
   }
-  return {draw,marks};
+  return {draw,marks,resize:lights.resize};
 }

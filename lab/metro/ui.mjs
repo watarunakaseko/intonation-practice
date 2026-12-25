@@ -1,7 +1,7 @@
 import '../../audio/engine.js';
 import '../../audio/metronome.js';
 import {Player} from './player.mjs';
-import {sounds} from './sounds.mjs';
+import {sounds,sources} from './sounds.mjs';
 import {designs,emphasis,pendulum} from './pendulum.mjs';
 
 const $=id=>document.getElementById(id);
@@ -9,7 +9,15 @@ const storage='ultra-lab.metro.favorites';
 const defaults={sound:'S02',design:'P01',emphasis:'E07',bpm:80,meter:4,accent:true,
   mix:[80,0,0,0],mode:'max',volume:20};
 const labels={sound:'音色',design:'振り子',emphasis:'拍頭強調'};
-const options={sound:sounds,design:designs,emphasis};
+// Use the same order for native selection, ID readout and both step buttons.
+const soundGroups=[
+  ['現行',sounds.filter(s=>s.type)],
+  ['比較元の4音',sounds.filter(s=>sources.includes(s.id))],
+  ['配合・時間差',sounds.filter(s=>s.weights)],
+  ['部分音の再設計',sounds.filter(s=>s.id>='S53')],
+  ['その他の実験音',sounds.filter(s=>!s.type&&s.id<='S40'&&!sources.includes(s.id))]
+];
+const options={sound:soundGroups.flatMap(([,items])=>items),design:designs,emphasis};
 const picker=key=>`<div class="picker">
   <label for="${key}">${labels[key]}<span id="${key}Name"></span></label>
   <div class="stepper">
@@ -113,6 +121,8 @@ export function mount(host){
     <form method="dialog"><h2 id="guideTitle">使い方</h2><button>閉じる</button></form>
     <p>正式採用前の実験です。通常モードの設定は変わりません。レビューは収集しません。</p>
     <p>中央の番号から一覧を開き、左右のボタンで前後の候補を試せます。Rは現行音、Sは実験音、Pは振り子、Eは拍頭の目印です。E07では先端・軌道・拍番号を強調します。</p>
+    <p>音色の「比較元の4音」はS05・S19・S22・S24です。続くS41〜S52で配合や立ち上がりの違い、S53〜S56で響きの違いを比べられます。</p>
+    <p>P01でE02とE08〜E13を比べてみましょう。新しい目印は左右の折り返し位置に固定し、1拍目は輪や線を二重にします。6/8では2拍ごとに点灯します。光が気になるときはE00を選んでください。</p>
     <p>数値と＋−で40〜240 BPMを指定。P01〜P12のおもりを上に動かすと遅く、下に動かすと速くなります。6/8では八分音符が1拍、2拍で片道です。毎拍鳴らすには「詳細設定」で八分も上げます。</p>
     <p>「詳細設定」で音量の基準を変更できます。同一ピークは波形の最大値、同一実効値は発音から100 msのエネルギーを役割別に揃えます。個別最大ではピークを保護しながら音色ごとに調整します。端末での聞こえ方は異なります。</p>
     <p>対応するブラウザでは「開始」でメディア再生を指定します。iPhoneの消音モード中も音が出る場合があります。端末の音量を下げてからお試しください。再生音量は20%から始まり、100%は停止時に解除されます。音を消して振り子だけでも試せます。負担を感じたら停止してください。</p>
@@ -166,7 +176,7 @@ export function mount(host){
     const phase=p ? (p.quarter*(p.meter===6?2:1))%1 : 0;
     const pulse=beat>=0&&phase<Math.min(.4,s.bpm*.0018);
     const first=beat===0;
-    arm.draw(p?.quarter??.5,pulse,first);
+    arm.draw(p?.quarter??.5,pulse,first,p?.turnMs);
     const key=[beat,p?.meter??s.meter,pulse,s.emphasis].join();
     if(lastBeat===key)return;
     lastBeat=key;
@@ -197,9 +207,14 @@ export function mount(host){
     $(key+'Name').textContent=id==='R01'?'現行・木':selected.name;
     if(key==='sound'){
       const sound=selected;
-      if(sound.hz)previousSound=id;
-      $('candidate').disabled=!!sound.hz;
-      $('profile').textContent=sound.hz?`通常拍の中心 ${sound.hz} Hz ・ 最長 ${sound.length} ms`:'通常モードの単独クリックを使用';
+      if(!sound.type)previousSound=id;
+      $('candidate').disabled=!sound.type;
+      if(sound.weights){
+        const recipe=weights=>weights.flatMap((v,i)=>v?[sources[i]+'×'+v]:[]).join(' ＋ ');
+        $('profile').textContent=recipe(sound.weights)+(sound.tail?' → '+recipe(sound.tail)+'（'+sound.fade+' ms）':'')+' ・ 最長 '+sound.length+' ms';
+      }else{
+        $('profile').textContent=sound.hz?`通常拍の設計周波数 ${sound.hz} Hz ・ 最長 ${sound.length} ms`:'通常モードの単独クリックを使用';
+      }
     }
     if(key==='design'){
       const fixed=id==='P00';
@@ -216,7 +231,15 @@ export function mount(host){
     choose(key,list[($(key).selectedIndex+n+list.length)%list.length].id);
   }
   for(const [key,list] of Object.entries(options)){
-    for(const item of list)$(key).add(new Option(item.id+'　'+item.name,item.id));
+    const groups=key==='sound'?soundGroups:[[null,list]];
+    for(const [name,items] of groups){
+      const parent=name?document.createElement('optgroup'):$(key);
+      if(name){
+        parent.label=name;
+        $(key).append(parent);
+      }
+      for(const item of items)parent.append(new Option(item.id+'　'+item.name,item.id));
+    }
     $(key).onchange=()=>choose(key,$(key).value);
   }
   for(const b of host.querySelectorAll('[data-step]'))b.onclick=()=>shift(b.dataset.key,Number(b.dataset.step));
@@ -267,6 +290,7 @@ export function mount(host){
     level(Math.min(s.volume,20));
   }
   apply();
+  new ResizeObserver(()=>arm.resize()).observe($('dial'));
   function stop(){
     player.stop();
     $('play').disabled=false;

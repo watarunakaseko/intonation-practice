@@ -42,6 +42,29 @@ const designs = [
   ['S38','複合・拡散',1710,.6,8,12,60,[[1.33,.54],[2.21,.41],[3.07,.28]],.21,-.16],
   ['S39','複合・高い芯',3970,.7,18,7,51,[[1.6,.18]],.07,-.08],
   ['S40','複合・広帯域',1170,.3,10,10,58,[[2.18,.62],[3.67,.42],[5.49,.35]],.52,.17],
+  // Independent reconstructions: sharp odd modes, rim noise and metal partials.
+  ['S53','芯・三倍音',1470,.4,12,7,44,[[3,.27],[2.28,.13]],.09,.015],
+  ['S54','縁・高い芯',3230,.32,9,6,38,[[1.32,.32],[2.35,.14]],.33,.07],
+  ['S55','鋲・短い尾',4020,.28,3,3.6,22,[[1.57,.25],[1.82,.18]],.19,.1],
+  ['S56','芯・持続',1880,.65,24,10,68,[[1.76,.11],[2.24,.08],[3,.05]],.06,.012],
+];
+
+// Amplitude weights after matching component peaks. A second set crossfades
+// from the attack to the body. All layers become one buffer before protection.
+export const sources=['S05','S19','S22','S24'];
+const blends=[
+  ['S41','四種・均等',[1,1,1,1]],
+  ['S42','主・電子',[6,1,1,1]],
+  ['S43','主・縁',[1,6,1,1]],
+  ['S44','主・硬質',[1,1,6,1]],
+  ['S45','主・鋲',[1,1,1,6]],
+  ['S46','電子と縁',[1,1,0,0]],
+  ['S47','電子と鋲',[1,0,0,1]],
+  ['S48','縁と硬質',[0,1,1,0]],
+  ['S49','高域三種',[0,2,3,2]],
+  ['S50','電子とリム',[3,2,1,0]],
+  ['S51','硬質→電子',[0,0,1,0],[1,0,0,0],4],
+  ['S52','縁→鋲',[0,1,0,0],[0,0,0,1],6],
 ];
 
 export const sounds = [
@@ -50,6 +73,12 @@ export const sounds = [
   ...designs.map(([id,name,hz,attack,hold,decay,length,modes,noise,bend]) =>
     ({id,name,hz,attack,hold,decay,length,modes,noise,bend}))
 ];
+const components=sources.map(id=>sounds.find(item=>item.id===id));
+for(const [id,name,weights,tail,fade] of blends){
+  const length=Math.max(...components.map((s,i)=>weights[i]||tail?.[i]?s.length:0));
+  sounds.push({id,name,weights,tail,fade,length});
+}
+sounds.sort((a,b)=>a.id.localeCompare(b.id));
 
 const roles = {
   accent: [1.16,1], beat: [1,.264/.38], subdivision: [.86,.192/.38]
@@ -96,6 +125,30 @@ function impact(s,role,rate,limit) {
   return data;
 }
 
+// Expose the exact pre-sum layers for the offline interference check.
+export function layers(s,role,rate,limit) {
+  const parts=[];
+  components.forEach((source,i)=>{
+    const start=s.weights[i], end=s.tail?.[i]??start;
+    if(!start&&!end)return;
+    const data=impact(source,role,rate,limit);
+    const {peak}=measure(data,rate);
+    for(let j=0;j<data.length;j++){
+      const mix=s.fade ? .5-.5*Math.cos(Math.PI*Math.min(1,j*1000/(rate*s.fade))) : 0;
+      data[j]*=(start+(end-start)*mix)/peak;
+    }
+    parts.push(data);
+  });
+  return parts;
+}
+
+function blend(s,role,rate,limit) {
+  const parts=layers(s,role,rate,limit);
+  const data=new Float32Array(Math.max(...parts.map(p=>p.length)));
+  for(const part of parts)for(let i=0;i<part.length;i++)data[i]+=part[i];
+  return data;
+}
+
 export function measure(data,rate) {
   let peak=0, energy=0;
   for(const x of data){
@@ -129,7 +182,8 @@ function reconstructedPeak(data,peak){
 // Keep the current standalone accent ceiling (0.8778 × 17/16 < 0.94).
 export function makeClick(context,id,role,limit,mode) {
   const s=sounds.find(item=>item.id===id), rate=context.sampleRate;
-  const data=s.type ? reference(context,s.type,role,limit) : impact(s,role,rate,limit);
+  const data=s.type ? reference(context,s.type,role,limit) :
+    s.weights ? blend(s,role,rate,limit) : impact(s,role,rate,limit);
   const {peak,rms}=measure(data,rate);
   if(!(peak>0))throw new Error('この端末では音色を作成できません。');
   const weight=roles[role][1];
