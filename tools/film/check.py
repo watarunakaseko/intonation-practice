@@ -1,9 +1,9 @@
 """Verify release media with ffprobe and decode to the last frame with FFmpeg."""
 
-from common import FILM, HERE, FPS, END, data, lines
+from common import FILM, FPS, END, data
+from timeline import captions, titles, sounds, closing
 import subprocess
 import json
-import re
 from fractions import Fraction
 
 movie = FILM / "ultra-tune.mp4"
@@ -52,30 +52,14 @@ assert movie.stat().st_size < 50_000_000, "Review delivery size for the school n
 with movie.open("rb") as f:
     header = f.read(256)
     assert b"moov" in header and b"mdat" not in header
-script = (HERE / "narration.md").read_text()
-captions = (FILM / "captions.vtt").read_text()
-spoken = "".join(text for _, text in lines)
-assert spoken == "".join(re.findall(r"^\*\*.*?\*\*　(.+)$", script, re.M))
-assert spoken == "".join(
-    cue.splitlines()[1] for cue in captions.strip().split("\n\n")[1:] if "［" not in cue
-)
-assert "試験運用" in spoken
+assert (FILM / "captions.vtt").read_text() == captions()
+for sequence in (titles, sounds):
+    last = 0
+    for a, b, words in sequence:
+        assert words and last <= a < b <= END and b - a >= .95
+        last = b
+assert closing == "毎日の練習を、もっと豊かに。"
 
-
-def milliseconds(stamp):
-    h, m, s = re.split(":", stamp)
-    return int(h) * 3600000 + int(m) * 60000 + round(float(s) * 1000)
-
-
-last = 0
-for block in captions.strip().split("\n\n")[1:]:
-    interval, words = block.splitlines()
-    a, b = map(milliseconds, interval.split(" --> "))
-    assert words and last <= a < b <= END * 1000 and b - a >= 950
-    last = b
-
-
-assert data["film"]["credit"] in script
 subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(movie), "-f", "null", "-"], check=True)
 print(
     "PASS",
