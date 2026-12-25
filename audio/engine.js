@@ -14,7 +14,7 @@
     reference:.35, songGuide:.74, songNote:.85, scaleClick:.50,
     reviewVoice:.44, reviewDrone:.20, reviewScale:.18, reviewClick:.60
   });
-  const durations = Object.freeze({electronic:.028, wood:.055});
+  const durations = Object.freeze({electronic:.028, wood:.055, core:.040});
   const clickDuration = Math.max(...Object.values(durations));
   const clickBoost = 1.65;
   const roles = {
@@ -109,6 +109,40 @@
     }
   }
 
+  // A single impact. Transition from the short, inharmonic strike to the
+  // sustained core without queuing a second source. Times in ms.
+  const coreShape = [1740, 3380, 2.4, 13, 5.4];
+  function fillCore(data,delta,rate,role,peak) {
+    const [body,edge,blend,hold,tau]=coreShape;
+    const scale=role==='accent'?1.16:role==='beat'?1:.86;
+    const rad=2*Math.PI*scale/1000;
+    const end=(data.length-1)*1000/rate;
+    let mixedPeak=0,soloPeak=0;
+    for(let i=1;i<data.length-1;i++){
+      const t=i*1000/rate;
+      const rise=Math.sin(Math.min(1,t/.32)*Math.PI/2)**2;
+      const fade=Math.sin(Math.min(1,(end-t)/4)*Math.PI/2)**2;
+      const mix=.5-.5*Math.cos(Math.PI*Math.min(1,t/blend));
+      const a=rad*edge*(t+.14*(1-Math.exp(-t)));
+      const b=rad*body*t;
+      const strike=.64*(Math.sin(a)+.24*Math.sin(1.18*a)+.13*Math.sin(1.57*a));
+      const core=Math.sin(b)+.16*Math.sin(3*b)+.045*Math.sin(2.27*b);
+      const wave=rise*fade*((1-mix)*strike+mix*core);
+      data[i]=wave*Math.exp(-Math.max(0,t-blend)/5);
+      mixedPeak=Math.max(mixedPeak,Math.abs(data[i]));
+      if(delta){
+        delta[i]=wave*Math.exp(-Math.max(0,t-hold)/tau);
+        soloPeak=Math.max(soloPeak,Math.abs(delta[i]));
+      }
+    }
+    // On the metronome buses only, channel 1 carries the difference.
+    // Both endpoints and every intermediate blend share the role peak.
+    for(let i=1;i<data.length-1;i++){
+      data[i]*=peak/mixedPeak;
+      if(delta)delta[i]=delta[i]*peak/soloPeak-data[i];
+    }
+  }
+
   function clickBuffer(context, graph, type, role, durationLimit, metro) {
     const frames=Math.max(4,Math.floor(Math.min(durations[type],durationLimit)*context.sampleRate));
     const key=(metro?'metro:':'')+type+':'+role+':'+frames;
@@ -118,6 +152,11 @@
 
     const rate=context.sampleRate, {hz,peak}=roles[role];
     const buffer=context.createBuffer(metro?2:1,frames,rate), data=buffer.getChannelData(0);
+    if(type==='core'){
+      fillCore(data,metro?buffer.getChannelData(1):null,rate,role,peak);
+      graph.buffers.set(key,buffer);
+      return buffer;
+    }
     const wood=type==='wood', tau=wood ? .012:.0038;
     const duration=(frames-1)/rate, attack=Math.min(.002,duration/3);
     let largest=0;
