@@ -46,7 +46,7 @@ def smoke(page):
     page.locator("#bpm").press("Enter")
     page.locator("#play").click()
     page.wait_for_function("clicks.length>=2")
-    page.locator("#wood").click()
+    page.locator("#sound").select_option("R01")
     page.locator("#design").select_option("P08")
     page.locator("#emphasis").select_option("E06")
     page.wait_for_function("clicks.some(x=>x.length===55)")
@@ -57,18 +57,29 @@ def smoke(page):
         suffix = "lab/" + ("" if key == "lab" else "?view=" + key)
         page.goto(urljoin(URL, suffix))
         page.locator("#play").wait_for()
-        assert page.locator("#audio").is_visible() == (key != "visual")
-        assert page.locator("#visual").is_visible() == (key != "sound")
+        assert page.locator("nav, [role=tab]").count() == 0
+        assert not page.locator("#settings").is_visible()
+        assert page.locator("#mode").input_value() == "max"
+        assert page.locator("#volume").input_value() == "20"
+        for name, value in (("sound", "S02"), ("design", "P01"), ("emphasis", "E07"), ("meter", "4")):
+            assert page.locator("#"+name).is_visible()
+            assert page.locator("#"+name).input_value() == value
+            if name != "meter":
+                assert page.locator("#"+name+"Id").inner_text() == value
         assert page.evaluate("clicks.length") == 0
         page.locator("#links").click()
-        expected = urljoin(MODEL["appUrl"], suffix)
-        assert page.locator("#address").input_value() == expected
-        page.wait_for_function("document.querySelector('#qr img').naturalWidth > 0")
-        image = Image.open(BytesIO(page.locator("#qr img").screenshot()))
-        assert [code.text for code in zxingcpp.read_barcodes(image)] == [expected]
+        assert page.locator("#address").input_value() == urljoin(MODEL["appUrl"], "lab/")
+        assert page.locator("#qr").get_attribute("href") == "./qr/lab.svg"
+        qr = page.locator("#qr img")
+        if key != "lab":
+            # These three files are still served to holders of the old links.
+            qr.evaluate("(img,key)=>img.src='./qr/'+key+'.svg'", key)
+        qr.evaluate("img=>img.decode()")
+        image = Image.open(BytesIO(qr.screenshot()))
+        assert [code.text for code in zxingcpp.read_barcodes(image)] == [urljoin(MODEL["appUrl"], suffix)]
         page.keyboard.press("Escape")
     assert not errors, errors
-    print("PASS", URL, "home → LAB, isolated clock, switches, all four direct links and QR codes")
+    print("PASS", URL, "home → LAB, isolated clock, unified controls, max at 20%, four direct links and QR codes")
 
 
 def exercise(browser, fixture):
@@ -80,12 +91,62 @@ def exercise(browser, fixture):
     page.goto(urljoin(URL, "lab/"))
     page.locator("#play").wait_for()
     field = lambda key: page.locator("#"+key)
-    for w, h in [(320, 640), (375, 812), (667, 375), (768, 1024), (1024, 768), (1366, 768), (1920, 1080)]:
+    sizes = [(320, 568), (360, 640), (375, 667), (390, 844), (412, 915), (430, 932),
+             (568, 320), (667, 375), (844, 390), (768, 1024), (1024, 768), (1280, 720), (1920, 1080)]
+    for w, h in sizes:
         page.set_viewport_size(dict(width=w, height=h))
-        for _ in range(2):
+        for expanded in (False, True):
+            page.evaluate("scrollTo(0,0)")
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), w
             assert field("play").evaluate("e=>e.scrollWidth<=e.clientWidth+1"), w
+            for key in ("dial", "beatBar", "play", "bpm", "plus", "minus", "zoom"):
+                assert field(key).is_visible(), (w, key)
+            for key in ("sound", "design", "emphasis", "meter", "volume", "details"):
+                assert field(key).is_visible() != expanded, (w, key)
+            bottom, target = page.evaluate("""() => {
+                const controls = [...document.querySelectorAll('main button,main input,main select')]
+                  .filter(el=>el.offsetHeight).map(el=>el.getBoundingClientRect());
+                return [Math.ceil(Math.max(...controls.map(b=>b.bottom))),
+                        Math.floor(Math.min(...controls.map(b=>Math.min(b.width,b.height))))];
+            }""")
+            assert bottom <= h and target >= 44, (w, h, bottom, target, expanded)
+            if not expanded:
+                print(f"{w}×{h} controls bottom {bottom}, smallest target {target}")
             field("zoom").click()
+    page.set_viewport_size(dict(width=320, height=568))
+    assert page.evaluate("""() => {
+        const panel=document.querySelector('.choices');
+        const height=panel.offsetHeight;
+        for(const el of panel.querySelectorAll('select')){
+            const initial=el.value;
+            for(const opt of el.options){
+                el.value=opt.value;
+                el.dispatchEvent(new Event('change'));
+                if(panel.offsetHeight!==height)return false;
+            }
+            el.value=initial;
+            el.dispatchEvent(new Event('change'));
+        }
+        return true;
+    }""")
+    # An existing favorite must survive the new defaults and subsequent saves.
+    storage = "ultra-lab.metro.favorites"
+    old = dict(sound="S04", design="P10", emphasis="E04", bpm=115, meter=3,
+               accent=False, mix=[62, 24, 0, 9], mode="peak", volume=13)
+    page.evaluate("([key,B])=>localStorage.setItem(key, JSON.stringify({B}))", [storage, old])
+    page.reload()
+    field("details").click()
+    page.locator("#slots button").nth(2).click()
+    assert field("mode").input_value() == "peak" and field("volume").input_value() == "13"
+    assert field("mix1").input_value() == "24" and not field("accent").is_checked()
+    page.keyboard.press("Escape")
+    field("design").select_option("P05")
+    assert page.locator("[data-weight]").evaluate("""slider=>{
+        const r=slider.getBoundingClientRect();
+        return [-22,22].every(dx=>slider.contains(document.elementFromPoint(r.x+r.width/2+dx, r.y+r.height/2)));
+    }""")
+    page.reload()
+    field("play").wait_for()
     page.set_viewport_size(dict(width=390, height=844))
     for i in range(13):
         field("design").select_option(f"P{i:02d}")
@@ -111,13 +172,31 @@ def exercise(browser, fixture):
     field("bpm").fill("180")
     field("bpm").press("Enter")
     cdp = page.context.new_cdp_session(page)
-    box = page.locator("[data-weight]").bounding_box()
-    x, y = box["x"]+box["width"]/2, box["y"]+box["height"]/2
     field("play").click()
     page.wait_for_function("clicks.length>1")
     for i in range(1, 9):
         field("emphasis").select_option(f"E{i%8:02d}")
         field("sound").select_option(f"S{i*5:02d}")
+    page.get_by_role("button", name="次の音色").click()
+    assert field("soundId").inner_text() == "R01"
+    page.get_by_role("button", name="前の音色").click()
+    page.get_by_role("button", name="次の振り子").click()
+    page.get_by_role("button", name="前の拍頭強調").click()
+    field("details").click()
+    field("mode").select_option("rms")
+    field("wood").click()
+    field("candidate").click()
+    page.get_by_text("B に保存", exact=True).click()
+    before = page.evaluate("clicks.length")
+    page.wait_for_function("n=>clicks.length>=n+2", arg=before)
+    page.keyboard.press("Escape")
+    assert field("settings").is_visible() and not field("replace").is_visible()
+    field("compare").click()
+    field("compare").click()
+    page.keyboard.press("Escape")
+    assert [field(k+"Id").inner_text() for k in ("sound", "design", "emphasis")] == ["S40", "P02", "E07"]
+    assert field("modeLabel").inner_text() == "同一実効値"
+    assert field("bpm").input_value() == "180"
     page.wait_for_function("clicks.length>=4")
     assert page.evaluate("clicks.every((e,i)=>!i||Math.abs(e.at-clicks[i-1].at-1/3)<.00001)")
     # Begin a real touch during movement. Hold capture while the arm travels.
@@ -134,25 +213,44 @@ def exercise(browser, fixture):
     page.wait_for_timeout(1350)
     assert page.evaluate("clicks.every((e,i)=>!i||(e.at-clicks[i-1].at>=.24999&&e.at-clicks[i-1].at<1.501))")
     field("meter").select_option("6")
+    field("details").click()
     for i in range(4):
         field("mix"+str(i)).fill("100")
     field("maximum").click()
     assert field("warning").is_visible() and field("volume").input_value() == "20"
+    page.keyboard.press("Escape")
+    assert field("mode").input_value() == "rms" and field("volume").input_value() == "20"
+    field("maximum").click()
     field("confirm").click()
+    assert not field("settings").is_visible() and field("mode").input_value() == "max"
     assert field("volume").input_value() == "100"
+    field("details").click()
     page.get_by_text("A に保存", exact=True).click()
-    field("play").click()
+    assert page.evaluate("key=>JSON.parse(localStorage.getItem(key)).B", storage) == old
+    page.evaluate("() => { navigator.clipboard.writeText=async s=>window.clip=s }")
+    field("copySettings").click()
+    copied = page.evaluate("window.clip")
+    assert all(x in copied for x in ("S40", "P02", "E07", "6/8", "個別最大", "音量 100%"))
+    page.evaluate("() => { navigator.clipboard.writeText=async ()=>{throw Error('denied')} }")
+    field("copySettings").click()
+    assert field("manualCopy").input_value() == copied
+    field("stopInside").click()
     assert field("volume").input_value() == "20"
     page.reload()
+    field("details").click()
     page.locator("#slots button").first.click()
     assert field("sound").input_value() == "S40"
     assert field("meter").input_value() == "6"
     assert field("volume").input_value() == "20"
     assert page.evaluate("clicks.length") == 0
+    field("mode").select_option("peak")
+    page.get_by_text("A に保存", exact=True).click()
+    field("overwrite").click()
+    assert page.evaluate("key=>JSON.parse(localStorage.getItem(key)).A.mode", storage) == "peak"
     page.goto(urljoin(URL, "lab/?view=retired"))
     page.get_by_text("この実験は現在公開していません。").wait_for()
     assert not errors, errors
-    print("PASS seven sizes, zoom, 12 weights, mouse/keyboard/live touch, scheduling, maximum gate, save/restore")
+    print("PASS 13 sizes, fixed pickers, zoom, 12 weights, mouse/keyboard/live touch, scheduling, maximum gate, save/restore/copy")
 
 
 if __name__ == "__main__":
