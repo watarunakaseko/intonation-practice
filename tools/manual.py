@@ -28,8 +28,8 @@ MATERIALS = ROOT / "materials"
 MANIFEST = ROOT / "docs/manual-artifacts.json"
 BASICS_BLOCK = "BASICS HELP"
 BASICS_CHAPTERS = ("practice", "sync", "technology")
-ROUTES = (("A", "normal"), ("B", "preview"))
-COMMANDS = {"normal": "【開発】", "preview": "【プレビュー】", "implement": "【実装】"}
+ROUTES = (("A", "normal"), ("B", "lab"))
+COMMANDS = {"normal": "【開発】", "lab": "【LAB】", "implement": "【実装】"}
 APP_BLOCK = "DEVELOPMENT GUIDE"
 HISTORY_BLOCK = "RELEASE HISTORY"
 CHANGE_BLOCK = "RELEASE ENTRIES"
@@ -294,7 +294,7 @@ def dialogue_html(dialogue, illustrated=False):
 
 def route_label(letter, key, routes):
     commands = routes[key]["command"]
-    if key == "preview":
+    if key == "lab":
         commands += " → 承認後" + routes["implement"]["command"]
     return f'{letter}　{commands}'
 
@@ -655,6 +655,34 @@ def releases(model):
     return [model["release"], *model.get("previousReleases", [])]
 
 
+def live_labs(model):
+    programs = model["featureAvailability"]["lab"]
+    ids = {p["id"] for p in programs}
+    views = [v["id"] for p in programs for v in p["views"]]
+    if (len(ids) != len(programs) or len(set(views)) != len(views) or "lab" in views
+            or any(not re.fullmatch("[a-z][a-z0-9-]*", key) for key in [*ids, *views])
+            or any(p["status"] not in {"公開", "評価", "採用", "不採用", "終了"} for p in programs)):
+        raise ValueError("Check LAB identifiers and states")
+    return [p for p in programs if p["status"] in {"公開", "評価"}]
+
+
+def lab_files(model):
+    folder = ROOT / "lab"
+    programs = live_labs(model)
+    base = model["appUrl"] + "lab/"
+    entries = {"lab": "ULTRA LAB"}
+    for program in programs:
+        entries.update({v["id"]: v["name"] for v in program["views"]})
+    data = {"programs": programs, "base": base, "release": baseline(model)}
+    registry = "".join(f"export const {k} = {json.dumps(v, ensure_ascii=False, indent=2)};\n" for k, v in data.items())
+    files = {folder / "registry.mjs": registry.encode()}
+    for key, title in entries.items():
+        url = base if key == "lab" else base + "?view=" + key
+        svg = qr(url, title).replace("<svg ", f'<svg xmlns="{SVG_NAMESPACE}" ')
+        files[folder / "qr" / (key + ".svg")] = svg.encode()
+    return files
+
+
 def sync_app(source, model, normalize=False):
     release = model["release"]
     version = "@version" if normalize else release["version"]
@@ -679,6 +707,18 @@ def sync_app(source, model, normalize=False):
          if not normalize else 'data-development-guide href="@guide-path"'),
     ]:
         source = replace_once(source, pattern, value)
+    labs = live_labs(model)
+    entry = ""
+    if labs:
+        entry = ('<h2 class="ut-home-heading">実験公開</h2>\n'
+                 '<a class="home-card" href="./lab/"><span class="home-icon">'
+                 '<svg class="ui-icon" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" '
+                 'stroke-linecap="round" stroke-linejoin="round" stroke-width="3">'
+                 '<path d="M15 5h18M19 5v14L6 39q-2 4 4 4h28q6 0 4-4L29 19V5M13 29h22"/>'
+                 '<circle cx="24" cy="35" r="2"/></svg></span><span class="home-copy"><strong>ULTRA LAB</strong>'
+                 '<span>' + escape("・".join(p["title"] for p in labs)) + 'の実験と比較</span></span>'
+                 '<span class="home-arrow" aria-hidden="true">›</span></a>')
+    source = generated_block(source, "LAB ENTRY", entry)
     history = []
     if not normalize:
         for row in reversed(releases(model)):
@@ -713,6 +753,7 @@ def specification(model):
         "| `staff/`、`guide/` | 五線譜、音程判定例、色覚シミュレーション画像 |",
         "| `icon.svg`、`logo.svg`、`apple-touch-icon.png` | アイコン・ロゴ |",
         "| `development-guide/` | 開発説明書の公開ページと印刷用PDF |",
+        "| `lab/` | 実験専用の画面・クリック・振り子・直接アクセス用QR |",
         "| `technique/tonguing/` | タンギングのパターン、練習時間、先読み、設定と操作画面 |",
         "| `basics/` | 基礎合奏の教材データ、再生時計、練習・録音・提示の画面 |",
         "| `materials/` | 音楽教材の一覧、共通ビューア、教材ごとのページデータ・挿絵・原本PDF |", "",
@@ -860,6 +901,10 @@ def runtime_fingerprint(model):
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for path in (ROOT / "technique/tonguing").glob("*")
                     if path.suffix in (".mjs", ".css") and not path.name.startswith("test-")})
+    sources.update({str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
+                    for p in (ROOT / "lab").rglob("*")
+                    if p.suffix in (".html", ".mjs", ".css") and p.name != "registry.mjs"})
+    sources["lab/settings"] = json.dumps(model["featureAvailability"]["lab"], sort_keys=True)
     sources["audio/spoken-count.js"] = (ROOT / "audio/spoken-count.js").read_text(encoding="utf-8")
     for language in ("ja", "en"):
         path = ROOT / "audio" / f"count-{language}.wav"
@@ -997,8 +1042,8 @@ def validate_model(model):
             or [i["title"] for i in model["services"][0]["items"]] != ["ChatGPT", "Dot（AIアシスタント）", "Codex"]
             or not all(term in stages[2]["text"] for term in ("担当", "開発経路", "推奨モデル", "思考量", "実行時期", "並行"))
             or not all(term in stages[3]["text"] for term in ("教員が明示", "Dot", "承認範囲", "Codex Cloudに直接委任"))
-            or "mainへのマージも正式公開も行いません" not in routes["preview"]["text"]
-            or "確認・承認したプレビュー" not in routes["implement"]["text"]
+            or not all(term in routes["lab"]["text"] for term in ("ULTRA LAB", "実験公開", "公開確認", "通常モードには採用しません"))
+            or "承認したLAB" not in routes["implement"]["text"]
             or "最終検証" not in routes["implement"]["text"]
             or "一括" not in routes["normal"]["text"]
             or any("正式公開" not in routes[key]["text"] or "公開確認" not in routes[key]["text"]
@@ -1007,9 +1052,9 @@ def validate_model(model):
             or not all(term in development["checks"][1]["text"] for term in ("承認対象", "最新main", "競合"))
             or not all(term in development["publish"]["text"] for term in ("PR", "main", "GitHub Pages"))
             or not all(value.strip() for value in workflow_text(development))):
-        raise ValueError("Check the development workflow, handoff, preview and publication instructions")
+        raise ValueError("Check the development workflow, handoff, lab and publication instructions")
     for value in public_copy([development, model["services"], model["serviceNote"]]):
-        if re.search(r"Codexプレビュー|[「【]Codex[」】]|サポーター", value):
+        if re.search(r"【プレビュー】|Codexプレビュー|[「【]Codex[」】]|サポーター", value):
             raise ValueError("Use the public roles and current workflow instructions")
     for section in instruction_sections(model).values():
         if not section["items"] or not all(value.strip() for value in chapter_text(section)):
@@ -1155,7 +1200,7 @@ def check_against_commit(ref, model):
     # Check added and removed API calls; semantics still require review of the full diff.
     diff = subprocess.check_output(
         ["git", "diff", "--no-color", "--unified=0", commit, "--", "index.html", "sw.js", "song-capture.js",
-         "audio/*.js", "audio/*.mjs", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs", "technique/tonguing/*.mjs"],
+         "audio/*.js", "audio/*.mjs", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs", "technique/tonguing/*.mjs", "lab/*.mjs", "lab/*.html"],
         cwd=ROOT, text=True)
     sensitive = re.compile(r"^[+-].*?\b(?:getUserMedia|setItem|indexedDB|RTCPeerConnection|sendBeacon|fetch|"
                            r"WebSocket|XMLHttpRequest|navigator\.share)\b", re.M)
@@ -1221,6 +1266,9 @@ def main():
     material_files = sync_materials(model)
     outputs.update(material_files)
     obsolete_qr = set(MATERIALS.glob("*/qr/*.svg")) - material_files.keys()
+    labs = lab_files(model)
+    outputs.update(labs)
+    obsolete_qr.update(set((ROOT / "lab" / "qr").glob("*.svg")) - labs.keys())
     if obsolete_qr and args.check:
         raise ValueError("Regenerate to remove obsolete material QR codes")
     sync_documents(model, outputs)

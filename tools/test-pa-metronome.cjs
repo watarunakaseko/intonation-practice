@@ -123,6 +123,8 @@ const url=process.env.UT_TEST_URL||'http://127.0.0.1:3000/';
   assert.equal(await e('soloToggle').getAttribute('aria-pressed'),'true');
   assert(await e('swing').isVisible());
   await e('scoreReturn').click();
+  // The dialog close event returns the solo panel to its original host.
+  await e('soloHome').locator('[data-b=swing]').waitFor({state:'visible',timeout:2000});
   assert(await e('swing').isVisible());
   assert.equal(await e('soloToggle').getAttribute('aria-pressed'),'true');
   assert.equal(await e('mix1').inputValue(),'35');

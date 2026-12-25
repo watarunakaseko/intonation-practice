@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ULTRA LAB | ULTRA TUNE</title>
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="lab.css">
+<header>
+  <a href="../">‹ ホーム</a>
+  <h1>ULTRA LAB</h1>
+  <button id="links">URL・QR</button>
+</header>
+<main>
+  <p class="notice"><b>実験公開中</b> 正式採用前の機能を試せます。通常モードの設定は変わりません。</p>
+  <div id="project">読み込み中…</div>
+  <p id="status" role="status"></p>
+</main>
+<dialog id="access" aria-labelledby="accessTitle">
+  <form method="dialog"><h2 id="accessTitle">実験を開く</h2><button>閉じる</button></form>
+  <label>リンク先<select id="destination"></select></label>
+  <a id="qr" download><img width="224" height="224" alt="直接アクセス用QRコード">QRを保存</a>
+  <input id="address" readonly aria-label="公開URL">
+  <button id="copy">URLをコピー</button>
+  <p id="copied" role="status"></p>
+</dialog>
+<script type="module" src="main.mjs"></script>
+</html>

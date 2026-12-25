@@ -4,7 +4,7 @@ import json
 import unittest
 
 from manual import (MODEL, app_guide_href, check_review, guide_html, guide_plan, specification,
-                    validate_model, validate_separation)
+                    validate_model, validate_separation, lab_files, sync_app, ROOT)
 
 
 class ManualReview(unittest.TestCase):
@@ -12,6 +12,22 @@ class ManualReview(unittest.TestCase):
         self.base = json.loads(MODEL.read_text(encoding="utf-8"))
         self.model = deepcopy(self.base)
         self.model["review"]["fingerprint"] = "changed-runtime"
+
+    def test_retired_labs_hide_home_entry_and_drop_project_qrs(self):
+        home = (ROOT / "index.html").read_text()
+        for status in ("公開", "評価", "採用", "不採用", "終了"):
+            self.model["featureAvailability"]["lab"][0]["status"] = status
+            active = status in ("公開", "評価")
+            self.assertEqual('href="./lab/"' in sync_app(home, self.model), active)
+            self.assertEqual(ROOT / "lab/qr/all.svg" in lab_files(self.model), active)
+        self.model["featureAvailability"]["lab"].clear()
+        self.assertNotIn('href="./lab/"', sync_app(home, self.model))
+
+    def test_duplicate_lab_view(self):
+        views = self.model["featureAvailability"]["lab"][0]["views"]
+        views.append(views[0])
+        with self.assertRaisesRegex(ValueError, "LAB identifiers"):
+            lab_files(self.model)
 
     def test_stale_review(self):
         with self.assertRaisesRegex(ValueError, "review.scope"):
@@ -34,10 +50,10 @@ class ManualReview(unittest.TestCase):
     def test_workflow_requires_approval_and_distinct_commands(self):
         for key, field, replacement in (
             ("normal", "command", "Codex"),
-            ("preview", "command", "Codexプレビュー"),
+            ("lab", "command", "【プレビュー】"),
             ("implement", "command", "【開発】"),
             ("normal", "text", "検証で終了します。"),
-            ("preview", "text", "そのまま公開します。"),
+            ("lab", "text", "そのまま公開します。"),
             ("implement", "text", "最終検証・正式公開・公開確認を行います。"),
         ):
             with self.subTest(route=key, field=field):
