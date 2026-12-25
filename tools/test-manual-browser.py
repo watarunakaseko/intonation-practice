@@ -130,7 +130,7 @@ def check_film(browser, root, model, no_media):
     for width, height in ((390, 844), (768, 1024), (1280, 800)):
         page = new_page(browser, no_media, viewport={"width": width, "height": height})
         requests = []
-        page.on("request", lambda request: requests.append(request.url) if ".mp4" in request.url else None)
+        page.on("request", lambda request: requests.append(request.url) if request.url.split("?")[0].endswith((".mp4", ".vtt")) else None)
         page.goto(urljoin(root, model["guidePath"]))
         page.locator(".watch").click()
         page.wait_for_function("document.querySelector('#film-cover img').naturalWidth > 0")
@@ -164,6 +164,10 @@ def check_film(browser, root, model, no_media):
         assert abs(player.evaluate("v => v.duration") - model["film"]["seconds"]) < .12
         player.evaluate("v => {v.pause(); v.volume = .36}")
         assert player.evaluate("v => v.paused && Math.abs(v.volume - .36) < .01")
+        assert player.evaluate("v => v.textTracks.length === 1 && v.textTracks[0].language === 'ja'")
+        player.evaluate("v => { v.textTracks[0].mode = 'showing'; return v.play() }")
+        page.wait_for_function("""() => document.querySelector('video').textTracks[0]
+            .activeCues?.[0]?.text.includes('譜面を開く音')""")
         page.close()
     if no_media:
         print("PASS film poster and preload settings, three viewports. Media blocked, playback omitted.")

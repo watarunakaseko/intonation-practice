@@ -983,9 +983,9 @@
     }
   },
   "film": {
-    "version": "1.7.10",
-    "build": 199,
-    "seconds": 180,
-    "credit": "VOICEVOX Nemo"
+    "version": "1.10.0",
+    "build": 212,
+    "seconds": 60,
+    "credit": "オリジナル合成音"
   }
 }
