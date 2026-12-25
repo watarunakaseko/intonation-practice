@@ -65,3 +65,7 @@
 - [W3C｜Audio Session 草案](https://www.w3.org/TR/audio-session/) の再生・収録種別、AudioContext、マイクと音量に関する例、および [Web Audio API](https://www.w3.org/TR/webaudio/) のAudioDestinationNode、GainNode、ChannelSplitterNode、OfflineAudioContext。
 - [WebKit｜Safari 16.4の機能](https://webkit.org/blog/13966/webkit-features-in-safari-16-4/) の「Images, Video, and Audio」欄はAudioSession Web APIの一部対応を明記。上記W3C草案の3.1、6.1節では、種別の初期値は `auto`、AudioContext単体の既定種別は `ambient`、`playback` は排他型とする。
 - Appleのネイティブ向け [ambient](https://developer.apple.com/documentation/AVFAudio/AVAudioSession/Category-swift.struct/ambient) と [playback](https://developer.apple.com/documentation/AVFAudio/AVAudioSession/Category-swift.struct/playback) は消音スイッチの扱いが異なる。Web APIとの対応や実際の出音は、対象のOSとブラウザで検証する。
+
+## ULTRA LABの固定端点
+
+- [W3C｜WCAG 2.2 達成基準 2.3.1 の解説](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) の点滅回数と視野内の面積の考え方を参照。

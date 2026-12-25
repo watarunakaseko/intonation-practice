@@ -78,7 +78,14 @@ export class Player {
     this.clock.change(this.clock.timeAt(tick),bpm,meter);
   }
   position() {
-    return this.clock?.read(outputTiming(this.context,performance.now()).audible);
+    if(!this.clock)return;
+    const now=outputTiming(this.context,performance.now()).audible;
+    const p=this.clock.read(now);
+    if(p){
+      const turn=12*Math.floor(p.quarter+1e-8);
+      p.turnMs=Math.max(0,(now-this.clock.timeAt(turn))*1000);
+    }
+    return p;
   }
   buffer(role,limit) {
     const {sound,mode}=this.settings, ctx=this.context;

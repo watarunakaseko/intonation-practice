@@ -127,10 +127,14 @@ def smoke(page):
     assert page.url == urljoin(URL, "lab/")
     assert MODEL["release"]["version"] in page.locator("footer").inner_text()
     assert page.locator("#volume").input_value() == "20"
+    sources = [5, 19, 22, 24]
+    order = sources + list(range(41, 57)) + [i for i in range(1, 41) if i not in sources]
+    assert page.locator("#sound optgroup").evaluate_all("list=>list.map(g=>g.label)") == [
+        "現行", "比較元の4音", "配合・時間差", "部分音の再設計", "その他の実験音"]
     for key, ids in {
-        "sound": ["R01", "R02", *(f"S{i:02d}" for i in range(1, 41))],
+        "sound": ["R01", "R02", *(f"S{i:02d}" for i in order)],
         "design": [f"P{i:02d}" for i in range(13)],
-        "emphasis": [f"E{i:02d}" for i in range(8)]
+        "emphasis": [f"E{i:02d}" for i in range(14)]
     }.items():
         assert page.locator(f"#{key} option").evaluate_all("list=>list.map(el=>el.value)") == ids
     page.locator("#bpm").fill("200")
@@ -143,7 +147,19 @@ def smoke(page):
     page.locator("#emphasis").select_option("E06")
     page.wait_for_function("clicks.some(x=>x.length===55)")
     assert page.locator("#current").text_content().split("  ·  ") == ["R01", "P08", "E06"]
+    page.locator("#design").select_option("P01")
+    page.locator("#emphasis").select_option("E02")
+    page.locator("#sound").select_option("S24")
+    page.get_by_role("button", name="次の音色").click()
+    assert page.locator("#soundId").inner_text() == "S41"
+    page.locator("#emphasis").select_option("E13")
+    page.locator("#sound").select_option("S56")
+    page.wait_for_function("clicks.some(x=>x.length===68)")
+    assert page.locator("[data-fixed]").count() == 2
+    assert page.locator("#current").text_content().split("  ·  ") == ["S56", "P01", "E13"]
+    assert page.locator("#bpm").input_value() == "200"
     page.locator("#play").click()
+    print("PASS", URL, "58 sounds, comparison groups, P01/E02 and E08-E13, live S24 to S41 and S56")
     assert page.evaluate("labProbe.events") == [
         "playback", ["new", "playback", True], ["resume", "playback", True], "auto"
     ]
@@ -280,7 +296,10 @@ def exercise(browser, fixture):
     page.get_by_role("button", name="前の音色").click()
     page.get_by_role("button", name="次の振り子").click()
     page.get_by_role("button", name="前の拍頭強調").click()
+    assert field("emphasisId").inner_text() == "E13"
+    field("sound").select_option("S51")
     field("details").click()
+    assert "S22" in field("profile").inner_text() and "S05" in field("profile").inner_text()
     field("mode").select_option("rms")
     field("wood").click()
     field("candidate").click()
@@ -292,7 +311,7 @@ def exercise(browser, fixture):
     field("compare").click()
     field("compare").click()
     page.keyboard.press("Escape")
-    assert [field(k+"Id").inner_text() for k in ("sound", "design", "emphasis")] == ["S40", "P02", "E07"]
+    assert [field(k+"Id").inner_text() for k in ("sound", "design", "emphasis")] == ["S51", "P02", "E13"]
     assert field("modeLabel").inner_text() == "同一実効値"
     assert field("bpm").input_value() == "180"
     page.wait_for_function("clicks.length>=4")
@@ -328,7 +347,7 @@ def exercise(browser, fixture):
     page.evaluate("() => { navigator.clipboard.writeText=async s=>window.clip=s }")
     field("copySettings").click()
     copied = page.evaluate("window.clip")
-    assert all(x in copied for x in ("S40", "P02", "E07", "6/8", "個別最大", "音量 100%"))
+    assert all(x in copied for x in ("S51", "P02", "E13", "6/8", "個別最大", "音量 100%"))
     page.evaluate("() => { navigator.clipboard.writeText=async ()=>{throw Error('denied')} }")
     field("copySettings").click()
     assert field("manualCopy").input_value() == copied
@@ -337,7 +356,7 @@ def exercise(browser, fixture):
     page.reload()
     field("details").click()
     page.locator("#slots button").first.click()
-    assert field("sound").input_value() == "S40"
+    assert [field(key).input_value() for key in ("sound","design","emphasis")] == ["S51","P02","E13"]
     assert field("meter").input_value() == "6"
     assert field("volume").input_value() == "20"
     assert page.evaluate("clicks.length") == 0
