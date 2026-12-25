@@ -3,6 +3,22 @@ import {makeClick} from './sounds.mjs';
 
 const grid=globalThis.UTMetronome;
 
+// Match the normal metronome's playback intent for this user-started run.
+// Leave explicit recording or other exclusive sessions alone.
+function preferPlaybackSession() {
+  try {
+    const session=navigator.audioSession;
+    const previous=session?.type;
+    if(previous!=='auto'&&previous!=='ambient')return;
+    session.type='playback';
+    return ()=>{
+      try {
+        if(session.type==='playback')session.type=previous;
+      }catch{/* Session may no longer be available on pagehide. */}
+    };
+  }catch{/* Partial or unsupported implementation: keep using Web Audio. */}
+}
+
 export class Player {
   constructor(settings) {
     this.settings=settings;
@@ -10,20 +26,34 @@ export class Player {
     this.voices=new Set();
   }
   async start() {
-    const ctx=this.context??=new AudioContext();
-    await ctx.resume();
-    if(ctx.state!=='running')throw new Error('音声を開始できません。端末の設定を確認してください。');
-    const {bpm,meter}=this.settings;
-    this.clock=new grid.Timeline(ctx.currentTime+.075,bpm,meter);
-    this.next=0;
-    this.schedule();
-    this.timer=setInterval(()=>this.schedule(),22);
+    // Do both synchronously in the tap, before waiting for resume().
+    const run=this.run={restore:preferPlaybackSession()};
+    try {
+      const Context=window.AudioContext||window.webkitAudioContext;
+      const ctx=this.context??=new Context();
+      await ctx.resume();
+      if(this.run!==run)return false;
+      if(ctx.state!=='running')throw new Error('音声を開始できません。端末の設定を確認してください。');
+      const {bpm,meter}=this.settings;
+      this.clock=new grid.Timeline(ctx.currentTime+.075,bpm,meter);
+      this.next=0;
+      this.schedule();
+      this.timer=setInterval(()=>this.schedule(),22);
+      return true;
+    }catch(error){
+      // A late rejection after pagehide must not stop a newer run.
+      if(this.run!==run)return false;
+      this.stop();
+      throw error;
+    }
   }
   stop() {
     clearInterval(this.timer);
     this.clock=null;
     for(const v of this.voices)this.fade(v,this.context.currentTime+.005);
     this.voices.clear();
+    this.run?.restore?.();
+    this.run=null;
   }
   fade(v,end) {
     if(v.at>=end){

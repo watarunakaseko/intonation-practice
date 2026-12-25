@@ -63,3 +63,5 @@
 - [Apple｜outputVolume](https://developer.apple.com/documentation/avfaudio/avaudiosession/outputvolume) と [iPhoneの音量を調整する](https://support.apple.com/ja-jp/guide/iphone/iphb71f9b54d/ios)。利用者が操作するシステム音量とスピーカー・ヘッドフォンの制限。
 - [Apple｜Safari 16.4 Release Notes](https://developer.apple.com/documentation/safari-release-notes/safari-16_4-release-notes) のMedia欄はAudioSession Web APIの一部への対応を記載。個々のiOSでの経路・レベルは別途実機で確認する。
 - [W3C｜Audio Session 草案](https://www.w3.org/TR/audio-session/) の再生・収録種別、AudioContext、マイクと音量に関する例、および [Web Audio API](https://www.w3.org/TR/webaudio/) のAudioDestinationNode、GainNode、ChannelSplitterNode、OfflineAudioContext。
+- [WebKit｜Safari 16.4の機能](https://webkit.org/blog/13966/webkit-features-in-safari-16-4/) の「Images, Video, and Audio」欄はAudioSession Web APIの一部対応を明記。上記W3C草案の3.1、6.1節では、種別の初期値は `auto`、AudioContext単体の既定種別は `ambient`、`playback` は排他型とする。
+- Appleのネイティブ向け [ambient](https://developer.apple.com/documentation/AVFAudio/AVAudioSession/Category-swift.struct/ambient) と [playback](https://developer.apple.com/documentation/AVFAudio/AVAudioSession/Category-swift.struct/playback) は消音スイッチの扱いが異なる。Web APIとの対応や実際の出音は、対象のOSとブラウザで検証する。
