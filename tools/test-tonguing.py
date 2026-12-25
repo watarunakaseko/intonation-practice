@@ -28,6 +28,51 @@ window.playTake = () => realPlay.call(document.querySelector('.tk-record audio')
 """
 
 
+SIZES = [(320,568), (390,844), (568,320), (844,390), (768,1024), (1024,768), (1280,800), (1920,1080)]
+
+
+def navigation(p):
+    title = "楽器演奏技術トレーニング"
+    home = p.locator("#homePanel [data-screen=technique]")
+    assert home.locator(".home-copy > span").inner_text() == "楽器演奏に必要な技術を身に付ける"
+    assert p.locator("#homePanel .home-grid > *").evaluate_all("""nodes => {
+      const start=nodes.findIndex(el=>el.textContent==='演奏・ソルフェージュ');
+      const names=[];
+      for(const el of nodes.slice(start+1)){
+        if(el.matches('h2'))break;
+        names.push(el.querySelector('strong').textContent);
+      }
+      return names;
+    }""") == ["吹奏楽チューニング", "授業", "ソルフェージュ", "ULTRA BASICS", title, "音楽教材"]
+    for width, height in SIZES:
+        p.set_viewport_size(dict(width=width, height=height))
+        home.press("Enter")
+        assert p.locator("#techniqueTitle:focus").text_content() == title
+        assert p.locator("#tonguingPanel").is_hidden()
+        assert p.locator("#techniqueToggle").get_attribute("aria-pressed") == "true"
+        p.keyboard.press("Tab")
+        assert p.locator("#techniquePanel [data-screen=tonguing]").evaluate("el=>el===document.activeElement")
+        p.keyboard.press("Space")
+        p.locator("[data-t=title]:focus").wait_for()
+        p.locator("[data-t=back]").press("Enter")
+        p.locator("#techniqueTitle:focus").wait_for()
+        p.locator("#utModeMenu summary").press("Enter")
+        bounds = p.locator("#utModeList").bounding_box()
+        assert bounds["x"] >= 0 and bounds["x"] + bounds["width"] <= width + 1, bounds
+        assert bounds["y"] + bounds["height"] <= height + 1, bounds
+        p.keyboard.press("Escape")
+        p.locator("#homeToggle").press("Enter")
+        p.locator("#homeTitle:focus").wait_for()
+        assert p.evaluate("!clicks.length && !requests && document.querySelector('.app').scrollWidth<=innerWidth")
+    home.click()
+    p.locator("#helpOpen").click()
+    assert title in p.locator('[data-help-panel=tonguing]:visible h3').inner_text()
+    p.locator("#closeHelp").click()
+    p.locator("#homeToggle").click()
+    p.set_viewport_size(dict(width=1280, height=720))
+    print("PASS home order, menu bounds, keyboard navigation and help", SIZES)
+
+
 def check(browser):
     errors = []
 
@@ -42,9 +87,8 @@ def check(browser):
         return page
 
     p = open_page()
-    p.get_by_role("heading", name="演奏技術トレーニング").wait_for()
-    p.locator("[data-screen=tonguing]").click()
-    p.locator("#tonguingContent h1").wait_for()
+    navigation(p)
+    metro["open_tonguing"](p)
     t = lambda name: p.locator("[data-t=" + name + "]")
     pick = lambda name: t("presets").get_by_text(name, exact=True).click()
     upper = p.locator(".tonguing-lane").first
@@ -163,7 +207,7 @@ def check(browser):
     t("limit").select_option("none")
     t("meter").select_option("4/4")
     t("sequence").fill("TKTK")
-    for width, height in [(320,568), (390,844), (568,320), (844,390), (768,1024), (1280,800), (1920,1080)]:
+    for width, height in SIZES:
         p.set_viewport_size({"width":width, "height":height})
         t("zoom").click()
         assert p.evaluate("""()=>{
@@ -180,7 +224,7 @@ def check(browser):
     t("tools").get_by_text("授業提示").click()
     assert p.locator(".learning-projection").is_visible()
     p.get_by_text("通常表示にもどる", exact=True).click()
-    print("PASS both timbres, time and measure limits, zoom in seven viewports, presentation")
+    print("PASS both timbres, time and measure limits, zoom in eight viewports, presentation")
 
     p.evaluate("window.rejectMic=true")
     t("record").click()
@@ -226,8 +270,12 @@ def check(browser):
     assert not p.locator(".tk-record audio").get_attribute("src")
     p.locator("#homeToggle").click()
     p.reload()
-    p.locator("[data-screen=tonguing]").click()
+    metro["open_tonguing"](p)
     assert t("bpm").input_value() == "180" and t("sequence").input_value() == "TKTK"
+    metro["check_legacy_tonguing_task"](p, URL)
+    p.locator("#techniquePanel [data-screen=tonguing]").click()
+    assert t("bpm").input_value() == "180"
+    print("PASS Build 207 QR task, exit through mode selection, preserved local settings")
     p.close()
     shared = open_page("#task="+token)
     shared.locator(".learning-session").wait_for()
