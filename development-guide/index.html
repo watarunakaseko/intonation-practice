@@ -320,7 +320,7 @@ strong.branch{word-break:keep-all}
  <nav class="controls" aria-label="開発説明書の操作">
   <a class="home" href="../">ULTRA TUNE に戻る</a>
   <a class="watch" href="#film">紹介動画</a>
-  <a class="primary" href="ULTRA_TUNE_Ver.1.10.0_%E9%96%8B%E7%99%BA%E8%AA%AC%E6%98%8E%E6%9B%B8.pdf?doc=ce29a7b13f93" download="ULTRA_TUNE_Ver.1.10.0_開発説明書.pdf">PDFを保存</a>
+  <a class="primary" href="ULTRA_TUNE_Ver.1.10.0_%E9%96%8B%E7%99%BA%E8%AA%AC%E6%98%8E%E6%9B%B8.pdf?doc=0be7d987fd41" download="ULTRA_TUNE_Ver.1.10.0_開発説明書.pdf">PDFを保存</a>
   <button id="copy-url" type="button">URLをコピー</button>
   <a href="#guide-qr">QRコード</a>
  </nav>
@@ -367,14 +367,14 @@ strong.branch{word-break:keep-all}
 <aside id="film" aria-labelledby="film-heading">
  <h2 id="film-heading">ULTRA TUNE 紹介動画</h2>
  <button type="button" id="film-cover" aria-label="紹介動画を再生（演奏音・日本語字幕付き、1:00）">
-  <img width="1152" height="648" loading="lazy" src="./film/poster.jpg?v=00c59612aa33" alt="">
+  <img width="1152" height="648" loading="lazy" src="./film/poster.jpg?v=984104b0261d" alt="">
   <span>▶　再生　1:00</span>
  </button>
  <video hidden id="film-player" controls playsinline preload="none" width="800" aria-label="ULTRA TUNE 紹介動画（演奏音・日本語字幕付き）"></video>
  <div role="status" id="film-status"></div>
- <small class="credits">演奏音・日本語字幕付き（約20.1 MB）。再生すると動画を読み込みます。</small>
- <small>収録時のアプリ　Ver.1.10.0（Build 212）　練習風景はアニメーション、アプリ画面は実際の表示です。音はオリジナル合成音です。</small>
- <small><a href="./film/captions.vtt?v=00c59612aa33">音の字幕（WebVTT）</a></small>
+ <small class="credits">演奏音・日本語字幕付き（約5.2 MB）。再生すると動画を読み込みます。</small>
+ <small>収録時のアプリ　Ver.1.10.0（Build 212）　人物と練習室は生成AIによる架空の静止画で、実際の演奏動作は含みません。アプリの操作画面を収録し、動画専用の波形で１回目と吹き直しを比較しています。歌声・演奏・環境音はすべてオリジナル合成音です。</small>
+ <small><a href="./film/captions.vtt?v=984104b0261d">音の字幕（WebVTT）</a></small>
 </aside>
 </main>
 <script>
@@ -388,10 +388,10 @@ cover.addEventListener('click', () => {
   if (!player.querySelector('track')) {
     const track = document.createElement('track');
     Object.assign(track, {kind:'captions', srclang:'ja', label:'音の説明',
-      src:'./film/captions.vtt?v=00c59612aa33'});
+      src:'./film/captions.vtt?v=984104b0261d'});
     player.append(track);
   }
-  player.src = './film/ultra-tune.mp4?v=00c59612aa33';
+  player.src = './film/ultra-tune.mp4?v=984104b0261d';
   player.focus({preventScroll:true});
   player.scrollIntoView({block:'nearest'});
   player.play().catch(() => {

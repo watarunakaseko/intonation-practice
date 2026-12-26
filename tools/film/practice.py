@@ -108,14 +108,19 @@ def capture():
         crop('#freeGraph','graph')
         crop('#freeReview','review')
         a=p.locator('#freeAudio')
-        a.scroll_into_view_if_needed()
-        rect=a.bounding_box()
-        rect['y']-=25
-        rect['height']+=25
+        graph=p.locator('#freeGraph')
+        graph.scroll_into_view_if_needed()
+        rect=graph.bounding_box()
         a.evaluate('a=>a.play()')
-        for i in range(26):
-            p.wait_for_function('t=>document.querySelector("#freeAudio").currentTime>=t',arg=.15+i*.1)
-            p.screenshot(path=D/f'play{i}.png',clip=rect)
+        times=[]
+        for _ in range(240):
+            before=a.evaluate('a=>a.currentTime')
+            if before>=2.93 or a.evaluate("a=>a.ended"):break
+            p.screenshot(path=D/f'replay{len(times)}.png',clip=rect)
+            times.append((before+a.evaluate('a=>a.currentTime'))/2)
+        if not times or times[-1]<2.72:
+            raise RuntimeError("Incomplete graph capture")
+        (D/'times.json').write_text(json.dumps(times))
         start('[data-screen=staff]')
         p.select_option('#staffClef','bass',force=True)
         p.click('#staffScaleMode')
