@@ -24,7 +24,7 @@ def still(t):
                                         '-f', 'image2pipe', '-vcodec', 'png'))).convert('RGB')
 
 
-for t in (1, 4.3, 6, 11, 14, 22.2, 22.5, 22.8, 24.6, 27.7, 33, 35, 39.7, 43, 43.4, 44.4, 45.5, 47.99, 50.5, 53, 56):
+for t in (1, 4.3, 6, 11, 14, 22.2, 22.5, 22.8, 24.6, 27.7, 33, 35, 39.7, 43, 43.4, 44.4, 44.95, 45.5, 47.15, 47.99, 49.9, 50.1, 50.5, 53, 56):
     expected = frame(t)
     actual = still(t)
     err = np.abs(np.asarray(actual, dtype=float) - np.asarray(expected)).mean()

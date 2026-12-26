@@ -128,10 +128,12 @@ def frame(t):
         idx = np.abs(replay - (t - 42.6 + 0.39)).argmin()
         screen(im, "replay" + str(idx), 486, 1280)
     elif t < 50.1:
-        write(im, "録音", 245, px=52, style="Sans")
-        wave(im, 39, 2.4, 2.4, 390, 97, "#b5dbf0")
+        write(im, "映像での比較", 165, px=76, style="Sans")
+        write(im, "1回目", 273, 334, px=64, color="#b5dbf0", style="Sans")
+        wave(im, 39, 2.4, 2.4, 408, 97, "#b5dbf0")
         if t >= 47.15:
-            wave(im, 47.4, 2.4, t - 47.4, 703, 97)
+            write(im, "吹き直し", 578, 370, px=64, color=gold, style="Sans")
+            wave(im, 47.4, 2.4, t - 47.4, 718, 97)
         ImageDraw.Draw(im).line((600, 530, 906, 530), fill=gold, width=7)
     else:
         im = group.copy()
