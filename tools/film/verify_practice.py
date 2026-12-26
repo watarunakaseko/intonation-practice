@@ -1,4 +1,4 @@
-"""Compare release output with original mix and poses; run with MOV set."""
+"""Compare release output with original mix and screen captures; run with MOV set."""
 import io
 import subprocess
 from pathlib import Path
@@ -9,7 +9,7 @@ from scipy.signal import correlate
 import numpy as np
 import zxingcpp
 
-from animate import D, frame, url
+from session import D, frame, url
 from practice import S, beats, listen, takes
 
 mp4 = Path(__file__).resolve().parents[2] / 'development-guide/film/ultra-tune.mp4'
@@ -24,10 +24,8 @@ def still(t):
                                         '-f', 'image2pipe', '-vcodec', 'png'))).convert('RGB')
 
 
-for t in (1, 4.3, 6, 11, 14, 22.2, 22.5, 22.8, 27.7, 33, 35, 39.7, 43, 45.5, 47.99, 50.5, 53, 56):
-    buffer = io.BytesIO()
-    frame(t).write_to_png(buffer)
-    expected = Image.open(buffer).convert('RGB')
+for t in (1, 4.3, 6, 11, 14, 22.2, 22.5, 22.8, 24.6, 27.7, 33, 35, 39.7, 43, 43.4, 44.4, 45.5, 47.99, 50.5, 53, 56):
+    expected = frame(t)
     actual = still(t)
     err = np.abs(np.asarray(actual, dtype=float) - np.asarray(expected)).mean()
     assert err < 5, (t, err)
