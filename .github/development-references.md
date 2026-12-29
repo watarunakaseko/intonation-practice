@@ -69,3 +69,8 @@
 ## ULTRA LABの固定端点
 
 - [W3C｜WCAG 2.2 達成基準 2.3.1 の解説](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html) の点滅回数と視野内の面積の考え方を参照。
+
+## フレーズ練習
+
+- [Automatic alignment of a musical score to performed music](https://www.jstage.jst.go.jp/article/ast/22/3/22_3_189/_article/-char/en)　演奏と登録音列の動的計画法による対応付けと手動修正を比較。今回の実装は単旋律の推定音イベントに対する編集距離で、論文の精度を本アプリの実績とはしない。
+- [Energy-Based Novelty](https://www.audiolabs-erlangen.de/resources/MIR/FMP/C6/C6S1_NoveltyEnergy.html)　音量変化による発音手掛かり。音色や強弱による誤分割を避けるため、単なる増音では区切らない。

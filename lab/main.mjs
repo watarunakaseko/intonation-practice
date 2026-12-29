@@ -6,6 +6,8 @@ const $=id=>document.getElementById(id);
 // Keep distributed routes as aliases. Share only the canonical project link.
 const view=new URLSearchParams(location.search).get('view');
 const active=view?programs.find(p=>p.views.some(v=>v.id===view)):programs[0];
+$("phrase").hidden=!programs.some(p=>p.id==="phrase");
+if(active?.id==="phrase") location.replace("./phrase/");
 $('links').hidden=!active;
 $('links').onclick=()=>{
   const id=active===programs[0]?'':active.views[0].id;
@@ -25,7 +27,7 @@ $('copy').onclick=async()=>{
 };
 if(!active){
   $('project').textContent='この実験は現在公開していません。';
-}else{
+}else if(active.id!=="phrase"){
   try{
     const module=await import('./'+active.id+'/ui.mjs'+layout);
     module.mount($('project'),active);
