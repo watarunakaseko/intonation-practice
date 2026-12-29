@@ -96,7 +96,7 @@ def check_sessions(page):
         sessionStorage.setItem('test-session-on-exit',labProbe.type);
     })""")
     assert page.evaluate("labProbe.unexpected") == []
-    page.locator("header a").tap()
+    page.locator("header a[href='../']").tap()
     page.locator("#utSplash").wait_for(state="hidden")
     assert page.evaluate("sessionStorage.getItem('test-session-on-exit')") == "auto"
     page.locator('a[href="./lab/"]').tap()

@@ -1,0 +1,43 @@
+:root{font:100%/1.5 system-ui,sans-serif;color:#163453;background:#edf3fa;--blue:#064faf}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:auto;max-width:860px;padding:0 clamp(6px,2vw,22px) 30px}
+header,nav,.row{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+header{justify-content:space-between;padding:7px 0}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1rem,4vw,1.35rem)}
+h2{font-size:1.14rem}
+h3{font-size:1rem}
+p,footer{font-size:.87rem;color:#465e78;line-height:1.6}
+a{color:var(--blue);font-size:.9rem;font-weight:700}
+button,select,input,summary{min-height:44px;min-width:0;max-width:100%;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button,input,select{background:white;border:1px solid #9db4cd;border-radius:9px;padding:5px 9px}
+button,summary{font-weight:700;font-size:.92rem}
+summary{padding:10px 2px}
+input[type=checkbox]{min-height:20px;width:20px;vertical-align:middle}
+input[type=number]{width:6em}
+button:hover{border-color:var(--blue)}
+button[aria-pressed=true],.primary{background:var(--blue);color:white}
+button:disabled{opacity:.54;cursor:auto}
+:focus-visible{outline:3px solid #c96115;outline-offset:1px}
+nav button,#title,#list{flex:1}
+nav{gap:4px}
+#message:not(:empty){background:#fff1cd;color:#703500;padding:8px;border-radius:8px}
+section,#message:not(:empty){margin-top:8px}
+section{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#library,#play,#review,dialog{background:white;padding:12px;border-radius:14px;border:1px solid #d4dfec}
+.row{margin:6px 0}
+#record{background:#a3263e;color:white;font-size:1.2rem;min-height:60px}
+#time{text-align:center;font-size:1.5rem;font-variant-numeric:tabular-nums}
+#time:empty{display:none}
+#review canvas{width:100%;height:175px;display:block;border-radius:9px;background:#f1f6fc}
+#review details{border-top:1px solid #d4dfec}
+#review dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px;font-size:.92rem}
+dd{margin:0}
+dt{color:#465e78}
+#review .compare{max-height:220px;overflow:auto}
+.compare button{width:100%;text-align:left;margin-bottom:5px}
+dialog{width:min(460px,96vw)}
+dialog p{margin-block:10px}
+dialog form{text-align:right}
+footer{text-align:center;margin-top:12px}

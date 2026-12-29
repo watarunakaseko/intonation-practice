@@ -204,3 +204,7 @@ dialog p:empty,#status:empty{display:none}
   .choice{border:1px solid ButtonText}
   #dots .active{outline:4px solid Highlight}
 }
+@media(max-width:420px){
+  header:has(#phrase:not([hidden])){flex-wrap:wrap;gap:1px}
+  header #phrase{font-weight:800;text-decoration:underline}
+}

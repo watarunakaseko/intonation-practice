@@ -15,11 +15,19 @@ class ManualReview(unittest.TestCase):
 
     def test_retired_labs_hide_home_entry_and_drop_project_qrs(self):
         home = (ROOT / "index.html").read_text()
-        for status in ("公開", "評価", "採用", "不採用", "終了"):
-            self.model["featureAvailability"]["lab"][0]["status"] = status
-            active = status in ("公開", "評価")
-            self.assertEqual('href="./lab/"' in sync_app(home, self.model), active)
-            self.assertEqual(ROOT / "lab/qr/all.svg" in lab_files(self.model), active)
+        programs = self.model["featureAvailability"]["lab"]
+        for program in programs:
+            for other in programs:
+                other["status"] = "終了"
+            for status in ("公開", "評価", "採用", "不採用", "終了"):
+                program["status"] = status
+                active = status in ("公開", "評価")
+                self.assertEqual('href="./lab/"' in sync_app(home, self.model), active)
+                files = lab_files(self.model)
+                for other in programs:
+                    for view in other["views"]:
+                        path = ROOT / "lab/qr" / (view["id"] + ".svg")
+                        self.assertEqual(path in files, active and other is program)
         self.model["featureAvailability"]["lab"].clear()
         self.assertNotIn('href="./lab/"', sync_app(home, self.model))
 

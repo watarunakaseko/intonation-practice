@@ -20,7 +20,19 @@ export const programs = [
         "name": "メトロノーム視認性・操作性実験"
       }
     ]
+  },
+  {
+    "id": "phrase",
+    "status": "公開",
+    "title": "フレーズ練習",
+    "views": [
+      {
+        "id": "phrase",
+        "label": "フレーズ練習",
+        "name": "フレーズ練習実験"
+      }
+    ]
   }
 ];
 export const base = "https://watarunakaseko.github.io/intonation-practice/lab/";
-export const release = "Ver.1.10.0（Build 212）";
+export const release = "Ver.1.11.0（Build 213）";

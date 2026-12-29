@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>フレーズ練習 | ULTRA LAB</title>
+<link rel="icon" href="../../icon.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="editor.css">
+<header><a href="../">‹ ULTRA LAB</a><h1>フレーズ練習</h1><button id="help">使い方</button></header>
+<main hidden>
+<nav><button data-page="edit">1　登録</button><button data-page="play">2　録音</button><button data-page="review">3　分析</button></nav>
+<p role="status" id="message"></p>
+<section id="edit">
+<div id="editor"></div>
+<details id="library">
+<summary>フレーズの保存・呼び出し</summary>
+<div class="row"><input id="title" maxlength="80" placeholder="フレーズ名" aria-label="フレーズ名"><button id="save">端末に保存</button></div>
+<div class="row"><select id="list" aria-label="保存済み"></select><button id="load">開く</button><button id="copy">複製</button><button id="remove">削除</button></div>
+<p>保存するのは音列と練習設定です。録音は含みません。</p>
+</details>
+</section>
+<section id="play" hidden>
+<div id="playScore" class="score"></div>
+<div id="controls">
+<div class="row"><button id="model">▷ お手本</button><button class="stop">再生停止</button></div>
+<p id="timing"></p>
+<div class="row"><select id="mode" aria-label="演奏方式"><option>自由演奏</option><option>テンポ指定演奏</option></select>
+<label>♩ BPM <input type="number" id="bpm" min="30" max="240"></label></div>
+<div id="tempo" class="row"><label>予備拍 <input type="number" id="count" min="0" max="16"></label>
+<label><input id="click" type="checkbox">演奏中もメトロノーム</label></div>
+<p>単旋律・最長120秒。クリックの混入を防ぐにはイヤホンを使い、周囲の音を避けてください。</p>
+</div>
+<output id="time"></output>
+<button id="record">● 録音開始</button>
+<p id="takes"></p>
+<p>直近2回を一時保持します。ページを離れるか、別のフレーズを開くと録音が消えます。</p>
+</section>
+<section id="review" hidden></section>
+</main>
+<footer></footer>
+<dialog id="manual"><form method="dialog"><button>閉じる</button></form>
+<h2>フレーズ練習</h2>
+<p>楽器と調号を選び、入力用の五線を順にタップします。同じ位置を2回押すと2音です。簡易入力の臨時記号はその音だけに効きます。登録譜で音を選び、詳細や音律を変更できます。</p>
+<p>録音で自由演奏かテンポ指定を選び、開始・停止してください。予備拍は録音に含みません。音価未指定はお手本で仮の四分音符です。</p>
+<p>分析の譜面で音を選ぶと詳細を表示します。波形と音程を聴き比べて、境界や対応を修正できます。発音の区切りが不明な同音は手動で分割してください。登録に戻り目標を変更すると、同じ録音で再計算します。</p>
+<p>実験中です。短音、倍音、ビブラートや他の楽器の混入で、発音・音高・音の対応を誤ることがあります。合奏からの音源分離には対応しません。</p>
+<a href="../qr/phrase.svg" download>練習画面のQRを保存（音列・録音なし）</a></dialog>
+<script src="../../audio/engine.js"></script>
+<script type="module" src="main.mjs"></script>
+</html>
