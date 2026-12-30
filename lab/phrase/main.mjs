@@ -184,3 +184,24 @@ if(available){
   refresh()
   show('edit')
 }else document.querySelector('main').before('この実験は現在公開していません。')
+
+$('manualEntry').onclick=()=>$('editor').scrollIntoView({block:'start'})
+async function startImport(image){
+  if(busy||!available)return
+  silence()
+  try{
+    const {openImport}=await import('./import.mjs')
+    if(busy||$('edit').hidden)return
+    openImport(image,state,next=>{
+      if((state.notes.length||takes.length)&&!confirm('現在の登録譜を置き換えますか？ 録音は残ります。音列変更後の再照合は分析画面から行います。'))return false
+      state=next
+      $('title').value=''
+      mount()
+      write(keys.last,state.instrument)
+      message('登録しました。'+(takes.length?'録音は保持しています。分析で対応を確認してください。':''))
+      return true
+    })
+  }catch{message('取り込み画面を開けません。接続とブラウザを確認してください。')}
+}
+$('scan').onclick=()=>startImport(true)
+$('xml').onclick=()=>startImport(false)

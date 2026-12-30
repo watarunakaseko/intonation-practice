@@ -74,3 +74,13 @@
 
 - [Automatic alignment of a musical score to performed music](https://www.jstage.jst.go.jp/article/ast/22/3/22_3_189/_article/-char/en)　演奏と登録音列の動的計画法による対応付けと手動修正を比較。今回の実装は単旋律の推定音イベントに対する編集距離で、論文の精度を本アプリの実績とはしない。
 - [Energy-Based Novelty](https://www.audiolabs-erlangen.de/resources/MIR/FMP/C6/C6S1_NoveltyEnergy.html)　音量変化による発音手掛かり。音色や強弱による誤分割を避けるため、単なる増音では区切らない。
+
+### フレーズの登録方式（Build 214）
+
+- [W3C MusicXML 4.0・圧縮ファイル](https://www.w3.org/2021/06/musicxml40/tutorial/compressed-mxl-files/) のコンテナと先頭の rootfile、[pitch](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/pitch/)、[transpose](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/transpose/)、[backup](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/backup/)、[tie](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/tie/)、[sound](https://www.w3.org/2021/06/musicxml40/musicxml-reference/elements/sound/)。音高と臨時記号、発音と記譜、声部の時間、演奏順を区別。対応は仕様の一部。
+- [DecompressionStream](https://developer.mozilla.org/en-US/docs/Web/API/DecompressionStream/DecompressionStream) の deflate-raw。[W3C HTML Media Capture](https://www.w3.org/TR/html-media-capture/) の capture は選択機器の指定。カメラの起動方法や撮影ファイルの保存先は端末・ブラウザにも依存。
+- [Audiveris](https://github.com/Audiveris/audiveris) は AGPL-3.0、Java とデスクトップ用配布、MusicXMLへの書き出し。[oemer](https://github.com/BreezeWhite/oemer) は MIT のコード、学習済みモデル取得とONNX Runtimeを使う画像認識。モデル再配布条件や学習元を本アプリ向けに確認しておらず、同梱しない。
+- [OpenCV.js](https://docs.opencv.org/4.x/d5/d10/tutorial_js_root.html)・[OpenCV](https://github.com/opencv/opencv) は画像処理の基盤（現行本体 Apache-2.0）。[ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/)・[ライセンス](https://github.com/microsoft/onnxruntime) は MIT。WASM と GPU で対応する演算が異なる。実行基盤だけでは音符や声部を解釈できない。
+- [PDF.js](https://github.com/mozilla/pdf.js) は Apache-2.0。[セキュリティ告知1](https://github.com/mozilla/pdf.js/security/advisories/GHSA-wgrm-67xf-hhpq)・[告知2](https://github.com/mozilla/pdf.js/security/advisories/GHSA-hq66-cqwq-w95j) の修正版は4.2.67と6.2.108。[既存配布物](../materials/vendor/pdfjs/README.md) は6.5.438。注釈・操作用のビューアーを作らず、ファイルのバイト列から描画。任意PDFの安全性・再現性は保証しない。
+- [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) の静的配信。処理サーバーへの楽譜アップロードを設けない。方式別の実測・不採用の根拠は[実験記録](../lab/phrase-import.md)。
+- [homr](https://github.com/liebharc/homr/blob/main/pyproject.toml) と[ライブラリの例外・重みの条件](https://github.com/liebharc/homr/blob/main/LICENSE_EXCEPTION.md)。PythonコードはAGPL-3.0、一部に条件付き例外、重みはCC BY-SA 4.0。[Partsong](https://github.com/pzfreo/partsong) はAGPL-3.0。Web Worker内のWASM移植とONNX Runtime Webを組み合わせる例。モデル約157 MBは同リポジトリの記載。同じブラウザ実行でもモデル取得・保存の負担を分けて判断した。

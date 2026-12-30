@@ -2,11 +2,11 @@ import {STAFF_INSTRUMENTS as instruments, bandGroups, bandShortNames, bandDefaul
 
 const letters='CDEFGAB', natural=[0,2,4,5,7,9,11], sharpOrder=[3,0,4,1,5,2,6];
 const mod=(x,m)=>(x%m+m)%m;
-const pitch=d=>12*(1+Math.floor(d/7))+natural[mod(d,7)];
+export const pitch=d=>12*(1+Math.floor(d/7))+natural[mod(d,7)];
 const signs=['𝄫','♭','♮','♯','𝄪'];
 const name=(d,a)=>letters[mod(d,7)]+(a===0?'':signs[a+2]??(a<0?'♭':'♯').repeat(Math.abs(a)))+Math.floor(d/7);
-const bottom={treble:30,bass:18};
-const keyAlter=(d,key)=>(key<0?[...sharpOrder].reverse():sharpOrder).slice(0,Math.abs(key)).includes(mod(d,7))?Math.sign(key):0;
+export const bottom={treble:30,bass:18};
+export const keyAlter=(d,key)=>(key<0?[...sharpOrder].reverse():sharpOrder).slice(0,Math.abs(key)).includes(mod(d,7))?Math.sign(key):0;
 const names=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
 const roots=[...names,'D♭','D♯','G♭','G♯','A♯','C♭','F♭','E♯','B♯'];
 function rootClass(root){
@@ -43,7 +43,7 @@ const alternatives=[[],['25/24'],['10/9'],['32/27'],['81/64'],[],['64/45'],[],['
 function config(instrument){
   const {clef,shift}=instruments[instrument];
   const bias=(bandDefaults[instrument]??(clef==='treble'?71:50))-shift-pitch(bottom[clef]+4);
-  return {instrument,shift,clef,offset:7*Math.round(bias/12)};
+  return {instrument,shift,clef,steps:null,offset:7*Math.round(bias/12)};
 }
 
 export function defaults(id){
@@ -71,7 +71,7 @@ function tuning(midi,rule,concert){
 export function resolve(s){
   const bar=new Map(), out=[];
   const inst=instruments[s.instrument], a=Math.abs(s.shift);
-  const steps=s.shift===inst.shift?inst.diatonic:Math.sign(s.shift)*(7*Math.floor(a/12)+[0,1,1,2,2,3,3,4,5,5,6,6][a%12]);
+  const steps=s.steps??(s.shift===inst.shift?inst.diatonic:Math.sign(s.shift)*(7*Math.floor(a/12)+[0,1,1,2,2,3,3,4,5,5,6,6][a%12]));
   for(const n of s.notes){
     if(n.bar)bar.clear();
     const last=out.at(-1);
@@ -121,6 +121,7 @@ function select(p,label,options,current,fn){
 function number(p,label,value,min,max,fn,step=1){
   const el=node(node(p,'label',label),'input',null,{type:'number',value,min,max,step});
   el.onchange=()=>{if(!el.value||!el.checkValidity()){el.value=value;return}fn(el.valueAsNumber)};
+  return el;
 }
 function check(p,label,enabled,fn){
   const l=node(p,'label');
@@ -182,13 +183,13 @@ export function score(host,s,labels=[],onSelect,selected=new Set()){
     node(b,'span',(selected.has(i)?'✓ ':'')+(i+1)+' '+(n.rest?'休符':n.written));
     const w=labels[i]?114:66;
     paper(b,s,w,90,step,false)(w/2+3,n.d-bottom[s.clef],n.acc,n.rest);
-    node(b,'span',labels[i]||[(n.tie?'タイ':n.slur?'スラー':''),n.value?n.value+'分'+(n.dot?'・':'')+(n.count?n.count+'連':''):'',n.rule?'調整':'',n.change?'↝':''].join(' '));
+    node(b,'span',labels[i]||[(n.tie?'タイ':n.slur?'スラー':''),n.value?(n.value===1?'全':n.value+'分')+(n.dot?'・':'')+(n.count?n.count+'連':''):'',n.measure&&n.bar?'小節'+n.measure:'',n.rule?'調整':'',n.change?'↝':''].join(' '));
   });
   if(!notes.length)node(strip,'span','五線の音をタップして追加');
   strip.scrollLeft=old;
 }
 
-const choices=Array.from({length:15},(_,i)=>[i-7,i===7?'なし':(i>7?'♯':'♭')+Math.abs(i-7)]);
+export const choices=Array.from({length:15},(_,i)=>[i-7,i===7?'なし':(i>7?'♯':'♭')+Math.abs(i-7)]);
 function instrumentPicker(p,id,choose){
   const picker=node(p,'select',null,{'aria-label':'楽器'});
   const ids=new Set();
@@ -237,7 +238,7 @@ function panel(host,label,opened){
   d.ontoggle=()=>{if(d.isConnected)d.open?opened.add(label):opened.delete(label)};
   return d;
 }
-function targetPanel(host,notes,selected,apply,change){
+function targetPanel(host,notes,selected,apply,change,s){
   const first=notes[selected.values().next().value];
   if(!first){node(host,'p','登録譜で対象音を選択してください。');return}
   const current=change?first.change?.rule:first.rule;
@@ -246,7 +247,25 @@ function targetPanel(host,notes,selected,apply,change){
   let ratio=current?.ratio??'auto';
   if(change){
     const r=row(host);
-    number(r,'音の長さの何％から',Math.round(fraction*100),1,99,v=>fraction=v/100);
+    const percent=number(r,'音の長さの何％から',+(fraction*100).toFixed(2),.01,99.99,v=>fraction=v/100,'any');
+    if(s.measures&&first.value&&selected.size===1&&!first.rest){
+      const beat=60/s.bpm*4/s.unit;
+      let bar=1,position=1;
+      for(let j=0;j<=selected.values().next().value;j++){
+        if(notes[j].bar&&j){bar++;position=1}
+        if(notes[j]===first)break;
+        position+=notes[j].seconds/beat;
+      }
+      const times=[];
+      for(let i=Math.ceil(position+1e-7);i<position+first.seconds/beat-1e-7&&i<=s.beats;i++)
+        times.push([(i-position)*beat/first.seconds,bar+'小節目 '+i+'拍目']);
+      if(times.length){
+        const beats=select(r,'拍から指定',[['','選択'],...times],'',v=>{
+          if(v){fraction=Number(v);percent.value=+(fraction*100).toFixed(2)}
+        });
+        percent.addEventListener('input',()=>beats.value='');
+      }
+    }
     button(r,'変更を外す',()=>apply({change:null}));
   }
   function set(rule){
@@ -282,12 +301,13 @@ function targetPanel(host,notes,selected,apply,change){
   button(custom,'直接指定を適用',()=>set({direct}));
 }
 
-export function editor(host,s,onChange=()=>{}){
-  const selected=new Set(),history=[],opened=new Set();
+export function editor(host,s,onChange=()=>{},onFocus=()=>{}){
+  const selected=new Set(),history=[],future=[],opened=new Set();
   let acc=null,hold=false,mode='add',multi=false,highlight=null;
   let stripLeft=0;
   function reset(){selected.clear();mode='add';multi=false}
   function commit(fn,end=false){
+    future.length=0;
     history.push(JSON.stringify(s));
     if(history.length>30)history.shift();
     fn();
@@ -302,6 +322,7 @@ export function editor(host,s,onChange=()=>{}){
     if(selected.has(i))selected.delete(i);
     else selected.add(i);
     mode=selected.size?'edit':'add';
+    onFocus(s.notes[i]);
     render();
   }
   function append(d,rest=false){
@@ -364,15 +385,18 @@ export function editor(host,s,onChange=()=>{}){
     const nav=row(host);
     if(mode==='insert'||mode==='replace')button(nav,'中止',()=>{mode='edit';render()});
     else{
-      button(nav,'戻す',()=>{
-        Object.assign(s,JSON.parse(history.pop()));
+      function restore(from,to){
+        to.push(JSON.stringify(s));
+        Object.assign(s,JSON.parse(from.pop()));
         reset();onChange(s);render(true);
-      }).disabled=!history.length;
+      }
+      button(nav,'戻す',()=>restore(history,future)).disabled=!history.length;
+      button(nav,'やり直す',()=>restore(future,history)).disabled=!future.length;
       check(nav,'複数',multi,v=>multi=v);
       button(nav,'全選択',()=>{reset();multi=true;notes.forEach((n,i)=>selected.add(i));mode='edit';render()}).disabled=!notes.length;
       button(nav,'全消去',()=>{if(confirm('すべての音を消しますか？'))commit(()=>{s.notes=[];reset()})}).disabled=!notes.length;
     }
-    const container=node(host,'div');
+    const container=node(host,'div',null,{class:'pe-sequence'});
     score(container,s,[],choose,selected);
     container.firstChild.scrollLeft=end?container.firstChild.scrollWidth:stripLeft;
     const n=first??notes.at(-1);
@@ -380,7 +404,7 @@ export function editor(host,s,onChange=()=>{}){
     const configBox=panel(host,'楽器の設定・基準ピッチ',opened);
     const configRow=row(configBox);
     select(configRow,'音部記号',[['treble','ト音'],['bass','ヘ音']],s.clef,v=>commit(()=>{s.clef=v;s.offset=0}));
-    number(configRow,'記譜→実音（半音）',s.shift,-36,36,v=>commit(()=>s.shift=v));
+    number(configRow,'記譜→実音（半音）',s.shift,-36,36,v=>commit(()=>{s.shift=v;s.steps=null}));
     number(configRow,'A4 Hz',s.a4,438,446,v=>commit(()=>s.a4=v));
     node(configBox,'small','楽器・移調・調号の変更は登録済みの全音に反映します。');
     const details=panel(host,'詳細入力・拍子・テンポ',opened);
@@ -403,7 +427,7 @@ export function editor(host,s,onChange=()=>{}){
     }
     node(details,'p','登録譜の音を選んで設定。未指定の音価は仮の四分音符です。小節線は手動で指定します。');
     targetPanel(panel(host,'音律・目標音程',opened),notes,selected,patch,false);
-    targetPanel(panel(host,'持続音の途中で目標を変更',opened),notes,selected,patch,true);
+    targetPanel(panel(host,'持続音の途中で目標を変更',opened),notes,selected,patch,true,s);
   }
   render();
 }
