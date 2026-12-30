@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' blob: data:; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>フレーズ練習 | ULTRA LAB</title>
 <link rel="icon" href="../../icon.svg">
@@ -11,6 +12,11 @@
 <nav><button data-page="edit">1　登録</button><button data-page="play">2　録音</button><button data-page="review">3　分析</button></nav>
 <p role="status" id="message"></p>
 <section id="edit">
+<div class="methods" aria-label="登録方法">
+<button id="scan">楽譜を読み取る<small>写真・画像・PDF｜実験</small></button>
+<button id="xml">楽譜データを読み込む<small>MusicXML・MXL</small></button>
+<button id="manualEntry">手動で登録する<small>下の五線に入力 ↓</small></button>
+</div>
 <div id="editor"></div>
 <details id="library">
 <summary>フレーズの保存・呼び出し</summary>
@@ -40,11 +46,77 @@
 <footer></footer>
 <dialog id="manual"><form method="dialog"><button>閉じる</button></form>
 <h2>フレーズ練習</h2>
+<p>先に楽器を選びます。手動ならそのまま入力。楽譜データはパート・声部・範囲と移調を選択します。反復などは演奏する順に小節番号（通し番号）を入れます。</p>
+<p>写真・画像・PDFでは一段の黒い符頭の位置だけを試験的に読み取ります。音部記号・調号は指定し、臨時記号、休符、タイや反復を手動で補います。拡大して原譜と比べ、確認にチェックして確定します。元のファイルは保存されません。</p>
 <p>楽器と調号を選び、入力用の五線を順にタップします。同じ位置を2回押すと2音です。簡易入力の臨時記号はその音だけに効きます。登録譜で音を選び、詳細や音律を変更できます。</p>
 <p>録音で自由演奏かテンポ指定を選び、開始・停止してください。予備拍は録音に含みません。音価未指定はお手本で仮の四分音符です。</p>
 <p>分析の譜面で音を選ぶと詳細を表示します。波形と音程を聴き比べて、境界や対応を修正できます。発音の区切りが不明な同音は手動で分割してください。登録に戻り目標を変更すると、同じ録音で再計算します。</p>
 <p>実験中です。短音、倍音、ビブラートや他の楽器の混入で、発音・音高・音の対応を誤ることがあります。合奏からの音源分離には対応しません。</p>
 <a href="../qr/phrase.svg" download>練習画面のQRを保存（音列・録音なし）</a></dialog>
+<dialog id="importer" aria-labelledby="importTitle"></dialog>
+<template id="importForm">
+<div class="import-head"><h2 id="importTitle"></h2><button id="cancelImport">中止</button></div>
+<p id="instrumentHint"></p>
+<p>利用できる楽譜だけを選んでください。ファイルは端末内で処理し、保存・送信しません。</p>
+<div id="sources">
+<div id="fileImage" hidden>
+<p>実験対象は、白地に黒で横一列に並んだ、棒のある黒い符頭（五線間隔6〜80px）です。単旋律の一段を正面から大きく撮影してください。端末が写真を保存する場合があります。</p>
+<div class="row"><button id="cameraButton">撮影・撮り直し</button><button id="imageButton">画像・PDFを選ぶ</button></div>
+<input hidden id="cameraFile" type="file" accept="image/*" capture="environment">
+<input hidden id="imageFile" type="file" accept="image/jpeg,image/png,application/pdf,.pdf">
+<p>JPEG・PNG（スクリーンショット可）・PDF、12 MiBまで。見開きや湾曲した紙は一段ずつ切り抜いてください。</p>
+</div>
+<div id="fileXml" hidden>
+<p>MusicXML（.musicxml / .xml）または圧縮版（.mxl）、4 MiBまで。譜面画像を使わずに解析します。</p>
+<button id="xmlButton">楽譜データを選ぶ</button>
+<input hidden id="xmlFile" type="file" accept=".musicxml,.xml,.mxl">
+</div>
+</div>
+<div id="xmlSetup" hidden>
+<div class="row"><label>パート<select id="part"></select></label><label>段・声部<select id="voice"></select></label></div>
+<div class="row"><label>開始小節<select id="from"></select></label><label>終了小節<select id="to"></select></label></div>
+<p id="orderHint"></p>
+<label>演奏順（通し番号）<input id="order" type="text" maxlength="800" placeholder="例　1,2,1,3"></label>
+<div class="row">
+<label>音高の扱い<select id="transposition">
+<option value="">選んでください</option><option value="xml">移調譜｜ファイルの移調を使用</option><option value="concert">実音譜｜移調しない</option><option value="instrument">移調譜｜楽器の標準移調を使用</option></select></label>
+<label>和音<select id="chord"><option value="">選択まで停止</option><option value="top">最高音</option><option value="bottom">最低音</option></select></label>
+</div>
+<p>選んだ移調を一度だけ適用します。テンポは選択パートの指定を使います。</p>
+</div>
+<div id="rasterSetup" hidden>
+<div class="row"><label>ページ<select id="page"></select></label></div>
+<details id="adjust"><summary>回転・傾き・左右の範囲・濃さ</summary>
+<div class="row"><button id="rotate">右に90°</button><label>微調整（度）<input id="angle" type="number" value="0" min="-45" max="45" step="0.1"></label></div>
+<p>五線に枠が合わないときは角度や濃さを調整してください。左右は音部記号や余白を除いて指定できます。</p>
+<div class="row"><label>左端 %<input id="left" type="number" value="0" min="0" max="99"></label><label>右端 %<input id="right" type="number" value="100" min="1" max="100"></label>
+<label>濃さ %<input id="contrast" type="number" min="25" max="95" value="72"></label></div>
+</details>
+<div class="row">
+<label>五線<select id="staff"></select></label>
+<label>音部記号<select id="clef"><option value="treble">ト音</option><option value="bass">ヘ音</option></select></label>
+<label>調号<select id="key"></select></label>
+<label>音高の扱い<select id="imageShift"></select></label>
+<label>一括音価<select id="value"><option value="0">未指定</option><option value="4">4分</option><option value="8">8分</option><option value="16">16分</option></select></label>
+</div>
+<p>青枠の一段から丸印の位置を読みます。小節線は候補です。音部記号・調号・音価は上で指定します。途中からの場合は直前の臨時記号も補ってください。</p>
+</div>
+<div id="picture" hidden>
+<div class="row"><strong>元の譜面</strong><button id="smaller" aria-label="縮小">−</button><button id="larger" aria-label="拡大">＋</button><button id="fit">全体</button></div>
+<div id="pan"><canvas id="paper" aria-label="選択した五線と符頭の候補"></canvas></div>
+</div>
+<p role="status" id="importStatus"></p>
+<button class="primary" id="preview" hidden>候補を確認・修正</button>
+<div id="proof" hidden>
+<h3>登録前の確認</h3>
+<div id="draft"></div>
+<p id="warnings"></p>
+<p>五線譜の音をタップして修正できます。音価・休符・タイ・スラー・小節線は「詳細入力」で設定します。</p>
+<p id="summary"></p>
+<label><input id="checked" type="checkbox">楽器・移調、記号、音の順と長さを原譜と照合しました</label>
+<div class="row"><button id="back">条件に戻る</button><button id="apply" class="primary" disabled>確定して登録</button></div>
+</div>
+</template>
 <script src="../../audio/engine.js"></script>
 <script type="module" src="main.mjs"></script>
 </html>

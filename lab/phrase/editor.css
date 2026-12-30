@@ -1,16 +1,16 @@
-#editor{min-width:0}
+:is(#editor,#draft){min-width:0}
 .pe-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:5px 0;justify-content:space-between}
 .pe-config>select{flex:1}
 .pe-row label{font-size:.87rem;display:inline-flex;align-items:center;gap:4px;max-width:100%}
 .pe-row label:has(input[type=checkbox]){min-height:44px}
 .pe-row input,.pe-row select{font-size:1rem}
-#editor .pe-sign{font-size:1.3rem;line-height:1;width:44px;min-height:44px;flex:1}
-#editor details{border-top:1px solid #c7d6ea;padding-inline:6px}
-#editor details[open]{background:white;border-radius:10px;padding:0 10px 10px}
-#editor details label{flex-wrap:wrap}
-#editor details button{margin:3px}
-#editor details .pe-row{justify-content:flex-start;gap:8px}
-#editor details small{display:block}
+:is(#editor,#draft) .pe-sign{font-size:1.3rem;line-height:1;width:44px;min-height:44px;flex:1}
+:is(#editor,#draft) details{border-top:1px solid #c7d6ea;padding-inline:6px}
+:is(#editor,#draft) details[open]{background:white;border-radius:10px;padding:0 10px 10px}
+:is(#editor,#draft) details label{flex-wrap:wrap}
+:is(#editor,#draft) details button{margin:3px}
+:is(#editor,#draft) details .pe-row{justify-content:flex-start;gap:8px}
+:is(#editor,#draft) details small{display:block}
 .pe-pad,.pe-edit{background:white;border-radius:10px;min-height:184px;margin:auto}
 .pe-pad{display:flex;max-width:570px;align-items:center;overflow:hidden;position:relative}
 .pe-signature small{position:absolute;top:5px;left:3px;white-space:nowrap;font-weight:bold}

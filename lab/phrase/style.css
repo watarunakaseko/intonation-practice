@@ -41,3 +41,26 @@ dialog{width:min(460px,96vw)}
 dialog p{margin-block:10px}
 dialog form{text-align:right}
 footer{text-align:center;margin-top:12px}
+.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.methods button{font-size:clamp(.8rem,2.4vw,.94rem);padding:6px 4px;text-wrap:balance}
+.methods small{display:block;color:#456484;font-weight:500}
+#importer{width:min(96vw,850px);max-height:94dvh;padding:0 clamp(8px,2vw,17px) 16px;color:inherit;overscroll-behavior:contain}
+#importer::backdrop{background:#0b244995}
+.import-head{position:sticky;top:0;z-index:3;background:white;display:flex;align-items:center;justify-content:space-between;padding-block:5px;border-bottom:1px solid #dae4ef}
+#importer label{display:inline-flex;align-items:center;gap:5px;max-width:100%;flex-wrap:wrap;font-size:.9rem}
+#importer #proof>label{display:block;padding:10px 0}
+#importer #checked{margin-right:6px}
+#importer p{margin:7px 0;overflow-wrap:anywhere}
+#importStatus:not(:empty),#warnings:not(:empty){padding:8px;background:#fff1cd;color:#703500;border-radius:8px;white-space:pre-line}
+#draft{background:#edf3fa;border-radius:10px;padding:5px}
+#pan{max-height:32dvh;overflow:auto;border:1px solid #9db4cd}
+#paper{display:block;width:100%}
+#picture{background:white}
+#proof:not([hidden]) h3{margin-top:12px}
+#preview{width:100%}
+@media(max-width:520px){.methods{grid-template-columns:repeat(2,minmax(0,1fr))}.methods button:last-child{grid-column:1/-1}.methods button:last-child small{display:inline;margin-left:8px}}
+#picture,#rasterSetup{scroll-margin-top:60px}
+#draft{display:flex;flex-direction:column}
+#draft .pe-sequence{order:-2}
+#draft .pe-info{order:-1}
+#draft .pe-pad{margin:0;width:100%;align-self:center}
