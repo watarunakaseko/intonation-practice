@@ -75,9 +75,10 @@ def open_tonguing(page):
     page.locator("#homePanel [data-screen=technique]").click()
     page.get_by_role("heading", name=title, exact=True).wait_for()
     cards = page.locator("#techniquePanel .home-card")
-    assert cards.count() == 1 and cards.locator("strong").inner_text() == "タンギング"
-    assert cards.locator(".home-copy > span").inner_text() == "T・Kの反復と先読み練習"
-    cards.click()
+    assert cards.locator("strong").all_inner_texts() == ["タンギング", "ロングトーン"]
+    assert cards.locator(".home-copy > span").all_inner_texts() == [
+        "T・Kの反復と先読み練習", "音を伸ばして響きと音程を聴く"]
+    page.locator("#techniquePanel [data-screen=tonguing]").click()
     page.locator("#tonguingContent h1").wait_for()
     assert page.locator("[data-t=page1]").is_visible()
 

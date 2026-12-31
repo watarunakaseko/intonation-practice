@@ -1,5 +1,5 @@
-/* ULTRA TUNE 1.18.0 (build 222): resilient network-first navigation and score assets; rhythm training revision. */
-const CACHE_NAME = 'intonation-nav-v222';
+/* ULTRA TUNE 1.19.0 (build 223): resilient network-first navigation and score assets; rhythm training revision. */
+const CACHE_NAME = 'intonation-nav-v223';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const BASICS_HOME_ICON = 'basics/home-icon.png';
@@ -7,8 +7,10 @@ const cacheVersion = name => Number(name.slice('intonation-nav-v'.length));
 const isAppCache = name => /^intonation-nav-v\d+$/.test(name);
 // A lazy import may run while the previous worker still controls the page.
 // Keep the complete module and stylesheet graph available for this build.
-const TONGUING_ASSETS = ['ui.mjs','patterns.mjs','settings.mjs','practice.mjs','reading.mjs','ui.css','reading.css']
-  .map(file => 'technique/tonguing/' + file + '?v=' + cacheVersion(CACHE_NAME));
+const TECHNIQUE_ASSETS = ['ui.mjs','patterns.mjs','settings.mjs','practice.mjs','reading.mjs','ui.css','reading.css']
+  .map(file => 'technique/tonguing/' + file)
+  .concat(['ui.mjs','ui.css','practice.mjs','review.mjs'].map(file => 'technique/longtone/' + file))
+  .map(path => path + '?v=' + cacheVersion(CACHE_NAME));
 
 async function saveResponse(key, response) {
   // Storage quota, private browsing, or transient cache errors must not
@@ -26,7 +28,7 @@ self.addEventListener('install', event => {
       if (response.ok) await saveResponse(SHELL, response);
       await Promise.all(['staff/treble.png','staff/bass.png',BASICS_HOME_ICON].map(async name=>{try{const url=new URL(name,SCOPE).href;const r=await fetch(url,{cache:'reload'});if(r.ok)await saveResponse(url,r)}catch{}}));
       await Promise.all(['audio/engine.js','audio/metronome.js','audio/pendulum.js','audio/output-timing.mjs','audio/spoken-count.js','audio/pa-mixer.css','learning/core.js','learning/steps.js','learning/learning.css','learning/peer-session.mjs','learning/qr-camera.mjs',
-        ...TONGUING_ASSETS].map(async name=>{
+        ...TECHNIQUE_ASSETS].map(async name=>{
         try { const url=new URL(name,SCOPE).href,response=await fetch(url,{cache:'reload'});if(response.ok)await saveResponse(url,response); } catch (_) {}
       }));
     } catch (_) {}
@@ -101,8 +103,8 @@ self.addEventListener('fetch', event => {
   const learningAsset = /^learning\/(?:core\.js|(?:peer-session|qr-camera)\.mjs|steps\.js|results\.js|learning\.css|vendor\/qrcode\.js)$/.test(relative);
   const audioAsset = relative==='audio/output-timing.mjs' || /^audio\/(?:metronome\.js|pendulum\.js|engine\.js|spoken-count\.js|pa-mixer\.css|count-(?:ja|en)\.wav)$/.test(relative);
   const sightAsset = /^solfege\/sight-(?:ui|score|analysis|notation)\.mjs$/.test(relative) || relative === 'solfege/sight.css';
-  const tonguingAsset = TONGUING_ASSETS.includes(relative + url.search);
-  if (!tonguingAsset && !navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset && relative !== BASICS_HOME_ICON) return;
+  const techniqueAsset = TECHNIQUE_ASSETS.includes(relative + url.search);
+  if (!techniqueAsset && !navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset && relative !== BASICS_HOME_ICON) return;
   event.respondWith((async () => {
     let network = null;
     try {
@@ -110,13 +112,13 @@ self.addEventListener('fetch', event => {
       // with a cache mode override, which can fail on mobile browsers.
       network = await fetch(req);
       if (network.ok) {
-        await saveResponse(navigation ? SHELL : tonguingAsset ? req : url.origin + url.pathname, network);
+        await saveResponse(navigation ? SHELL : techniqueAsset ? req : url.origin + url.pathname, network);
         return network;
       }
       if (network.status < 500) return network;
     } catch (_) {}
     // Never satisfy a versioned import with an older or unversioned response.
-    const saved = tonguingAsset ? await caches.match(req, {cacheName:CACHE_NAME}) : await savedResponse(req,navigation);
+    const saved = techniqueAsset ? await caches.match(req, {cacheName:CACHE_NAME}) : await savedResponse(req,navigation);
     return saved || unavailable(navigation);
   })().catch(() => unavailable(navigation)));
 });
