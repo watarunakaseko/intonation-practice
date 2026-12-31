@@ -1,6 +1,6 @@
-import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName} from './patterns.mjs';
-import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs';
-import {mountReading} from './reading.mjs';
+import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName} from './patterns.mjs?v=219';
+import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs?v=219';
+import {mountReading} from './reading.mjs?v=219';
 
 const storageKey = 'tonguing-settings-v1';
 // Display is a device preference, separate from v1 shared practice conditions.
