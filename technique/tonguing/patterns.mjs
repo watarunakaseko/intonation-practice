@@ -40,6 +40,22 @@ export const presets = {
   none: []
 };
 
+// A technique suggests fixed patterns, never a rule for continuing across
+// beats. Keep the preset order, including the starting consonants.
+export function techniqueGroups(key, meter) {
+  const info = meterInfo(meter);
+  const groups = info.divisions.map((label,i) => ({
+    label, ids:presets[key].filter(p => p.length === i + 1)
+  }));
+  if (info.meter !== 6) {
+    for (const {tile,ids} of mixedGroups) {
+      const byLetters = new Map(ids.map(id => [letters(id),id]));
+      groups.push({tile,ids:presets[key].filter(p => byLetters.has(p)).map(p => byLetters.get(p))});
+    }
+  }
+  return groups.filter(group => group.ids.length);
+}
+
 function checkPatterns(list,compound) {
   if (!Array.isArray(list) || !list.length) throw Error('T・Kのパターンを1つ以上選んでください。');
   for (const pattern of list) {

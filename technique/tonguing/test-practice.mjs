@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import tiles from './test-tiles.cjs';
-import {patterns, presets, createDrill, meterInfo, mixedGroups, allPatterns} from './patterns.mjs';
+import {patterns, presets, createDrill, meterInfo, mixedGroups, allPatterns, techniqueGroups} from './patterns.mjs';
 import {planPractice} from './practice.mjs';
 import {defaults,prepare as prepareSettings,sharedSettings,expandSettings} from './settings.mjs';
 import '../../audio/metronome.js'; // Pure grid math only, no audio engine.
@@ -36,6 +36,29 @@ test('four complete groups, all presets and every fixed drill', () => {
         if (change === 'bar') assert.equal(new Set(cycle(d,1)).size,1);
       }
     }
+  }
+});
+
+test('techniques offer only the preset consonants on compatible rhythms; v1 ids round-trip', () => {
+  const single = ['T','TT','TTT','TTTT','20-TTT','21-TTT','22-TTT','15-TT','16-TT'];
+  const expected = {
+    single, k:single.map(id => id.replaceAll('T','K')),
+    double:['TK','KT','TKTK','KTKT','15-TK','15-KT','16-TK','16-KT'],
+    triple:['','20-','21-','22-'].flatMap(prefix => ['TTK','TKT','KTT'].map(p => prefix+p)),
+    mixed:['T','K','TK','KT','TTK','TKT','TKTK','KTKT','20-TTK','20-TKT','21-TTK','21-TKT',
+      '22-TTK','22-TKT','15-TK','15-KT','16-TK','16-KT']
+  };
+  for (const meter of meters) for (const [key,ids] of Object.entries(expected)) {
+    const groups = techniqueGroups(key,meter);
+    const selected = groups.flatMap(group => group.ids);
+    assert.deepEqual(selected,meter === '6/8' ? presets[key] : ids);
+    assert.ok(groups.every(({tile,ids}) => ids.length && (!tile ||
+      ids.every(id => id.split('-')[1].length === tiles[tile].events.length))));
+    const settings = {...defaults,meter,selected,change:'beat',marks:defaults.marks.slice(0,meterInfo(meter).beats)};
+    const restored = expandSettings(sharedSettings(settings));
+    assert.deepEqual(restored,settings);
+    assert.deepEqual(cycle(createDrill({...restored,sequence:selected},0,tiles),
+      selected.length).slice(0,selected.length),selected);
   }
 });
 
