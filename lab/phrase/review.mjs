@@ -49,8 +49,41 @@ function alternatives(segments,notes){
   return ambiguous
 }
 
+// The analyzer can mark a single RMS valley or a brief capture dropout as an
+// attack. Neither is sufficient evidence to choose two same-pitch references.
+// Require seven consecutive quiet 10 ms frames between automatic attacks.
+function unclearRepeats({segments,frames},notes){
+  const unclear=new Set()
+  let frame=0,first=0,previous=-1
+  for(let i=0;i<segments.length;i++){
+    const right=segments[i],n=notes[right.index]
+    // A short spurious segment between two matches is not proof of a restart.
+    if(!n||n.rest)continue
+    const last=previous,left=segments[last]
+    previous=i
+    const same=left&&n.midi===notes[left.index].midi
+    const adjacent=left&&left.end===right.start&&right.index===left.index+1
+    if(same&&adjacent&&n.tie&&!right.attack){
+      // A tied group is one attack. Hold all parts of an uncertain group.
+      if(unclear.has(last))unclear.add(i)
+      continue
+    }
+    if(same&&!(adjacent&&right.splitByUser)){
+      while(frame<frames.length&&frames[frame].t<left.end)frame++
+      let quiet=0
+      while(frame<frames.length&&frames[frame].t<right.start&&quiet<7){
+        quiet=frames[frame++].rms<.001?quiet+1:0
+      }
+      if(!right.attack||quiet<7)for(let j=first;j<=i;j++)unclear.add(j)
+    }
+    first=i
+  }
+  return unclear
+}
+
 export function comparison(take,notes,rows,idx=-1){
   const {segments}=take,ambiguous=alternatives(segments,notes)
+  const repeats=unclearRepeats(take,notes)
   const seen=new Set(),duplicates=new Set(),tones=[]
   for(const s of segments){
     if(seen.has(s.index))duplicates.add(s.index)
@@ -77,6 +110,7 @@ export function comparison(take,notes,rows,idx=-1){
     if(duplicates.has(s.index))return '対応が重複'
     if(s.suggested)return '分割後の対応を確認'
     if(s.uncertain||ambiguous.has(i))return '対応が不確か'
+    if(!s.manual&&repeats.has(i))return '同音の再発音が不確か'
     if(parts.some(p=>p.status==='判定不能'||!Number.isFinite(p.target)||p.target<=0))return '判定不能'
     if(gap||s.end-last>.065)return '発音の途切れを確認'
     if(!s.manual&&parts.some(p=>p.status!=='一致'))return '音名の対応を確認'
@@ -325,6 +359,7 @@ export function review(host,state,takes,view,realign,message){
       const later={...s,start:t,attack,uncertain:false,index:notes.findIndex((x,i)=>i>s.index&&!x.rest&&!segments.some(p=>p.index===i))}
       // A proposed next slot may skip notes or land on another pitch.
       later.manual=false
+      later.splitByUser=true
       later.suggested=later.index!==s.index+1||s.index<0||notes[later.index]?.midi!==n?.midi
       s.end=t;s.uncertain=false
       segments.push(later)

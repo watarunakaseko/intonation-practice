@@ -58,7 +58,8 @@ async rate=>{
   const {comparison,results}=await import('./review.mjs')
   const samples=Float32Array.from({length:rate*1.2},(_,i)=>Math.sin(2*Math.PI*443*i/rate))
   const original=samples.slice(),state={a4:440,instrument:'C'}
-  const take={rate,samples,segments:[{start:.1,end:.8,index:0,attack:true},{start:.9,end:1.1,index:1,attack:true}],
+  // Explicitly confirmed regions over continuous PCM, leaving a recording-only gap.
+  const take={rate,samples,segments:[{start:.1,end:.8,index:0,attack:true,manual:true},{start:.9,end:1.1,index:1,attack:true,manual:true}],
     frames:Array.from({length:120},(_,j)=>({t:j/100,hz:443,confidence:1}))}
   const notes=[{midi:69,cents:0,change:{fraction:.5,cents:20}},{midi:69,cents:0}]
   const {tones}=comparison(take,notes,results(take,notes,440,false))
@@ -265,8 +266,9 @@ def check_entry(browser):
     page.close()
 
 
-with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM","/usr/bin/chromium"),args=["--mute-audio"])
-    check_render(browser)
-    check_entry(browser)
-    browser.close()
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM","/usr/bin/chromium"),args=["--mute-audio"])
+        check_render(browser)
+        check_entry(browser)
+        browser.close()

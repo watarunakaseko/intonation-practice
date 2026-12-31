@@ -57,7 +57,7 @@ const held=await capture(repeated,tone(64,.9))
 assert.deepEqual(held.tones,[])
 const first=held.take.segments[0]
 first.uncertain=false
-held.take.segments.push({...first,start:.371,index:1})
+held.take.segments.push({...first,start:.371,index:1,splitByUser:true})
 first.end=.371
 assert.deepEqual(plan(held.take,repeated).tones.map(v=>v.start),[first.start,.371])
 held.take.segments[1].attack=false
@@ -82,6 +82,66 @@ left.index=0
 shortRest.take.segments.pop()
 assert.deepEqual(plan(shortRest.take,[note(64)]).reasons,['発音の途切れを確認'])
 assert.equal((await capture([note(64),note(60),note(64)],tone(64))).tones.length,0)
+
+// A dropped block in a held A4 can split it into two high-confidence A4s.
+// Preserve these results, but withhold both references until confirmed.
+const pair=[note(69),note(69)]
+let splitCount=0,heldCount=0,attacks=0
+for(const sr of [44100,48000]){
+  for(const phase of [0,.5,1.5,3]){
+    for(const ms of [0,3,10,14,20,30,50,65]){
+      const samples=Float32Array.from({length:sr*.8},(_,i)=>
+        Math.abs(i/sr-.4)<ms/2000?0:Math.sin(2*Math.PI*442*i/sr+phase))
+      const take={samples,rate:sr,...await analyze(samples,sr,pair,{a4:442})}
+      const rows=results(take,pair,442,false),snapshot=structuredClone(take)
+      for(const idx of [-1,0,1])assert.deepEqual(comparison(take,pair,rows,idx).tones,[])
+      assert.deepEqual(take,snapshot)
+      if(!ms){
+        assert.equal(take.segments.length,1)
+        assert.ok(take.segments[0].uncertain)
+        heldCount++
+      }
+      if(ms===20){
+        assert.equal(take.segments.length,2)
+        assert.ok(rows.flat().every(p=>p.status==='一致'&&p.confidence==='高'))
+        assert.ok(comparison(take,pair,rows).reasons.every(r=>r.includes('再発音')))
+        for(const segment of take.segments)segment.manual=true
+        assert.equal(comparison(take,pair,results(take,pair,442,false)).tones.length,2)
+      }
+      if(take.segments.length>1)splitCount++
+    }
+    // Two distinct attacks with 100 ms of silence, different phases and fades.
+    const samples=Float32Array.from({length:sr*.8},(_,i)=>{
+      const t=i/sr,u=t<.4?t:t-.45
+      return Math.max(0,Math.min(1,u/.012,(.35-u)/.012))*Math.sin(2*Math.PI*442*u+(t<.4?phase:phase+1))
+    })
+    const take={samples,rate:sr,...await analyze(samples,sr,pair,{a4:442})}
+    const {tones}=comparison(take,pair,results(take,pair,442,false))
+    assert.equal(tones.length,2)
+    assert.ok(tones[0].end<tones[1].start)
+    attacks++
+  }
+  // A 60 ms glitch can be classified as an extra low-confidence segment.
+  for(const glitch of ['pitch','dip','noise','phase']){
+    let seed=22
+    const samples=Float32Array.from({length:sr*.8},(_,i)=>{
+      const x=Math.sin(2*Math.PI*442*i/sr)
+      if(Math.abs(i/sr-.4)>=.03)return x
+      if(glitch==='pitch')return Math.sin(2*Math.PI*550*i/sr)
+      if(glitch==='dip')return x*.08
+      if(glitch==='noise')return (seed=seed*16807%2147483647)/1073741824-1
+      return -x
+    })
+    const take={samples,rate:sr,...await analyze(samples,sr,pair,{a4:442})}
+    if(glitch==='pitch')assert.deepEqual(take.segments.map(s=>s.index),[0,-1,1])
+    assert.deepEqual(comparison(take,pair,results(take,pair,442,false)).tones,[])
+  }
+}
+console.log('PASS 442 Hz repeats',{heldCount,splitCount,attacks})
+const tiedPairs=[note(64),{...note(64),tie:true},note(64),{...note(64),tie:true}]
+const interrupted=await capture(tiedPairs,tone(64,.38),tone(null,.03),tone(64,.38))
+assert.equal(interrupted.take.segments.length,4)
+assert.deepEqual(interrupted.tones,[])
 
 const score=resolve({...defaults('C'),a4,notes:[
   {d:30,value:4,rule:{root:0,offset:0},change:{fraction:.4,rule:{root:9,offset:0}}},
