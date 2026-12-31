@@ -1,6 +1,6 @@
-import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName} from './patterns.mjs?v=219';
-import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs?v=219';
-import {mountReading} from './reading.mjs?v=219';
+import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName, techniqueGroups} from './patterns.mjs?v=220';
+import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs?v=220';
+import {mountReading} from './reading.mjs?v=220';
 
 const storageKey = 'tonguing-settings-v1';
 // Display is a device preference, separate from v1 shared practice conditions.
@@ -8,7 +8,13 @@ const displayKey = 'tonguing-display';
 const orders = {fixed:'固定反復',sequence:'順序指定',random:'ランダム',progressive:'易から難へ'};
 const labels = {single:'シングル',double:'ダブル',triple:'トリプル',k:'Kタンギング',mixed:'混合',all:'全選択',none:'全解除'};
 const makeSeed = () => Math.floor(Math.random() * 2 ** 32);
-const steps = ['拍子・テンポ','リズム・T/K','音名','練習時間','確認して開始'];
+const techniques = {
+  single:['シングル','すべて T'], k:['Kタンギング','すべて K'],
+  double:['ダブル','TK・KT など'], triple:['トリプル','TTK・TKT・KTT'],
+  mixed:['混合','複数の奏法の例'], custom:['個別指定','T・Kを自由に選ぶ']
+};
+const steps = ['拍子','テンポ','奏法','リズム','出題順','実音名','練習時間','確認して開始'];
+const last = steps.length;
 const clockText = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0');
 const pitchText = pitch => pitch?.random ? 'ランダム　' + pitch.random.join('・') :
   Array.isArray(pitch) ? pitch.join(' → ') : pitch ? pitch + ' 固定' : '音名なし';
@@ -18,15 +24,19 @@ const describe = s => [s.meter,meterInfo(s.meter).unit + '＝' + s.bpm,'リズ�
   s.pitch && '実音 ' + pitchText(s.pitch),limitText(s.limit)
 ].filter(Boolean).join(' ／ ');
 
-function summaries(s,name) {
-  const sequence = s.sequence.length ? s.sequence : s.selected;
-  const list = s.order === 'fixed' ? s.selected.slice(0,1) : s.order === 'sequence' ? sequence : s.selected;
-  const rhythm = list.map(name).join(s.order === 'sequence' ? ' → ' : '・');
+function summaries(s,name,technique) {
+  const brief = ids => ids.slice(0,3).map(name).join('・') + (ids.length > 3 ? ' …（計' + ids.length + '組）' : '');
+  const order = s.order === 'fixed' ? name(s.selected[0]) :
+    s.order === 'sequence' ? (s.sequence.length ? '指定 ' + brief(s.sequence) : '選択順') :
+    s.order === 'progressive' ? '各' + s.stageRepeats + '回' : '';
   const ramp = s.ramp, rest = s.rest;
   return [
-    s.meter + '　' + meterInfo(s.meter).unit + '＝' + s.bpm + '　予備拍' + (s.countIn ? s.countIn + '小節' : 'なし'),
-    [orders[s.order],s.change === 'bar' ? '小節ごと' : '拍ごと',rhythm,
-     s.order === 'progressive' && '各' + s.stageRepeats + '回',s.marks.some(m => m !== '....') && '印あり'],
+    s.meter,
+    meterInfo(s.meter).unit + '＝' + s.bpm + '　予備拍' + (s.countIn ? s.countIn + '小節' : 'なし'),
+    techniques[technique][0],
+    brief(s.selected),
+    [orders[s.order],order,s.order !== 'fixed' && s.selected.length > 1 && (s.change === 'bar' ? '小節ごと' : '拍ごと'),
+     s.marks.some(m => m !== '....') && '印あり'],
     pitchText(s.pitch),
     [limitText(s.limit),rest && rest.every + '小節ごとに' + rest.bars + '小節休息',
      ramp && ramp.every + '小節ごとに＋' + ramp.step + '（' + ramp.target + '到達後' +
@@ -41,7 +51,7 @@ export function mount(host,api) {
   const planFor = s => prepare(s,seed ?? 0,concertNames,pitchSeed ?? 0,rhythmTiles);
   const name = id => {
     if (mixed.has(id)) return rhythmName(mixed.get(id)) + ' ' + letters(id);
-    return id?.length === 3 && field('meter') !== '6/8' ? '三連符 ' + id : id;
+    return id && meterInfo(field('meter')).divisions[id.length-1] + ' ' + id;
   };
   const get = key => host.querySelector('[data-t="' + key + '"]');
   const button = (key,label) => '<button type="button" class="study-btn" data-t="' + key + '">' + label + '</button>';
@@ -54,47 +64,70 @@ export function mount(host,api) {
     <div class="tk-head"><div>${button('back','‹ 楽器演奏技術トレーニングに戻る')}<h1 tabindex="-1" data-t="title">タンギング</h1></div>
       <div data-t="tools"></div></div>
     <fieldset data-t="settings">
-      <nav aria-label="タンギングの設定手順" class="tk-steps">
-        ${['拍子','リズム','音名','時間','確認'].map((label,i) =>
-          button('step'+(i+1),'<span>'+(i+1)+'</span>'+label)).join('')}
-      </nav>
+      <progress data-t="progress" max="${last}" aria-label="設定の進み具合"></progress>
       <h2 data-t="stepTitle" tabindex="-1"></h2>
       <div data-t="page1">
-        <div class="tk-row">
-          ${select('meter','拍子',{'2/4':'2/4','3/4':'3/4','4/4':'4/4','6/8':'6/8'})}
-          ${number('bpm','開始BPM',80,40,240)}
-          ${select('countIn','予備拍',{0:'なし',1:'1小節',2:'2小節'})}
-        </div>
+        <p>練習する曲に合わせて選びます。迷ったら4/4で始めましょう。</p>
+        ${select('meter','拍子',{'2/4':'2/4','3/4':'3/4','4/4':'4/4','6/8':'6/8'})}
         <p data-t="unit"></p>
       </div>
       <div data-t="page2">
-        <strong>パターン <span data-t="total"></span></strong>
-        <p>等分の例で選び直す（「全選択」は等分の30通り）</p>
-        <div class="tk-row tk-presets" data-t="presets"></div>
-        <details><summary>パターンを個別に選ぶ</summary><div data-t="patterns"></div></details>
-        <details data-t="mixed">
-          <summary>混合音価を選ぶ（八分・十六分・付点）</summary>
-          <p>リズム形ごとに、発音する順に並んだT・Kを選びます。等分の組にも追加できます。1組だけ練習するには先に「全解除」を押します。</p>
-          <div data-t="mixedPatterns"></div>
-          ${button('addMixed','混合音価の32通りを追加')}
-        </details>
-        <p data-t="compound">混合音価は2/4・3/4・4/4で選べます。</p>
+        <p data-t="tempoHelp"></p>
+        ${number('bpm','開始BPM',80,40,240)}
+        <div class="tk-row">${select('countIn','予備拍',{0:'なし',1:'1小節',2:'2小節'})}</div>
+      </div>
+      <div data-t="page3">
+        <p>次に、この奏法で使うリズムを選びます。</p>
+        <div class="tk-cards" data-t="techniques" role="group" aria-label="奏法">
+          ${Object.entries(techniques).map(([key,[title,hint]]) =>
+            button(key,title+'<small>'+hint+'</small>')).join('')}
+        </div>
+      </div>
+      <div data-t="page4">
+        <strong data-t="technique"></strong><span data-t="total" role="status"></span>
+        <p data-t="rhythmHelp"></p>
+        <div data-t="guided">
+          <div class="tk-row tk-presets">
+            ${button('all','全選択')}${button('equal','等分だけ')}${button('unequal','混合音価だけ')}${button('none','全解除')}
+          </div>
+          <div data-t="shapes"></div>
+        </div>
+        <div data-t="manual">
+          <details data-t="examples"><summary>等分の例で選び直す</summary>
+            <p>「全選択」は等分の30通りです。「全解除」はすべての組を外します。</p>
+            <div class="tk-row tk-presets" data-t="presets"></div>
+          </details>
+          <details><summary>パターンを個別に選ぶ</summary><div data-t="patterns"></div></details>
+          <details data-t="mixedSection">
+            <summary>混合音価を選ぶ（八分・十六分・付点）</summary>
+            <div data-t="mixedPatterns"></div>
+            ${button('addMixed','混合音価の32通りを追加')}
+          </details>
+        </div>
+        <p data-t="compound">6/8は付点四分音符を大きな1拍として読みます。混合音価は選べません。</p>
+      </div>
+      <div data-t="page5">
         <div class="tk-row">
           ${select('order','リズムの出題順',orders)}
           ${select('change','切替', {bar:'小節内で同じ',beat:'1拍ごと'})}
           ${number('stageRepeats','各段階の反復',2)}${button('shuffle','リズムを並べ替える')}
         </div>
         <p data-t="explain"></p>
-        <label class="tk-sequence">指定順（空欄なら選択順）<input type="text" spellcheck="false" autocomplete="off" placeholder="例　TK KT TK" data-t="sequence"></label>
-        <div class="tk-row" data-t="sequenceTools">
-          ${select('sequenceItem','選択した組',{})}${button('addPattern','指定順に追加')}
-        </div>
+        <details data-t="sequenceEditor"><summary>順番を指定する（省略可）</summary>
+          <label class="tk-sequence">指定順（空欄なら選択順）<input type="text" spellcheck="false" autocomplete="off" placeholder="例　TK KT TK" data-t="sequence"></label>
+          <div class="tk-row" data-t="sequenceTools">
+            ${select('sequenceItem','選択した組',{})}${button('addPattern','指定順に追加')}
+            ${button('clearSequence','選択順に戻す')}
+          </div>
+          <p>同じ組を含めて最大40個。空白区切りで直接入力もできます。</p>
+        </details>
         <details><summary>休符・アクセント</summary>
           <p>押すたびに通常（・）→ 休符 → アクセントと切り替わります。各拍の分割数まで使います。</p>
           <div data-t="marks"></div>${button('clearMarks','印をリセット')}
         </details>
       </div>
-      <div data-t="page3">
+      <div data-t="page6">
+        <p>音名を表示しないときは、そのまま次へ進みます。</p>
         <div class="tk-row tk-pitch">
           ${select('pitchMode','ドイツ音名（実音）',{none:'音名なし',fixed:'固定1音',sequence:'小節ごと（指定順）',random:'ランダム'})}
           ${select('pitchName','音名',Object.fromEntries(concertNames.map(name => [name,name])))}
@@ -112,7 +145,8 @@ export function mount(host,api) {
         <p data-t="pitchOrder">「音列に追加」または空白区切りで最大40音。演奏する小節ごとに進み、最後まで行くと先頭に戻ります。</p>
         <p data-t="pitchHelp">Bはシ♭、Hはシです。移調楽器では実音に合わせて読み替えましょう。</p>
       </div>
-      <div data-t="page4">
+      <div data-t="page7">
+        <p>自分で止めるときは「無制限」を選びます。</p>
         <div class="tk-row">${select('limit','終了',{none:'無制限',bars:'小節数',seconds:'時間（分・秒）'})}
           ${number('bars','演奏小節数',8)}
           <div class="tk-row tk-time" data-t="duration">
@@ -132,9 +166,10 @@ export function mount(host,api) {
           <p>休息中もクリックは続きます。テンポ変更と重なれば休息の頭で変更します。先に満たした終了条件で止まります。</p>
         </details>
       </div>
-      <div class="tk-check" data-t="page5">
-        ${steps.slice(0,4).map((label,i) => button('edit'+(i+1),'<strong>'+label+'</strong><span></span><b>変更</b>')).join('')}
+      <div class="tk-check" data-t="page8">
+        ${steps.slice(0,-1).map((label,i) => button('edit'+(i+1),'<strong>'+label+'</strong><span></span><b>変更</b>')).join('')}
       </div>
+      <details data-t="fullList"><summary>選んだ組と順序をすべて見る</summary><p></p></details>
       <div data-t="actions">
         <p data-t="warning" role="alert"></p>
         <div class="tk-row">${button('prev','‹ 戻る')}${button('next','次へ')}</div>
@@ -156,8 +191,8 @@ export function mount(host,api) {
     <div class="tk-row tk-bottom">${button('help','練習ガイド')}<span>課題の共有に録音は含まれません。</span></div>`;
   const paint = mountReading(get('score'));
   const audio = host.querySelector('audio');
-  let step, furthest, pool, pitchSeed, selected, marks, seed, settings, plan, state;
-  let running = false, shared = false, simpleDraft;
+  let step, technique, confirmedTechnique, drafts, otherMeter, wasCompound, pool, pitchSeed, selected, marks, seed, settings, plan, state;
+  let running = false, shared = false;
   let capture, request, recordingPending = false, finishing = false, recordingTimer, url, serial = 0;
   const visible = (key,show) => get(key).closest('label').hidden = !show;
   const field = key => get(key).value;
@@ -192,22 +227,28 @@ export function mount(host,api) {
   // Validate only through the current page. An unfinished later page must
   // not block going back, and its controls keep their draft values.
   function read(page) {
-    const s = {...defaults,meter:field('meter'),bpm:value('bpm'),countIn:Number(field('countIn')),
-      guide:checked('guide'),marks:[...marks]};
+    const meter = field('meter');
+    const s = {...defaults,meter,guide:checked('guide'),marks:marks.slice(0,meterInfo(meter).beats)};
     if (page === 1) return s;
-    const sequence = field('sequence').trim().toUpperCase();
+    s.bpm = value('bpm');
+    s.countIn = Number(field('countIn'));
+    if (page === 2) return s;
+    if (!technique) throw Error('奏法を1つ選んでください。');
+    if (page === 3) return s;
     s.selected = [...selected];
+    if (page === 4) return s;
+    const sequence = field('sequence').trim().toUpperCase();
     s.order = field('order');
     s.change = field('change');
     if (s.order === 'sequence' && sequence) s.sequence = sequence.split(/[\s,、]+/);
-    if (s.order === 'progressive') s.stageRepeats = value('stageRepeats');
-    if (page === 2) return s;
+    s.stageRepeats = s.order === 'progressive' ? value('stageRepeats') : settings?.stageRepeats ?? defaults.stageRepeats;
+    if (page === 5) return s;
     const mode = field('pitchMode');
     if (mode === 'fixed') s.pitch = field('pitchName');
     if (mode === 'random') s.pitch = {random:[...pool]};
     if (mode === 'sequence') s.pitch = field('pitchSequence').normalize('NFKC').trim().split(/[\s,、・]+/).filter(Boolean)
         .map(name => name[0].toUpperCase() + name.slice(1).toLowerCase());
-    if (page === 3) return s;
+    if (page === 6) return s;
     s.limit = timeLimit();
     if (checked('ramp')) s.ramp = {every:value('every'),step:value('step'),target:value('target'),finish:field('finish') === 'end'};
     if (checked('rest')) s.rest = {every:value('interval'),bars:value('pause')};
@@ -215,9 +256,16 @@ export function mount(host,api) {
   }
   function restore(s) {
     planFor(s);
-    simpleDraft = null;
-    selected = [...s.selected];
-    marks = [...s.marks];
+    // V1 stores exact patterns, not a claim about the player's technique.
+    const fresh = s === defaults;
+    settings = fresh ? null : s;
+    confirmedTechnique = technique = fresh ? null : 'custom';
+    drafts = new Map();
+    otherMeter = null;
+    wasCompound = s.meter === '6/8';
+    selected = fresh ? [] : [...s.selected];
+    marks = defaults.marks.map((m,i) => s.marks[i] ?? m);
+    for (const details of get('settings').querySelectorAll('details')) details.open = false;
     for (const k of ['meter','bpm','countIn','order','change','stageRepeats']) get(k).value = s[k];
     get('sequence').value = s.sequence.join(' ');
     const series = Array.isArray(s.pitch);
@@ -241,8 +289,9 @@ export function mount(host,api) {
     seed = makeSeed();
     pitchSeed = makeSeed();
     buildMarks();
-    furthest = s === defaults ? 1 : 5;
-    showStep(furthest,false);
+    get('sequenceEditor').open = !!s.sequence.length;
+    buildShapes();
+    showStep(fresh ? 1 : last,false);
   }
 
   const pitches = new Map();
@@ -257,7 +306,61 @@ export function mount(host,api) {
   get('pitchNone').onclick = () => { pool.clear(); refresh(); };
   get('pitchShuffle').onclick = () => { pitchSeed = makeSeed(); refresh(); };
 
-  const rows = [], choices = new Map();
+  const rows = [], choices = new Map(), shapeButtons = new Map();
+  const draft = () => ({selected,sequence:field('sequence')});
+  function useDraft(value) {
+    selected = value.selected;
+    get('sequence').value = value.sequence;
+    get('sequenceEditor').open = !!value.sequence;
+  }
+  for (const key of Object.keys(techniques)) {
+    get(key).onclick = () => {
+      if (key === technique) return;
+      if (technique) drafts.set(technique,draft());
+      technique = key;
+      buildShapes();
+      // Keep the original order and repetitions only when all the ids fit.
+      // Other techniques retain their own unfinished choices in memory.
+      const fits = key === 'custom' || selected.every(id => shapeButtons.has(id));
+      useDraft(drafts.get(key) ?? (fits ? draft() : {selected:[],sequence:''}));
+      refresh();
+    };
+  }
+  function togglePattern(id) {
+    selected = selected.includes(id) ? selected.filter(x => x !== id) : [...selected,id];
+    refresh();
+  }
+  function buildShapes() {
+    const root = get('shapes');
+    root.replaceChildren();
+    shapeButtons.clear();
+    if (!technique || technique === 'custom') return;
+    const one = technique === 'single' || technique === 'k';
+    root.className = one ? 'tk-cards tk-shapes' : 'tk-variants';
+    for (const {label,tile,ids} of techniqueGroups(technique,field('meter'))) {
+      const title = label ?? rhythmName(rhythmTiles[tile].events);
+      const row = document.createElement('div');
+      const caption = document.createElement('span');
+      caption.textContent = title;
+      if (!one) {
+        row.append(caption);
+        root.append(row);
+      }
+      for (const id of ids) {
+        const btn = api.learning.button(one ? root : row,letters(id),() => togglePattern(id));
+        if (one) btn.prepend(caption);
+        btn.setAttribute('aria-label',title+' '+letters(id));
+        shapeButtons.set(id,btn);
+      }
+    }
+  }
+  for (const key of ['all','equal','unequal','none']) {
+    get(key).onclick = () => {
+      selected = [...shapeButtons.keys()].filter(id =>
+        key === 'all' || (key === 'equal' && !mixed.has(id)) || (key === 'unequal' && mixed.has(id)));
+      refresh();
+    };
+  }
   function patternRow(parent,ids,label) {
     const row = document.createElement('div');
     row.className = 'tk-patterns';
@@ -266,10 +369,7 @@ export function mount(host,api) {
     else rows.push(title);
     row.append(title);
     for (const p of ids) {
-      const choice = api.learning.button(row,letters(p),() => {
-        selected = selected.includes(p) ? selected.filter(x => x !== p) : [...selected,p];
-        refresh();
-      });
+      const choice = api.learning.button(row,letters(p),() => togglePattern(p));
       if (label) choice.setAttribute('aria-label',name(p));
       choices.set(p,choice);
     }
@@ -286,6 +386,7 @@ export function mount(host,api) {
     selected = [...new Set([...selected,...mixed.keys()])];
     refresh();
   };
+  get('clearSequence').onclick = () => { get('sequence').value = ''; refresh(); };
   get('addPattern').onclick = () => {
     const input = get('sequence');
     input.value = (input.value.trim() + ' ' + field('sequenceItem')).trim();
@@ -295,14 +396,13 @@ export function mount(host,api) {
   for (const [key,label] of Object.entries(labels)) {
     api.learning.button(get('presets'),label,() => {
       selected = [...presets[key]];
-      get('sequence').value = '';
       refresh();
     });
   }
   function buildMarks() {
     const box = get('marks');
     box.replaceChildren();
-    marks.forEach((_,i) => {
+    marks.slice(0,meterInfo(field('meter')).beats).forEach((_,i) => {
       const row = document.createElement('div');
       row.className = 'tk-row';
       row.append((i+1) + '拍目');
@@ -330,36 +430,58 @@ export function mount(host,api) {
   function validation(message = '') {
     get('warning').textContent = message;
     get('next').disabled = !!message;
-    for (let n = step + 1; n <= 5; n++) get('step'+n).disabled = !!message || n > furthest;
+  }
+  // After editing a confirmed drill, revisit only dependent choices.
+  function nextStep() {
+    if (!settings || step === 3) return step + 1;
+    if (step < 4 && (technique !== confirmedTechnique ||
+        (field('meter') === '6/8') !== (settings.meter === '6/8'))) return 4;
+    if (step < 5 && selected.join() !== settings.selected.join() &&
+        ((field('order') === 'fixed' && selected.length > 1) ||
+         (field('order') === 'sequence' && (field('sequence').trim() || settings.sequence.length)) ||
+         (selected.length > 1 && settings.selected.length === 1))) return 5;
+    if (step < 7 && checked('ramp') && value('bpm') !== settings.bpm) return 7;
+    return last;
   }
   function refresh() {
     const info = meterInfo(field('meter'));
     rows.forEach((el,i) => el.textContent = info.divisions[i]);
-    for (const [p,btn] of choices) btn.setAttribute('aria-pressed',String(selected.includes(p)));
-    const compound = info.meter === 6;
-    const hasMixed = selected.some(id => mixed.has(id));
-    get('mixed').hidden = compound;
-    get('compound').hidden = !compound;
-    const shown = hasMixed ? 2 : 5;
-    get('total').textContent = selected.length + ' / ' + (compound ? patterns.length : allPatterns.length) +
-      '　' + selected.slice(0,shown).map(name).join('・') + (selected.length > shown ? ' …' : '');
-    const picker = get('sequenceItem');
-    get('sequenceTools').hidden = !hasMixed || field('order') !== 'sequence';
-    if (!get('sequenceTools').hidden && picker.dataset.ids !== selected.join(' ')) {
-      picker.dataset.ids = selected.join(' ');
-      picker.replaceChildren(...selected.map(id => new Option(mixed.has(id) ? id + '　' + rhythmName(mixed.get(id)) : name(id),id)));
-      picker.value = selected.at(-1);
+    for (const key of Object.keys(techniques)) get(key).setAttribute('aria-pressed',String(key === technique));
+    for (const list of [choices,shapeButtons]) {
+      for (const [id,btn] of list) btn.setAttribute('aria-pressed',String(selected.includes(id)));
     }
-    const toConfirm = (furthest === 5 || step === 4) && !(step === 1 && simpleDraft);
-    if (step < 5) get('next').textContent = toConfirm ? '確認へ ›' : '次へ　' + steps[step] + ' ›';
-    get('unit').textContent = info.meter === 6
-      ? 'BPMは八分音符基準。1小節を大きな2拍で読み、1拍は八分音符3つです。2・4等分は大きな1拍を割ります。' +
-        (simpleDraft ? ' 混合音価を外しました。②で使う組を確認してください。' : '')
-      : 'BPMは四分音符を基準に40〜240で指定します。';
+    const compound = info.meter === 6;
+    const manual = technique === 'custom';
+    get('guided').hidden = manual;
+    get('manual').hidden = !manual;
+    get('technique').textContent = techniques[technique]?.[0] ?? '';
+    get('mixedSection').hidden = get('equal').hidden = get('unequal').hidden = compound;
+    get('compound').hidden = !compound;
+    get('rhythmHelp').textContent = manual ? '等分や混合音価から、使う組を選びます。' :
+      technique === 'single' || technique === 'k' ? '練習する形を選びます。複数選べます。' :
+      'リズムごとに使う並びを選びます。各拍で表示どおりに発音します。ほかの並びは「個別指定」で選べます。';
+    const total = manual ? (compound ? patterns : allPatterns).length : shapeButtons.size;
+    get('total').textContent = selected.length + ' / ' + total + '組' +
+      (manual && selected.length ? '　' + selected.slice(0,3).join('・') + (selected.length > 3 ? ' …' : '') : '');
+    const picker = get('sequenceItem');
+    const optionsKey = field('meter') + ':' + selected.join(' ');
+    get('sequenceEditor').hidden = field('order') !== 'sequence';
+    if (picker.dataset.ids !== optionsKey) {
+      picker.dataset.ids = optionsKey;
+      picker.replaceChildren(...selected.map(id => new Option(mixed.has(id) ? id + '　' + rhythmName(mixed.get(id)) : name(id),id)));
+      picker.value = selected.at(-1) ?? '';
+    }
+    if (step < last) {
+      const target = nextStep();
+      get('next').textContent = target === last ? '確認へ ›' : '次へ　' + steps[target-1] + ' ›';
+    }
+    get('unit').textContent = compound
+      ? '八分音符3つで大きな1拍。付点四分音符の2拍で読みます。'
+      : '四分音符を1拍として読みます。';
+    get('tempoHelp').textContent = info.unit + 'を基準に、40〜240で速さを決めます。';
     get('explain').textContent = {
       fixed:'先頭のパターンを反復します。対象は ' + (name(selected[0]) ?? '未選択') + ' です。',
-      sequence:hasMixed ? '下で組を選んで「指定順に追加」を押します。直接入力もできます（例　TKT 20-TKT）。同じ組を含めて最大40個。' :
-        '選択したパターンを空白で区切り、同じものを何度でも指定できます（最大40個）。',
+      sequence:field('sequence').trim() ? '下の指定順で繰り返します。' : '選んだ順に繰り返します。順番を変えたいときだけ指定してください。',
       random:'選択分を1巡するたびに順番を変えます。',
       progressive:'分割が少なく、Kの少ないものから繰り返します。'
     }[field('order')];
@@ -376,7 +498,7 @@ export function mount(host,api) {
     get('addPitch').hidden = get('pitchOrder').hidden = !series;
     get('pitchHelp').hidden = !pitched;
     get('score').classList.toggle('tk-pitched',pitched);
-    visible('sequence',field('order') === 'sequence');
+    visible('change',selected.length > 1 && field('order') !== 'fixed');
     visible('stageRepeats',field('order') === 'progressive');
     visible('bars',field('limit') === 'bars');
     get('duration').hidden = get('timeHelp').hidden = field('limit') !== 'seconds';
@@ -388,14 +510,20 @@ export function mount(host,api) {
       preview = planFor(candidate);
     } catch (error) {
       validation(error.message);
-      if (step === 4 && (checked('ramp') || checked('rest'))) get('page4').querySelector('details').open = true;
+      if (step === 5 && field('order') === 'sequence') get('sequenceEditor').open = true;
+      if (step === 7 && (checked('ramp') || checked('rest'))) get('page7').querySelector('details').open = true;
       return;
     }
     validation();
-    if (step !== 5) return;
+    if (step !== last) return;
+    confirmedTechnique = technique;
     settings = candidate;
     plan = preview;
-    summaries(settings,name).forEach((line,i) => get('edit'+(i+1)).querySelector('span').textContent = line);
+    const full = get('fullList');
+    full.hidden = selected.length <= 3 && settings.sequence.length <= 3;
+    full.querySelector('p').textContent = '選択順　' + selected.map(name).join(' → ') +
+      (settings.sequence.length ? ' ／ 指定順　' + settings.sequence.map(name).join(' → ') : '');
+    summaries(settings,name,technique).forEach((line,i) => get('edit'+(i+1)).querySelector('span').textContent = line);
     // Reserve space for the densest beat in the drill, including future bars.
     const rhythm = settings.sequence.length ? settings.sequence : selected;
     const density = id => mixed.has(id) ? Math.max(...mixed.get(id).map(e => 1/e.d)) : id.length;
@@ -409,24 +537,21 @@ export function mount(host,api) {
     save();
   }
 
-  // Page 5 commits the draft. Page 0 is the separate practice view.
+  // Only the confirmation page commits. Page 0 is the practice view.
   function showStep(page,focus = true) {
     step = page;
-    furthest = Math.max(furthest,page);
-    const editing = step > 0 && step < 5;
+    const editing = step > 0 && step < last;
     get('settings').hidden = !step;
-    host.classList.toggle('tk-confirm',step === 5);
+    host.classList.toggle('tk-confirm',step === last);
     get('tools').hidden = get('stage').hidden = host.querySelector('.tk-record').hidden = editing;
     get('edit').hidden = !!step;
     if (!step) return;
     plan = null;
     get('start').disabled = true;
-    for (let n = 1; n <= 5; n++) {
-      get('page'+n).hidden = n !== step;
-      get('step'+n).disabled = n > furthest;
-      get('step'+n).setAttribute('aria-current',n === step ? 'step' : 'false');
-    }
-    get('stepTitle').textContent = step + ' / 5　' + steps[step-1];
+    for (let n = 1; n <= last; n++) get('page'+n).hidden = n !== step;
+    get('fullList').hidden = editing;
+    get('progress').value = step;
+    get('stepTitle').textContent = step + ' / ' + last + '　' + steps[step-1] + (editing ? 'を選ぶ' : '');
     get('actions').hidden = !editing;
     get('prev').hidden = step === 1;
     refresh();
@@ -440,7 +565,6 @@ export function mount(host,api) {
     audio.pause();
     if (target > step && step) {
       if (get('next').disabled) return;
-      if (step === 1 && simpleDraft) target = 2;
       // A jump may cross an incomplete draft or a newly incompatible ramp.
       for (let n = step + 1; n < target; n++) {
         try { planFor(read(n)); }
@@ -449,13 +573,10 @@ export function mount(host,api) {
     }
     showStep(target);
   }
-  for (let i = 1; i <= 5; i++) {
-    get('step'+i).onclick = () => navigate(i);
-    if (i < 5) get('edit'+i).onclick = () => navigate(i);
-  }
+  for (let i = 1; i < last; i++) get('edit'+i).onclick = () => navigate(i);
   get('prev').onclick = () => navigate(step-1);
-  get('next').onclick = () => navigate(furthest === 5 ? 5 : step+1);
-  get('edit').onclick = () => navigate(5);
+  get('next').onclick = () => navigate(nextStep());
+  get('edit').onclick = () => navigate(last);
 
   function draw(elapsed) {
     state = plan.read(elapsed);
@@ -600,22 +721,28 @@ export function mount(host,api) {
     save();
   };
   get('settings').oninput = event => {
-    if (running || !step || step === 5) return;
+    if (running || !step || step === last) return;
     if (event.target === get('meter')) {
-      const info = meterInfo(field('meter'));
-      // Do not silently reinterpret a simple-time task as duplets/triplets.
-      // Keep its draft for the return trip, never in a 6/8 save or URL.
-      const sequence = field('sequence').split(/[\s,、]+/);
-      if (info.meter === 6 && (selected.some(id => mixed.has(id)) || sequence.some(id => mixed.has(id.toUpperCase())))) {
-        simpleDraft = {selected,sequence:field('sequence'),marks};
-        selected = selected.filter(id => !mixed.has(id));
-        get('sequence').value = sequence.filter(id => !mixed.has(id.toUpperCase())).join(' ');
-      } else if (info.meter !== 6 && simpleDraft) {
-        ({selected,marks} = simpleDraft);
-        get('sequence').value = simpleDraft.sequence;
-        simpleDraft = null;
+      const compound = field('meter') === '6/8';
+      if (compound !== wasCompound) {
+        // The other meter family (including unfinished technique drafts)
+        // never participates in validation, saving or sharing.
+        const current = {...draft(),technique,marks,drafts};
+        if (otherMeter) {
+          ({technique,marks,drafts} = otherMeter);
+          useDraft(otherMeter);
+        } else {
+          marks = [...marks];
+          drafts = new Map();
+          if (compound) useDraft({
+            selected:selected.filter(id => !mixed.has(id)),
+            sequence:field('sequence').split(/[\s,、]+/).filter(id => !mixed.has(id.toUpperCase())).join(' ')
+          });
+        }
+        otherMeter = technique ? current : null;
+        wasCompound = compound;
       }
-      marks = Array.from({length:info.beats},(_,i) => marks[i] ?? '....');
+      buildShapes();
       buildMarks();
     }
     refresh();
@@ -627,7 +754,7 @@ export function mount(host,api) {
     input.scrollLeft = input.scrollWidth;
     refresh();
   };
-  get('clearMarks').onclick = () => { marks.fill('....'); buildMarks(); refresh(); };
+  get('clearMarks').onclick = () => { marks.fill('....',0,meterInfo(field('meter')).beats); buildMarks(); refresh(); };
   api.learning.controls('tonguing',get('tools'));
   api.indicator(get('arm'));
   function local() {
@@ -644,7 +771,7 @@ export function mount(host,api) {
   return {
     enter(){
       get('title').focus({preventScroll:true});
-      if (!step) showStep(5,false);
+      if (!step) showStep(last,false);
       else if (plan) api.configure(settings);
     },
     suspend(){ audio.pause(); stop(); if (capture || recordingPending) finishRecording(); },
