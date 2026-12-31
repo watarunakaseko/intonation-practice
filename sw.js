@@ -1,5 +1,5 @@
-/* ULTRA TUNE 1.14.0 (build 216): resilient network-first navigation and score assets; rhythm training revision. */
-const CACHE_NAME = 'intonation-nav-v216';
+/* ULTRA TUNE 1.15.0 (build 217): resilient network-first navigation and score assets; rhythm training revision. */
+const CACHE_NAME = 'intonation-nav-v217';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const BASICS_HOME_ICON = 'basics/home-icon.png';

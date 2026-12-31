@@ -33,7 +33,7 @@
 #tonguingPanel .tk-head [data-t=back] { font-size: .85rem; color: #24558a; margin-bottom: 6px; text-wrap: balance; }
 #tonguingPanel h1 { font-size: clamp(23px,4vw,31px); margin: 0; line-height: 1.25; }
 #tonguingPanel .tk-buttons { margin: 10px 0; }
-#tonguingPanel button[data-t=start], #tonguingPanel button[aria-pressed=true] {
+#tonguingPanel button:is([data-t=start],[data-t=next],[aria-pressed=true],[aria-current=step]) {
   color: white;
   background: #0049d5;
   border-color: #003ea9;
@@ -42,24 +42,51 @@
 #tonguingPanel button[data-t=start] { flex: 1 1 8em; font-size: 1.16em; min-height: 46px; }
 #tonguingPanel .tk-running button[data-t=start] { background: #223f61; }
 #tonguingPanel [data-t=arm] { max-width: 290px; margin: auto; }
-#tonguingPanel fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+#tonguingPanel fieldset {
+  min-width: 0; border: 1px solid #b2c4d6; border-radius: 12px; padding: clamp(10px,3vw,20px);
+  background: white; margin: 12px 0;
+}
+#tonguingPanel fieldset :is(button,input:not([type=checkbox]),select,details > label) { min-height: 44px; }
+#tonguingPanel .tk-steps { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 5px; }
+#tonguingPanel .tk-steps button { padding: 5px 0; }
+#tonguingPanel .tk-steps span { margin-right: .5em; }
+#tonguingPanel h2 { font-size: 1.22rem; margin: 18px 0 12px; }
+#tonguingPanel .tk-confirm .tk-steps { display: none; }
+#tonguingPanel .tk-confirm h2 { margin-top: 0; }
+#tonguingPanel [data-t=actions] .tk-row { margin: 18px 0 0; }
+#tonguingPanel [data-t=next] { flex: 1; }
+#tonguingPanel [data-t=pitchPool] {
+  display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; margin-bottom: 12px;
+}
+#tonguingPanel [data-t=pitchPool] button { padding-inline: 0; }
+#tonguingPanel .tk-row.tk-time { margin: 0; }
+#tonguingPanel .tk-time label { flex-direction: row-reverse; }
+#tonguingPanel .tk-time input[type=number] { width: 4.5em; }
+#tonguingPanel [data-t=remaining] { font-weight: 650; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
+#tonguingPanel .tk-check { display: grid; gap: 6px; }
+#tonguingPanel .tk-check button {
+  display: grid; grid-template-columns: 8em minmax(0,1fr) auto; gap: 8px; align-items: center;
+  text-align: left; font-weight: 400; overflow-wrap: anywhere; border-color: #b2c4d6;
+}
+#tonguingPanel .tk-check b { color: #0049d5; }
+#tonguingPanel .tk-confirm:not(.tk-zoom,.learning-projection) .tk-stage { display: flex; flex-direction: column; }
+#tonguingPanel .tk-confirm .tk-buttons { order: -1; }
+#tonguingPanel .tk-running [data-t=edit] { display: none; }
 #tonguingPanel .tk-record { padding-block: 6px; font-size: .9rem; }
 #tonguingPanel [data-t=record] { color: #8c2900; }
 #tonguingPanel [data-t=review] { width: 100%; }
 #tonguingPanel audio { max-width: 100%; flex: 1 1 200px; }
 #tonguingPanel :is(.tk-row,.tk-bottom) { margin: 10px 0; }
-#tonguingPanel :is(.tk-basics,details) {
-  background: white; border: 1px solid #b2c4d6; border-radius: 12px; padding: 12px; margin: 10px 0;
-}
+#tonguingPanel details { border-top: 1px solid #b2c4d6; margin-top: 12px; }
 #tonguingPanel label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; font-weight: 600; }
-#tonguingPanel .tk-basics label { flex: 1 0 auto; justify-content: space-between; }
-#tonguingPanel .tk-basics { gap: 10px 24px; }
+#tonguingPanel [data-t=page1] label { flex: 1 0 auto; justify-content: space-between; }
+#tonguingPanel [data-t=page1] .tk-row { gap: 10px 24px; }
 #tonguingPanel input[type=number] { width: 5.4em; }
 #tonguingPanel input[type=checkbox] { width: 20px; height: 20px; margin: 0; accent-color: #0049d5; }
 #tonguingPanel :is(p,.tk-bottom) { font-size: .91rem; margin: 6px 0; color: #35495f; }
 #tonguingPanel p:empty { display:none; }
-#tonguingPanel [data-t=error] { font-weight: 700; color: #923200; }
-#tonguingPanel summary { cursor: pointer; font-weight: 700; }
+#tonguingPanel :is([data-t=error],[data-t=warning]) { font-weight: 700; color: #923200; }
+#tonguingPanel summary { cursor: pointer; font-weight: 700; padding-block: 11px; }
 #tonguingPanel [data-t=total] { color: #0049d5; margin-inline-start: 8px; }
 #tonguingPanel .tk-presets { gap: 5px; }
 #tonguingPanel .tk-presets button { font-size: .9rem; padding: 7px 9px; }
@@ -68,11 +95,11 @@
 }
 #tonguingPanel .tk-patterns strong { font-size: .9rem; grid-column: 1 / -1; }
 #tonguingPanel .tk-patterns button { padding: 4px 0; font-family: Arial,sans-serif; }
-#tonguingPanel .tk-patterns button[aria-pressed=true] { border: 2px solid #123878; text-decoration: underline; text-underline-offset: 3px; }
+#tonguingPanel button[aria-pressed=true] { border: 2px solid #123878; text-decoration: underline; text-underline-offset: 3px; }
 #tonguingPanel .tk-sequence { display: flex; }
 #tonguingPanel .tk-pitch .tk-sequence { width: 100%; }
 #tonguingPanel .tk-sequence input { flex: 1 1 12em; text-align: left; }
-#tonguingPanel [data-t=marks] button { min-width: 42px; }
+#tonguingPanel [data-t=marks] button { min-width: 44px; }
 #tonguingPanel details > label { margin: 6px 12px 6px 0; }
 #tonguingPanel .tk-bottom { margin-top:14px; }
 @media (max-width:650px) {
@@ -85,8 +112,15 @@
   #tonguingPanel .tk-head .learning-entry { margin: 0; }
   #tonguingPanel .tk-head button { font-size: .84rem; }
   #tonguingPanel .tk-row { gap: 6px; }
-  #tonguingPanel .tk-basics { gap: 8px 18px; }
-  #tonguingPanel .tk-presets button { padding: 6px; font-size: .84rem; }
+  #tonguingPanel .tk-steps button { font-size: .9rem; }
+  #tonguingPanel .tk-steps span { display: block; margin: 0; }
+  #tonguingPanel [data-t=page1] label { flex-basis: 100%; }
+  #tonguingPanel [data-t=page1] :is(input,select) { width: 50%; }
+  #tonguingPanel [data-t=pitchPool] { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  #tonguingPanel .tk-presets button { padding: 6px; }
+  #tonguingPanel .tk-check button { grid-template-columns: minmax(0,1fr) auto; gap: 2px 6px; }
+  #tonguingPanel .tk-check b { grid-area: 1 / 2 / 3 / 3; }
+  #tonguingPanel .tk-buttons:has([data-t=remaining]:not([hidden])) button[data-t=start] { flex-basis: 46%; }
 }
 @media (orientation:landscape) and (max-height:520px) {
   #tonguingPanel { padding-block-start: 2px; }
@@ -95,12 +129,12 @@
   #tonguingPanel .tk-buttons button[data-t=start] { flex-basis: auto; }
   #tonguingPanel .tk-buttons button { min-height: 36px; padding: 4px; }
 }
-#tonguingPanel .tk-stage { scroll-margin-top: 60px; }
+#tonguingPanel :is(.tk-stage,fieldset) { scroll-margin-top: 60px; }
 @media (orientation: portrait) and (max-width:900px) {
-  #tonguingPanel .tk-stage { scroll-margin-top: 94px; }
+  #tonguingPanel :is(.tk-stage,fieldset) { scroll-margin-top: 94px; }
 }
 @media (orientation: landscape) and (max-height:520px) {
-  #tonguingPanel .tk-stage { scroll-margin-top: 39px; }
+  #tonguingPanel :is(.tk-stage,fieldset) { scroll-margin-top: 39px; }
   #tonguingPanel .tk-stage {
     display: grid;
     grid-template-columns: minmax(0,1fr) 9rem;
@@ -136,7 +170,7 @@ body.tonguing-view .app:has(#tonguingPanel :is(.tk-zoom,.learning-projection)) >
 #tonguingPanel :is(.tk-zoom,.learning-projection) .tk-stage { display: contents; }
 #tonguingPanel:has(.tk-zoom,.learning-projection) .learning-session,
 #tonguingPanel :is(.tk-zoom,.learning-projection) :is(
-  .tk-head,fieldset,.tk-bottom,[data-t=arm],.tk-buttons label,[data-t=metro],
+  .tk-head,fieldset,.tk-bottom,[data-t=arm],.tk-buttons label,[data-t=metro],[data-t=edit],
   .tk-record:not(.is-capturing),[data-t=recordStatus],[data-t=review],
   .tonguing-hint,.tonguing-label,.tonguing-tempo,.tonguing-meter,.tonguing-mark.is-rest
 ),
@@ -222,7 +256,12 @@ body.tonguing-view .app:has(#tonguingPanel :is(.tk-zoom,.learning-projection)) >
   font-size: clamp(12px,3.6vw,16px);
 }
 #tonguingPanel .tk-zoom .tk-buttons { grid-column: 1/-1; justify-content: center; }
+#tonguingPanel :is(.tk-zoom,.learning-projection) .tk-stage [data-t=remaining] { flex: none; }
 #tonguingPanel .learning-projection .tk-buttons { grid-column: 1; justify-content: flex-end; }
+@media (max-width: 530px) {
+  #tonguingPanel .learning-projection .tk-buttons { flex-direction: column; align-items: stretch; }
+  #tonguingPanel .learning-projection .tk-buttons button { white-space: nowrap; }
+}
 #tonguingPanel .learning-present-tools {
   grid-column: 2;
   position: static;

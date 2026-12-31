@@ -4,9 +4,26 @@ const epsilon = 1e-8;
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const tempo = n => Number.isInteger(n) && n >= 40 && n <= 240;
 
-export function planPractice(drill, {bpm, countIn = 0, limit, rest, ramp, pitch}) {
+// Index the Mulberry32 stream directly by played bar. This keeps a seek,
+// rest or tempo edit from consuming any draws. Repeated names are allowed.
+function pitchPicker(pitch,seed) {
+  if (!pitch?.random) {
+    const names = Array.isArray(pitch) ? pitch.slice() : [pitch];
+    return index => names[index % names.length];
+  }
+  const pool = pitch.random.slice();
+  return index => {
+    let t = seed + Math.imul(index + 1,0x6d2b79f5);
+    t = Math.imul(t ^ t >>> 15,t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7,t | 61);
+    const unit = ((t ^ t >>> 14) >>> 0) / 2 ** 32;
+    return pool[Math.floor(unit * pool.length)];
+  };
+}
+
+export function planPractice(drill, {bpm, countIn = 0, limit, rest, ramp, pitch}, pitchSeed) {
   const {info,measure} = drill;
-  const names = Array.isArray(pitch) ? pitch.slice() : [pitch];
+  const pitchAt = pitchPicker(pitch,pitchSeed);
   if (!tempo(bpm)) throw Error('開始テンポは40〜240で指定してください。');
   if (![0,1,2].includes(countIn)) throw Error('予備拍はなし・1小節・2小節から選んでください。');
   if (limit != null && !(
@@ -69,7 +86,7 @@ export function planPractice(drill, {bpm, countIn = 0, limit, rest, ramp, pitch}
     if (fraction < 1) {
       for (const beat of beats) beat.entries = beat.entries.filter(e => e.offset < fraction - epsilon);
     }
-    return {...bar, kind:'play', number:index + 1, beats, pitch:names[index % names.length]};
+    return {...bar, kind:'play', number:index + 1, beats, pitch:pitchAt(index)};
   }
 
   // Cache only the two visible bars. Seeking across a suspended frame or back
@@ -87,7 +104,8 @@ export function planPractice(drill, {bpm, countIn = 0, limit, rest, ramp, pitch}
     const phase = ended ? 'end' : before ? (at < 0 ? 'ready' : 'count') : current.kind;
     const count = phase === 'count' ? Math.min(countBeats,1 + Math.floor(at * bpm / 60 + epsilon)) : 0;
     const progress = Math.max(0,Math.min(current.fraction,(at - current.start) / current.duration));
-    return {info,phase,count,countBeats,current,next,progress};
+    const remaining = limit?.seconds ? Math.max(0,Math.ceil(end - Math.max(begin,at) - epsilon)) : null;
+    return {info,phase,count,countBeats,current,next,progress,remaining};
   }
   return {begin,end,changes:sections.slice(1),read};
 }

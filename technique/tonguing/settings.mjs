@@ -11,28 +11,37 @@ const fields = (value,keys) => value && typeof value === 'object' && !Array.isAr
   Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value,k));
 const count = n => Number.isInteger(n) && n >= 1 && n <= 9999;
 
-// Two independent 40-item lists can exceed the existing 1120-character QR
-// budget. In that new case encode each T/K pattern by its stable base-36 id.
+// A list of pitches and up to 40 T/K patterns can exceed the 1120-character
+// QR budget. Encode the latter by their stable base-36 ids.
+const pitchList = pitch => Array.isArray(pitch) || fields(pitch,['random']);
 export function sharedSettings(s) {
-  if (!Array.isArray(s.pitch) || !s.sequence.length) return s;
+  if (!pitchList(s.pitch) || !s.sequence.length) return s;
   return {...s,sequence:s.sequence.map(p => patterns.indexOf(p).toString(36)).join('')};
 }
 
 export function expandSettings(s) {
-  if (!Array.isArray(s?.pitch) || typeof s.sequence !== 'string') return s;
+  if (!pitchList(s?.pitch) || typeof s.sequence !== 'string') return s;
   if (!/^[0-9a-t]{1,40}$/.test(s.sequence)) throw Error('指定する順序を確認してください。');
   return {...s,sequence:Array.from(s.sequence,id => patterns[parseInt(id,36)])};
 }
 
 // The same allowlist applies to the local preference and to a classroom task.
 // The seed belongs to the prepared drill only, never to the shared conditions.
-export function prepare(s,seed,concertNames) {
+export function prepare(s,seed,concertNames,pitchSeed = seed) {
   const keys = Object.keys(defaults);
   if (Object.hasOwn(s ?? {},'pitch')) {
     keys.push('pitch');
-    const names = Array.isArray(s.pitch) ? s.pitch : [s.pitch];
-    if (!names.length || names.length > 40 || !names.every(name => concertNames.includes(name))) {
-      throw Error('ドイツ音名を1〜40個指定してください（例　B H Fis Ges）。');
+    if (fields(s.pitch,['random'])) {
+      const names = s.pitch.random;
+      if (!Array.isArray(names) || !names.length || names.length > concertNames.length ||
+          new Set(names).size !== names.length || !names.every(name => concertNames.includes(name))) {
+        throw Error('ランダムで使うドイツ音名を1つ以上選んでください。');
+      }
+    } else {
+      const names = Array.isArray(s.pitch) ? s.pitch : [s.pitch];
+      if (!names.length || names.length > 40 || !names.every(name => concertNames.includes(name))) {
+        throw Error('ドイツ音名を1〜40個指定してください（例　B H Fis Ges）。');
+      }
     }
   }
   if (!fields(s,keys) || typeof s.guide !== 'boolean' ||
@@ -52,5 +61,5 @@ export function prepare(s,seed,concertNames) {
     throw Error('上昇幅は1〜200、変更間隔は1〜9999小節で指定してください。');
   }
   const drill = createDrill({...s,sequence:s.sequence.length ? s.sequence : s.selected},seed);
-  return planPractice(drill,s);
+  return planPractice(drill,s,pitchSeed);
 }
