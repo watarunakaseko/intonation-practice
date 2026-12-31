@@ -130,6 +130,8 @@ span.tonguing-accent {
   margin-left: .28em;
   border-top: .22em solid;
 }
+.tonguing-beam.is-secondary { top: 1.53em; }
+.tonguing-beam.is-backward { transform: translateX(-100%); }
 .tonguing-beam.is-double {
   height: .6em;
   border-bottom: .22em solid;

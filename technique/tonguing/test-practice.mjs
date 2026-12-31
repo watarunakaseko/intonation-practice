@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {patterns, presets, createDrill, meterInfo} from './patterns.mjs';
+import tiles from './test-tiles.cjs';
+import {patterns, presets, createDrill, meterInfo, mixedGroups, allPatterns} from './patterns.mjs';
 import {planPractice} from './practice.mjs';
 import {defaults,prepare as prepareSettings,sharedSettings,expandSettings} from './settings.mjs';
 import '../../audio/metronome.js'; // Pure grid math only, no audio engine.
@@ -346,4 +347,81 @@ test('boundaries agree with advancing one bar at a time across 5,760 combination
     assert.equal(plan.read(start).phase,'end');
     assert.equal(plan.read(start).current.slot,slot - 1);
   }
+});
+
+test('all 32 mixed ids use the simple-time Dorico events on the shared clock', () => {
+  const expected = {20:[2,1,1],21:[1,1,2],22:[1,2,1],15:[3,1],16:[1,3]};
+  assert.equal(new Set(allPatterns).size,62);
+  assert.deepEqual(allPatterns.slice(0,30),patterns);
+  assert.deepEqual(mixedGroups.map(g => tiles[g.tile].source),[20,21,22,15,16]);
+  for (const {tile,ids} of mixedGroups) {
+    const {events,source,dur} = tiles[tile], units = expected[source];
+    assert.equal(dur,1);
+    assert.deepEqual(events.map(e => e.d*4),units);
+    assert.deepEqual(ids,patterns.filter(p => p.length === units.length).map(p => source+'-'+p));
+    for (const id of ids) {
+      assert.throws(() => createDrill({meter:'6/8',selected:[id]},0,tiles),/混合音価/);
+      for (const meter of ['2/4','3/4','4/4']) for (const bpm of [40,137,240]) {
+        const beats = Number(meter[0]), timeline = new grid.Timeline(0,bpm,beats);
+        const plan = planPractice(createDrill({meter,selected:[id]},0,tiles),{bpm,countIn:1,limit:{bars:2}});
+        const ready = plan.read(-1);
+        for (const [i,group] of ready.current.beats.entries()) {
+          assert.equal(group.pattern,id);
+          assert.equal(group.events,events);
+          assert.equal(group.entries.map(e => e.symbol).join(''),id.split('-')[1]);
+          let tick = (beats+i)*12;
+          for (const [j,entry] of group.entries.entries()) {
+            const at = timeline.timeAt(tick);
+            close(ready.current.start + ready.current.duration*entry.offset,at);
+            close(plan.read(at).progress,entry.offset);
+            tick += units[j]*3;
+          }
+        }
+        assert.equal(plan.read(plan.begin*2).current,ready.next);
+        assert.equal(plan.read(plan.begin*3).phase,'end');
+      }
+    }
+  }
+});
+
+test('mixed and uniform identities survive ordering, rests, ramps and a partial final beat', () => {
+  const selected = ['TKT','20-TKT','21-TKT','22-TKT','15-TK','16-KT'];
+  const drill = order => createDrill({selected,order,change:'beat',stageRepeats:2},123,tiles);
+  assert.deepEqual(cycle(drill('progressive'),3),[...selected.slice(4),...selected.slice(0,4)].flatMap(p => [p,p]));
+  const random = cycle(drill('random'),30);
+  for (let i=0; i<random.length; i+=6) {
+    assert.deepEqual(new Set(random.slice(i,i+6)),new Set(selected));
+    if (i) assert.notEqual(random[i-1],random[i]);
+  }
+  const plan = planPractice(drill('sequence'),{bpm:120,countIn:1,rest:{every:1,bars:1},
+    ramp:{every:1,step:30,target:150,finish:false},limit:{seconds:5},pitch:['B','H']});
+  assert.equal(plan.read(0).next.kind,'rest');
+  const rest = plan.read(4);
+  assert.equal(rest.current.bpm,150);
+  assert.equal(rest.next.pitch,'H');
+  const last = plan.read(5.6);
+  assert.equal(last.current,rest.next);
+  assert.deepEqual(last.current.beats.map(b => b.pattern),[...selected.slice(4),'TKT','20-TKT']);
+  assert.deepEqual(last.current.beats[3].entries.map(e => e.symbol),['T']);
+  assert.equal(last.next,null);
+  assert.equal(plan.read(7).phase,'end');
+});
+
+test('mixed v1 is lossless with all 62 choices and two 40-item lists, rejects invalid conditions', () => {
+  const settings = {...defaults,bpm:240,countIn:2,change:'beat',guide:false,selected:allPatterns,stageRepeats:9999,
+    sequence:allPatterns.slice(-40).reverse(),pitch:Array(40).fill('Ges'),limit:{seconds:9999},
+    rest:{every:9999,bars:9999},ramp:{target:240,step:200,every:9999,finish:false}};
+  const s = sharedSettings(settings);
+  assert.equal(s.selected,'0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ');
+  assert.ok(Buffer.from(JSON.stringify({v:1,f:'tonguing',m:'conditions',n:1,t:3,s})).toString('base64url').length <= 1120);
+  assert.deepEqual(expandSettings(s),settings);
+  const restore = data => prepareSettings(expandSettings(data),0,concertNames,0,tiles);
+  assert.equal(restore(s).read(0).current.beats[0].pattern,'16-KK');
+  for (const patch of [{selected:'~'}, {selected:'uu'}, {sequence:'?'}, {sequence:'Z'.repeat(41)},
+    {selected:'u',sequence:'0'}, {meter:'6/8',marks:['....','....']}, {selected:['20-TK'],sequence:[]}]) {
+    assert.throws(() => restore({...s,...patch}),/確認|選択|混合音価/);
+  }
+  const legacy = {...defaults,selected:['TKT','TTTT','KKKK'],sequence:'8et',pitch:['H','Ges']};
+  assert.deepEqual(expandSettings(legacy).sequence,legacy.selected);
+  assert.deepEqual(sharedSettings(expandSettings(legacy)),legacy);
 });
