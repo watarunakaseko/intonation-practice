@@ -35,4 +35,4 @@ export const programs = [
   }
 ];
 export const base = "https://watarunakaseko.github.io/intonation-practice/lab/";
-export const release = "Ver.1.12.0（Build 214）";
+export const release = "Ver.1.13.0（Build 215）";
