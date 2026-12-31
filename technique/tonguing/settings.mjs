@@ -1,6 +1,12 @@
 import {createDrill, meterInfo, patterns} from './patterns.mjs';
 import {planPractice} from './practice.mjs';
 
+// Same natural, single-sharp and single-flat concert spellings as englishNames
+// in the app. Preserve the chosen spelling, including German B (B♭) and H (B).
+export const concertNames = Object.freeze([
+  'C','His','Cis','Des','D','Dis','Es','E','Fes','Eis','F','Fis','Ges','G','Gis','As','A','Ais','B','H','Ces'
+]);
+
 export const defaults = {
   meter:'4/4', bpm:80, countIn:1, guide:true,
   selected:['TK'], order:'sequence', change:'bar', sequence:[], stageRepeats:2,
@@ -11,10 +17,31 @@ const fields = (value,keys) => value && typeof value === 'object' && !Array.isAr
   Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value,k));
 const count = n => Number.isInteger(n) && n >= 1 && n <= 9999;
 
+// Two independent 40-item lists can exceed the existing 1120-character QR
+// budget. In that new case encode each T/K pattern by its stable base-36 id.
+export function sharedSettings(s) {
+  if (!Array.isArray(s.pitch) || !s.sequence.length) return s;
+  return {...s,sequence:s.sequence.map(p => patterns.indexOf(p).toString(36)).join('')};
+}
+
+export function expandSettings(s) {
+  if (!Array.isArray(s?.pitch) || typeof s.sequence !== 'string') return s;
+  if (!/^[0-9a-t]{1,40}$/.test(s.sequence)) throw Error('指定する順序を確認してください。');
+  return {...s,sequence:Array.from(s.sequence,id => patterns[parseInt(id,36)])};
+}
+
 // The same allowlist applies to the local preference and to a classroom task.
 // The seed belongs to the prepared drill only, never to the shared conditions.
 export function prepare(s,seed) {
-  if (!fields(s,Object.keys(defaults)) || typeof s.guide !== 'boolean' ||
+  const keys = Object.keys(defaults);
+  if (Object.hasOwn(s ?? {},'pitch')) {
+    keys.push('pitch');
+    const names = Array.isArray(s.pitch) ? s.pitch : [s.pitch];
+    if (!names.length || names.length > 40 || !names.every(name => concertNames.includes(name))) {
+      throw Error('ドイツ音名を1〜40個指定してください（例　B H Fis Ges）。');
+    }
+  }
+  if (!fields(s,keys) || typeof s.guide !== 'boolean' ||
       !Array.isArray(s.selected) || s.selected.length > patterns.length ||
       new Set(s.selected).size !== s.selected.length || !Array.isArray(s.sequence) ||
       !Array.isArray(s.marks) || s.marks.length !== meterInfo(s.meter).beats ||

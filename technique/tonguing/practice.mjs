@@ -4,8 +4,9 @@ const epsilon = 1e-8;
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const tempo = n => Number.isInteger(n) && n >= 40 && n <= 240;
 
-export function planPractice(drill, {bpm, countIn = 0, limit, rest, ramp}) {
+export function planPractice(drill, {bpm, countIn = 0, limit, rest, ramp, pitch}) {
   const {info,measure} = drill;
+  const names = Array.isArray(pitch) ? pitch.slice() : [pitch];
   if (!tempo(bpm)) throw Error('開始テンポは40〜240で指定してください。');
   if (![0,1,2].includes(countIn)) throw Error('予備拍はなし・1小節・2小節から選んでください。');
   if (limit != null && !(
@@ -68,7 +69,7 @@ export function planPractice(drill, {bpm, countIn = 0, limit, rest, ramp}) {
     if (fraction < 1) {
       for (const beat of beats) beat.entries = beat.entries.filter(e => e.offset < fraction - epsilon);
     }
-    return {...bar, kind:'play', number:index + 1, beats};
+    return {...bar, kind:'play', number:index + 1, beats, pitch:names[index % names.length]};
   }
 
   // Cache only the two visible bars. Seeking across a suspended frame or back

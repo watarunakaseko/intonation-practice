@@ -1,13 +1,17 @@
 import {patterns, presets, meterInfo} from './patterns.mjs';
-import {defaults, prepare} from './settings.mjs';
+import {defaults, prepare, concertNames, sharedSettings, expandSettings} from './settings.mjs';
 import {mountReading} from './reading.mjs';
 
 const storageKey = 'tonguing-settings-v1';
+// Display is a device preference, separate from v1 shared practice conditions.
+const displayKey = 'tonguing-display';
 const orders = {fixed:'固定反復',sequence:'順序指定',random:'ランダム',progressive:'易から難へ'};
 const labels = {single:'シングル',double:'ダブル',triple:'トリプル',k:'Kタンギング',mixed:'混合',all:'全選択',none:'全解除'};
 const makeSeed = () => Math.floor(Math.random() * 2 ** 32);
 const describe = s => [s.meter,meterInfo(s.meter).unit + '＝' + s.bpm,orders[s.order],
-  s.selected.length + '種類',s.change === 'bar' ? '小節ごと' : '拍ごと'].join(' ／ ');
+  s.selected.length + '種類',s.change === 'bar' ? '小節ごと' : '拍ごと',
+  Array.isArray(s.pitch) ? '実音 ' + s.pitch.join(' → ') : s.pitch && '実音 ' + s.pitch + ' 固定'
+].filter(Boolean).join(' ／ ');
 
 export function mount(host,api) {
   const get = key => host.querySelector('[data-t="' + key + '"]');
@@ -22,7 +26,8 @@ export function mount(host,api) {
       <div data-t="tools"></div></div>
     <div class="tk-stage" data-t="stage">
       <div data-t="score"></div><div data-t="arm" hidden></div>
-      <div class="tk-buttons">${button('start','▶ 開始')}${toggle('guide','ガイド線')}
+      <div class="tk-buttons">${button('start','▶ 開始')}
+        ${select('display','表示',{score:'リズム譜',text:'文字のみ'})}${toggle('guide','ガイド線')}
         ${button('metro','メトロノーム')}${button('zoom','拡大表示')}</div>
       <p data-t="error" role="alert"></p>
     </div>
@@ -38,6 +43,14 @@ export function mount(host,api) {
         ${select('countIn','予備拍',{0:'なし',1:'1小節',2:'2小節'})}
       </div>
       <p data-t="unit"></p>
+      <div class="tk-row tk-pitch">
+        ${select('pitchMode','ドイツ音名（実音）',{none:'音名なし',fixed:'固定1音',sequence:'小節ごと'})}
+        ${select('pitchName','音名',Object.fromEntries(concertNames.map(name => [name,name])))}
+        ${button('addPitch','音列に追加')}
+        <label class="tk-sequence">音列<input data-t="pitchSequence" type="text" spellcheck="false"
+          autocomplete="off" placeholder="例　B H Fis Ges"></label>
+        <p data-t="pitchHelp">Hはシ、Bはシ♭です。各楽器で吹きやすい高さを選びます。<span data-t="pitchOrder">音列は空白区切りで最大40音。演奏する小節ごとに進み、最後まで行くと先頭に戻ります。</span></p>
+      </div>
       <details open><summary>パターン <span data-t="total"></span></summary>
         <div class="tk-row tk-presets" data-t="presets"></div>
         <div data-t="patterns"></div>
@@ -77,10 +90,23 @@ export function mount(host,api) {
   const field = key => get(key).value;
   const value = key => get(key).valueAsNumber;
   const checked = key => get(key).checked;
+  const enlarged = () => host.matches('.tk-zoom,.learning-projection');
+  const render = () => paint(state,checked('guide'),enlarged() || field('display') === 'score');
+  // The classroom controls add/remove learning-projection outside this module.
+  // Repaint even when stopped, without changing the regular display preference.
+  new MutationObserver(() => {
+    if (enlarged() && !audio.paused) audio.pause();
+    if (plan) render();
+  }).observe(host,{attributes:true,attributeFilter:['class']});
   function read() {
     const sequence = field('sequence').trim().toUpperCase();
     const limit = field('limit');
+    const mode = field('pitchMode');
+    const pitch = mode === 'fixed' ? field('pitchName') :
+      field('pitchSequence').normalize('NFKC').trim().split(/[\s,、・]+/).filter(Boolean)
+        .map(name => name[0].toUpperCase() + name.slice(1).toLowerCase());
     return {
+      ...(mode === 'none' ? {} : {pitch}),
       meter:field('meter'),bpm:value('bpm'),countIn:Number(field('countIn')),guide:checked('guide'),
       selected:[...selected],order:field('order'),change:field('change'),marks:[...marks],
       sequence:field('order') === 'sequence' && sequence ? sequence.split(/[\s,、]+/) : [],
@@ -96,6 +122,10 @@ export function mount(host,api) {
     marks = [...s.marks];
     for (const k of ['meter','bpm','countIn','order','change','stageRepeats']) get(k).value = s[k];
     get('sequence').value = s.sequence.join(' ');
+    const series = Array.isArray(s.pitch);
+    get('pitchMode').value = series ? 'sequence' : s.pitch ? 'fixed' : 'none';
+    get('pitchName').value = (series ? s.pitch[0] : s.pitch) ?? 'B';
+    get('pitchSequence').value = series ? s.pitch.join(' ') : '';
     get('guide').checked = s.guide;
     get('limit').value = s.limit ? Object.keys(s.limit)[0] : 'none';
     get('bars').value = s.limit?.bars ?? 8;
@@ -179,6 +209,13 @@ export function mount(host,api) {
       progressive:'分割が少なく、Kの少ないものから繰り返します。'
     }[field('order')];
     get('shuffle').hidden = field('order') !== 'random';
+    const series = field('pitchMode') === 'sequence';
+    const pitched = field('pitchMode') !== 'none';
+    visible('pitchName',pitched);
+    visible('pitchSequence',series);
+    get('addPitch').hidden = get('pitchOrder').hidden = !series;
+    get('pitchHelp').hidden = !pitched;
+    get('score').classList.toggle('tk-pitched',pitched);
     visible('sequence',field('order') === 'sequence');
     visible('stageRepeats',field('order') === 'progressive');
     visible('bars',field('limit') === 'bars');
@@ -188,9 +225,14 @@ export function mount(host,api) {
     try {
       settings = read();
       plan = prepare(settings,seed);
+      // Reserve space for the densest beat in the drill, including future bars.
+      const pool = settings.sequence.length ? settings.sequence : selected;
+      const divisions = settings.order === 'fixed' ? selected[0].length : Math.max(...pool.map(p => p.length));
+      get('score').style.setProperty('--tk-slots',info.beats * divisions);
       get('error').textContent = '';
       get('score').hidden = false;
-      paint(state = plan.read(-1),settings.guide);
+      state = plan.read(-1);
+      render();
       api.configure(settings);
       save();
     } catch (error) {
@@ -203,7 +245,7 @@ export function mount(host,api) {
 
   function draw(elapsed) {
     state = plan.read(elapsed);
-    paint(state,checked('guide'));
+    render();
     return state.current.bpm;
   }
   function stop(ended = false) {
@@ -231,7 +273,7 @@ export function mount(host,api) {
       return;
     }
     get('error').textContent = '';
-    get('stage').scrollIntoView({block:'start'});
+    if (!enlarged()) get('stage').scrollIntoView({block:'start'});
   }
   function clearTake() {
     audio.pause();
@@ -244,6 +286,7 @@ export function mount(host,api) {
     get('recordStatus').textContent = '';
   }
   function recordState(message) {
+    get('record').closest('.tk-record').classList.toggle('is-capturing',!!capture || recordingPending);
     get('record').disabled = finishing;
     get('record').textContent = recordingPending ? '準備を中止' : capture ? '■ 録音終了' : '● 録音する';
     get('recordStatus').textContent = message;
@@ -326,10 +369,14 @@ export function mount(host,api) {
   };
   get('back').onclick = api.back;
   get('help').onclick = api.help;
+  get('display').onchange = () => {
+    if (plan) render();
+    if (!shared && !api.learning.active()) try { localStorage.setItem(displayKey,field('display')); } catch {}
+  };
   get('guide').onchange = () => {
     if (!plan) return;
     settings.guide = checked('guide');
-    paint(state,settings.guide);
+    render();
     save();
   };
   get('settings').oninput = event => {
@@ -340,12 +387,20 @@ export function mount(host,api) {
     refresh();
   };
   get('shuffle').onclick = () => { seed = makeSeed(); refresh(); };
+  get('addPitch').onclick = () => {
+    const input = get('pitchSequence');
+    input.value = (input.value.trim() + ' ' + field('pitchName')).trim();
+    input.scrollLeft = input.scrollWidth;
+    refresh();
+  };
   get('clearMarks').onclick = () => { marks.fill('....'); buildMarks(); refresh(); };
   api.learning.controls('tonguing',get('tools'));
   api.indicator(get('arm'));
   function local() {
     shared = false;
+    get('display').value = 'score';
     try {
+      if (localStorage.getItem(displayKey) === 'text') get('display').value = 'text';
       const saved = JSON.parse(localStorage.getItem(storageKey));
       if (saved) return restore(saved);
     } catch {}
@@ -359,8 +414,8 @@ export function mount(host,api) {
     recording:() => !!capture || recordingPending || finishing,
     duplex:() => !!capture,
     reviewing:() => !audio.paused,
-    capture(){ if (!plan) throw Error(get('error').textContent); return {s:settings}; },
-    restore(s){ prepare(s,0); leave(); shared = true; restore(s); },
+    capture(){ if (!plan) throw Error(get('error').textContent); return {s:sharedSettings(settings)}; },
+    restore(data){ const s = expandSettings(data); prepare(s,0); leave(); shared = true; restore(s); },
     reset(){ leave(); local(); }
   };
 }
