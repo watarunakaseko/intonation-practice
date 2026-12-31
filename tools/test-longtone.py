@@ -81,7 +81,7 @@ def layouts(p,l):
             p.wait_for_timeout(60)
             assert p.evaluate("""()=>{
               const q=k=>document.querySelector('[data-l='+k+']');
-              return ['board','current','future','start','staff','beats'].every(k=>{
+              return ['board','current','future','start','staff','nextStaff','beats'].every(k=>{
                 const el=q(k),r=el.getBoundingClientRect();
                 return r.x>=-1 && r.y>=-1 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1 &&
                   r.width>0 && r.height>0 && el.scrollWidth<=el.clientWidth+1;
@@ -114,7 +114,9 @@ def ensemble(browser):
     p=open_page(browser)
     l=item(p)
     l('mode').select_option('group')
+    l('clef').select_option('bass')
     l('preset').tap()
+    assert l('grid').locator('.staff-art.bass').count()==7
     l('prev').tap()
     assert l('instrument').is_hidden() and l('mode').input_value()=='group'
     advance(l,1,3)
@@ -138,8 +140,10 @@ def ensemble(browser):
     p.locator('.lt-board[data-phase=count]').wait_for()
     assert l('beats').inner_text() in ('1','2')
     p.locator('.lt-board[data-phase=rest]').wait_for()
-    assert l('future').inner_text()=='H3'
+    assert l('current').inner_text()=='H3' and l('future').inner_text()==''
+    assert l('staff').get_by_role('img',name='H3').count()==1 and not l('nextStaff').locator('svg').count()
     p.locator('.lt-board[data-phase=end]').wait_for()
+    assert not l('board').locator('svg').count()
     log=p.evaluate('audioLog')
     assert len(log['clicks'])==8 and len(log['words'])==2 and log['requests']==0,log
     at=log['clicks'][0]
@@ -216,12 +220,14 @@ def compound(browser):
     l('guide').select_option('through')
     l('next').tap()
     assert l('current').inner_text()=='ド5' and l('future').inner_text()=='ド♯5'
+    assert l('board').get_by_role('img').count()==2
     l('metro').tap()
     p.locator('#metroMix1').evaluate("e=>{e.value=75;e.dispatchEvent(new Event('input'))}")
     p.locator('#metroClose').tap()
     p.wait_for_function("UTSpokenCount.ready('ja')")
     l('start').tap()
     p.locator('.lt-board[data-phase=end]').wait_for()
+    assert not l('board').locator('svg').count()
     log=p.evaluate('audioLog')
     assert len(log['clicks'])==8 and len(log['words'])==6 and len(log['voices'])==2,log
     start=log['clicks'][0]
@@ -237,10 +243,11 @@ def compound(browser):
 def solo(browser):
     p=open_page(browser)
     l=item(p)
-    l('octave').select_option('4')
     l('next').tap()
     l('type').select_option('single')
-    l('root').select_option('A')
+    l('octave').select_option('4')
+    l('grid').locator('button').nth(6).tap()
+    assert l('high').is_hidden() and l('root').is_hidden()
     advance(l,2,3)
     l('countIn').select_option('0')
     l('next').tap()
@@ -282,9 +289,147 @@ def solo(browser):
     p.close()
 
 
+def staff_range(browser):
+    p=open_page(browser)
+    l=item(p)
+    l('next').tap()
+    assert l('root').is_hidden() and l('preview').text_content().count('→')==24
+    assert l('grid').locator('.staff-art.treble').count()==7
+    assert l('grid').locator('[aria-pressed=true]').inner_text().startswith('ド4')
+    # Pick above the current upper bound, then correct it explicitly.
+    l('octave').select_option('5')
+    l('grid').locator('button').nth(1).tap()
+    l('next').tap()
+    assert '最低音' in l('rangeError').inner_text() and l('title').inner_text().startswith('②')
+    l('octave').select_option('4')
+    l('acc').locator('[data-acc="4"]').tap()
+    l('grid').locator('button').first.tap()
+    assert 'ド♯4' in l('low').inner_text() and 'H3' in l('low').inner_text()
+    l('high').tap()
+    l('octave').select_option('4')
+    l('acc').locator('[data-acc="4"]').tap()
+    l('grid').locator('button').first.tap()
+    l('type').select_option('major')
+    l('root').select_option('B')
+    l('next').tap()
+    assert '音階の音がありません' in l('rangeError').inner_text()
+    l('type').select_option('chromatic')
+    l('high').tap()
+    l('acc').locator('[data-acc="3"]').tap()
+    l('grid').locator('button').nth(2).tap()
+    l('direction').select_option('up')
+    assert l('preview').text_content()=='ド♯4（H3） → レ4（C4） → レ♯4（Cis4） → ミ4（D4）'
+    advance(l,2,3)
+    l('bpm').fill('')
+    l('prev').tap()
+    advance(l,2,3)
+    l('bpm').fill('120')
+    l('countIn').select_option('0')
+    l('next').tap()
+    l('hold').fill('1')
+    l('rest').fill('2')
+    advance(l,4,6)
+    l('guide').select_option('rest')
+    l('next').tap()
+    link=share(p,l)
+    q=open_page(browser,link)
+    assert item(q)('all').text_content()==l('all').text_content()
+    assert q.evaluate("!localStorage.getItem('longtone-settings-v1')")
+    q.close()
+    l('zoom').tap()
+    p.evaluate("""()=>{
+      window.frames=[];
+      const get=id=>document.querySelector('[data-l='+id+']');
+      const board=get('board');
+      const read=id=>{
+        const el=get(id),svg=el.firstElementChild;
+        const {x,y,width,height}=el.getBoundingClientRect();
+        return [svg?.ariaLabel||'',svg?.getAttribute('viewBox'),x,y,width,height];
+      };
+      new MutationObserver(()=>frames.push([board.dataset.phase,read('staff'),read('nextStaff'),get('cue').textContent,get('nowLabel').textContent]))
+        .observe(board,{childList:true,subtree:true,attributes:true,attributeFilter:['data-phase']});
+    }""")
+    l('start').tap()
+    p.locator('.lt-board[data-phase=end]').wait_for()
+    frames=p.evaluate('frames')
+    assert len({tuple(a[2:]) for _,a,_,_,_ in frames})==1
+    assert len({tuple(b[2:]) for _,_,b,_,_ in frames})==1
+    assert len({n[1] for _,a,b,_,_ in frames for n in (a,b) if n[0]})==1
+    for phase,a,b,cue,label in frames:
+        if phase=='rest' and a[0]:
+            assert label=='次に演奏する音'
+        if cue.startswith('♪'):
+            assert phase=='rest' and cue=='♪ '+{'レ4':'C4','レ♯4':'Cis4','ミ4':'D4'}[a[0]]
+    assert {f[3] for f in frames if f[3].startswith('♪')}=={'♪ C4','♪ Cis4','♪ D4'}
+    pairs=list(dict.fromkeys((phase,a[0],b[0]) for phase,a,b,_,_ in frames if phase!='ready'))
+    assert pairs==[('play','ド♯4','レ4'),('rest','レ4','レ♯4'),('play','レ4','レ♯4'),
+                   ('rest','レ♯4','ミ4'),('play','レ♯4','ミ4'),('rest','ミ4',''),
+                   ('play','ミ4',''),('rest','',''),('end','','')],pairs
+    print('PASS range validation, four written pitches / QR, stable rest and play positions, guides',pairs)
+    p.close()
+
+
+def legacy_and_staff(browser):
+    old=dict(mode='group',instrument='C',octave=2,span=2,type='major',root='Es',direction='down',
+             notes=[],bpm=60,meter='4/4',countIn=1,hold=8,rest=4,dynamic='even',limit='rounds',
+             rounds=1,seconds=180,guide='off')
+    payload=dict(v=1,f='longtone',m='conditions',n=1,t=0,s=old)
+    token=base64.urlsafe_b64encode(json.dumps(payload,separators=(',',':')).encode()).decode().rstrip('=')
+    q=open_page(browser,'#task='+token)
+    r=item(q)
+    assert r('current').inner_text()=='Es4' and r('all').text_content().endswith('Es2')
+    expected=r('all').text_content()
+    assert expected.count('→')==14
+    q.evaluate("s=>localStorage.setItem('longtone-settings-v1',JSON.stringify(s))",old)
+    q.goto(URL)
+    q.locator('#utSplash').wait_for(state='hidden')
+    q.locator('#homePanel [data-screen=technique]').tap()
+    q.locator('#techniquePanel [data-screen=longtone]').tap()
+    r('reuse').tap()
+    assert r('all').text_content()==expected
+    r('edit').tap()
+    r('clef').select_option('bass')
+    r('next').tap()
+    assert r('grid').locator('.staff-art.bass').count()==7
+    # A concert-pitch instrument and group practice share the same transposition.
+    for mode, name in [('solo','ド'),('group','C')]:
+        r('prev').tap()
+        r('mode').select_option(mode)
+        r('next').tap()
+        assert r('grid').locator('strong').first.text_content().startswith(name)
+    for col in range(6):
+        r('acc').locator('button').nth(col).tap()
+        r('grid').locator('button').first.tap()
+        assert r('grid').locator('button').first.get_attribute('aria-pressed')=='true'
+        assert r('low').locator('svg image').count()==(1 if col==2 else 2)
+        assert r('low').locator('svg line').count()>5
+    r('octave').select_option('6')
+    assert r('grid').locator('svg').count()==7
+    q.locator('#homeToggle').tap()
+    q.locator('#homePanel [data-screen=staff]').tap()
+    q.get_by_text('楽器・音色・記譜設定',exact=True).tap()
+    for clef,octave in [('bass','2'),('treble','4')]:
+        q.locator('#staffClef').select_option(clef)
+        q.locator('#staffOctave').select_option(octave)
+        for col in range(6):
+            q.locator('#staffAccidentals button').nth(col).tap()
+            assert q.locator('#staffGrid .staff-art.'+clef).count()==7
+            q.locator('#staffGrid button').first.tap()
+            assert q.locator('#staffGrid button.active').count()==1
+            q.locator('#staffPlay').tap()
+        q.locator('#staffScaleMode').tap()
+        q.locator('#scaleScore [data-scale-index="0"]').tap()
+        assert q.locator('#scaleScore .active path').count()>=1
+        q.locator('#staffSingleMode').tap()
+    print('PASS legacy conditions / saved settings, both clefs, six accidental choices, ledger lines and normal staff modes')
+    q.close()
+
+
 errors=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+    staff_range(browser)
+    legacy_and_staff(browser)
     ensemble(browser)
     compound(browser)
     solo(browser)

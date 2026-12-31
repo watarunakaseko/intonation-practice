@@ -33,7 +33,7 @@
 #longtonePanel [data-l=summary] button {font-size:.91rem; text-align:left}
 #longtonePanel [data-l=summary] button::after {content:"変更"; color:#0049d5; float:right; padding-left:8px}
 #longtonePanel [data-l=arm] {max-width:235px; margin:auto}
-#longtonePanel [data-l=error] {color:#982b0e; font-weight:bold}
+#longtonePanel :is([data-l=error],[data-l=rangeError]) {color:#982b0e; font-weight:bold}
 #longtonePanel [data-l=volume] label {margin:5px 0; font-size:.95rem; white-space:nowrap}
 #longtonePanel [data-l=level] {flex:1; min-width:70px; padding:0}
 #longtonePanel [data-l=percent] {width:3.2em; text-align:right}
@@ -56,16 +56,24 @@
 .lt-signal small {display:block; font-size:min(3cqw,5.5cqh)}
 [data-phase=count] .lt-signal strong {font-size:min(16cqw,20cqh)}
 [data-phase=rest] .lt-signal {background:#815100}
-[data-phase=rest] .lt-now {color:#56687a}
-[data-phase=rest] .lt-next {color:#0049d5}
-.lt-pitches {height:57%; background:white; color:#132e4c; grid-template-columns:38% 30% 32%; font-size:min(4.5cqw,7cqh)}
-.lt-pitches strong,.lt-pitches b {display:block; white-space:nowrap}
-.lt-pitches b {min-height:1.15em}
-.lt-pitches strong {font-size:calc(min(8.6cqw,20cqh) * var(--lt-scale)); margin-block:2cqh}
-.lt-now strong {font-size:calc(min(10cqw,24cqh) * var(--lt-scale))}
-.lt-pitches b {font-size:min(4.6cqw,8cqh)}
-.lt-pitches [data-l=staff] {height:100%; min-height:0}
+[data-phase=rest] .lt-now {color:#0049d5}
+.lt-pitches {height:57%; background:white; color:#132e4c; grid-template-columns:50% 50%; font-size:min(4.5cqw,6.5cqh)}
+.lt-pitches>div {display:grid; height:100%; min-height:0; align-items:center; grid-template-rows:15% 51% 21% 13%}
+.lt-next {border-left:2px solid #dbe6ef; color:#365473}
+.lt-pitches strong,.lt-pitches b {display:block; white-space:nowrap; line-height:1.05}
+.lt-pitches strong {font-size:calc(min(8.8cqw,10cqh) * var(--lt-scale))}
+.lt-now strong {font-size:calc(min(11cqw,11cqh) * var(--lt-scale))}
+.lt-pitches b {font-size:min(4.5cqw,6cqh)}
+.lt-pitches :is([data-l=staff],[data-l=nextStaff]) {height:100%; min-height:0}
 .lt-pitches svg {display:block; height:100%; width:100%}
+@container (aspect-ratio > 1.6) {
+  .lt-pitches>div {grid-template-columns:49% 51%; grid-template-rows:26% 44% 30%; padding-inline:1.1cqw}
+  .lt-pitches :is([data-l=staff],[data-l=nextStaff]) {grid-row:1/4; grid-column:1}
+  .lt-pitches strong {font-size:calc(min(6.1cqw,18cqh) * var(--lt-scale))}
+  .lt-now strong {font-size:calc(min(6.9cqw,21cqh) * var(--lt-scale))}
+  .lt-pitches b {font-size:min(2.4cqw,7cqh)}
+  .lt-pitches span {font-size:min(3.4cqw,8cqh)}
+}
 .lt-track {height:4%; background:#d8e5f5}
 .lt-track div {background:#0049d5; height:100%; transform-origin:left}
 [data-phase=rest] .lt-track div {background:#995600}
@@ -95,3 +103,27 @@ body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) 
 #longtonePanel :is(.lt-zoom,.learning-projection) [data-l=error] {grid-column:1/-1; margin:0}
 #longtonePanel :is(.lt-zoom,.learning-projection) [data-l=error]:empty {display:none}
 #longtonePanel .learning-present-tools button {padding:4px; font-size:clamp(.8rem,2.7vw,1.05rem)}
+
+.lt-bounds {display:flex; gap:6px}
+#longtonePanel .lt-bounds button {display:flex; flex:1; align-items:center; justify-content:center; gap:4px;
+  padding:4px; min-height:64px; font-size:.9rem; overflow-wrap:anywhere}
+.lt-bounds svg {width:36%; max-width:90px; height:70px; flex:none}
+#longtonePanel .lt-bounds button[aria-pressed=true],#longtonePanel .staff-note.active {
+  background:#eaf3ff; box-shadow:inset 0 0 0 2px #0049d5; border-color:#0049d5; color:#003b9e;
+}
+#longtonePanel .lt-register label {justify-content:center; margin:0}
+#longtonePanel .lt-register {margin:8px 0; flex-wrap:nowrap; gap:4px}
+#longtonePanel .lt-register select {min-width:0; margin:0; flex:1 1 7em}
+#longtonePanel .staff-accidentals {display:grid; grid-template-columns:repeat(6,1fr); gap:3px}
+#longtonePanel .staff-accidentals button {padding:0; font-size:1.15rem}
+#longtonePanel .staff-accidentals button[aria-pressed=true] {background:#0049d5; color:white; text-decoration:underline}
+#longtonePanel .staff-note {padding:4px; line-height:1.25}
+#longtonePanel .staff-note :is(svg,.staff-art) {width:min(100%,82px); aspect-ratio:160/250}
+#longtonePanel .staff-note svg {height:auto}
+#longtonePanel .staff-note strong {font-size:.91rem}
+@media(max-width:540px) {
+  #longtonePanel .lt-bounds button {flex-direction:column; font-size:.81rem}
+  .lt-bounds svg {width:100%; height:54px}
+  #longtonePanel .staff-grid {grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px}
+  #longtonePanel .lt-register label {font-size:.88rem; gap:3px}
+}
