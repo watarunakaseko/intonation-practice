@@ -45,6 +45,12 @@ def expand(details):
         details.locator("summary").click()
 
 
+def reuse(t):
+    assert t("page1").is_visible() and t("stage").is_hidden()
+    t("reuse").click()
+    assert t("page8").is_visible() and t("start").is_enabled()
+
+
 def confirm(t, count=None):
     advance(t, 1, 2)
     if count is not None:
@@ -232,6 +238,7 @@ def score_and_pitch(open_page):
     assert t("pitchMode").input_value() == "none" and names.all_text_contents() == ["", ""]
     t("display").select_option("score")
     p.get_by_text("自由練習にもどる").click()
+    reuse(t)
     assert t("display").input_value() == "text" and names.all_text_contents() == ["B", "H"]
     p.reload()
     metro["open_tonguing"](p)
@@ -330,7 +337,8 @@ def random_timed(open_page):
     shared.close()
     p.reload()
     metro["open_tonguing"](p)
-    assert t("page8").is_visible() and t("pitchPool").locator("[aria-pressed=true]").count() == 21
+    reuse(t)
+    assert t("pitchPool").locator("[aria-pressed=true]").count() == 21
     assert t("remaining").inner_text() == "残り 3:00"
     for width, height in SIZES:
         p.set_viewport_size(dict(width=width, height=height))
@@ -487,7 +495,8 @@ def mixed_rhythms(open_page):
     shared.close()
     p.reload()
     metro["open_tonguing"](p)
-    assert t("sequence").input_value() == ids and t("page8").is_visible()
+    reuse(t)
+    assert t("sequence").input_value() == ids
     t("start").click()
     p.locator('[data-phase=rest]').wait_for()
     preview = p.locator(".tonguing-lane").last
@@ -528,10 +537,116 @@ def mixed_rhythms(open_page):
     t("next").click()
     p.reload()
     metro["open_tonguing"](p)
-    assert t("page8").is_visible() and t("order").input_value() == "random"
+    reuse(t)
+    assert t("order").input_value() == "random"
     assert groups.locator("[aria-pressed=true]").count() == 32
     p.close()
     print("PASS mixed selection, 6/8 round trip, classroom, QR, rest, ramp, end and saved random")
+
+
+def saved_entry(open_page):
+    # Reproduce the Build 220 phone report. V1 contains exact IDs but no technique.
+    p = open_page(has_touch=True, is_mobile=True, viewport=dict(width=390, height=844))
+    t = lambda key: p.locator(f"[data-t={key}]")
+    saved = lambda: p.evaluate("JSON.parse(localStorage.getItem('tonguing-settings-v1'))")
+    ids = ["T","TT","TTT","TTTT"]
+    ids += [f"{tile}-{pattern}" for tile in (20,21,22) for pattern in "TTT TTK TKT TKK KTT KTK KKT KKK".split()]
+    ids += [f"{tile}-{pattern}" for tile in (15,16) for pattern in "TT TK KT KK".split()]
+    original = dict(meter="4/4", bpm=80, countIn=1, guide=True, selected=ids, order="random", change="bar",
+                    sequence=[], stageRepeats=2, marks=["...."]*4, limit=dict(seconds=60), rest=dict(every=4,bars=1), ramp=None)
+    p.evaluate("s=>localStorage.setItem('tonguing-settings-v1',JSON.stringify(s))", original)
+    p.reload()
+    card = p.locator("#techniquePanel [data-screen=tonguing]")
+    p.locator("#homePanel [data-screen=technique]").tap()
+    card.tap()
+    t("page1").wait_for()
+    assert t("reuse").is_visible() and t("meter").input_value() == "4/4"
+    for width,height in [(320,568), (390,844)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        for key in ("next","reuse"):
+            assert t(key).evaluate("""el => {
+                const r=el.getBoundingClientRect();
+                return r.left>=0 && r.right<=innerWidth && r.height>=44 && r.bottom<=innerHeight;
+            }"""), (key,width,height)
+    # Independently exercise every next button, without changing a single value.
+    for step in range(1,8):
+        assert t(f"page{step}").is_visible() and t("stage").is_hidden()
+        assert t("stepTitle").inner_text().startswith(f"{step} / 8") and t("progress").evaluate("e=>e.value") == step
+        assert saved() == original and p.evaluate("!localStorage.getItem('tonguing-technique')")
+        if step == 2:
+            assert t("bpm").input_value() == "80"
+        if step == 3:
+            assert t("custom").get_attribute("aria-pressed") == "true"
+        if step == 4:
+            assert t("manual").is_visible() and t("manual").locator("[aria-pressed=true]").count() == 36
+        if step == 5:
+            assert t("order").input_value() == "random"
+        if step == 7:
+            assert t("minutes").input_value() == "1" and t("rest").is_checked()
+        t("next").tap()
+    assert t("page8").is_visible() and saved() == original
+    assert "36組" in t("edit4").inner_text() and "個別指定" in t("edit3").inner_text()
+    assert "1:00" in t("edit7").inner_text() and "休息" in t("edit7").inner_text()
+    print("PASS Build 220 saved 36 patterns, phone home → 1→2→3→4→5→6→7→8 without changes")
+
+    t("back").tap()
+    card.tap()
+    reuse(t)
+    assert saved() == original and p.evaluate("!requests && !clicks.length")
+    edit(t, 2)
+    t("bpm").fill("113")
+    t("prev").tap()
+    assert t("reuse").is_hidden() and saved() == original
+    p.locator("#utModeMenu summary").tap()
+    p.locator("#toneToggle").tap()
+    p.locator("#utModeMenu summary").tap()
+    p.locator("#techniqueToggle").tap()
+    card.tap()
+    assert t("page1").is_visible() and t("reuse").is_hidden()
+    advance(t, 1, 2)
+    assert t("bpm").input_value() == "113" and saved() == original
+    advance(t, 2, 4)
+    t("prev").tap()
+    t("single").tap()
+    advance(t, 3, 4)
+    assert t("next").is_disabled()
+    t("prev").tap()
+    t("custom").tap()
+    advance(t, 3, 7)
+    assert saved() == original
+    t("next").tap()
+    assert saved() == dict(original, bpm=113)
+    p.locator("#homeToggle").tap()
+    metro["open_tonguing"](p)
+    t("meter").select_option("6/8")
+    assert t("reuse").is_hidden()
+    advance(t, 1, 4)
+    assert t("mixedSection").is_hidden() and saved() == dict(original, bpm=113)
+    p.reload()
+    metro["open_tonguing"](p)
+    assert t("meter").input_value() == "4/4" and t("bpm").input_value() == "113"
+    reuse(t)
+    assert saved() == dict(original, bpm=113)
+    # A legacy task skips the guide. Leaving it restores only the local settings.
+    p.goto(URL + "#task=" + metro["TASK_207"])
+    p.locator(".learning-session").wait_for()
+    assert t("page8").is_visible() and "個別指定" in t("edit3").inner_text()
+    p.get_by_text("自由練習にもどる").tap()
+    assert t("page1").is_visible() and t("bpm").input_value() == "113"
+    assert saved() == dict(original, bpm=113) and p.evaluate("!requests && !clicks.length")
+    # Inconsistent technique metadata cannot replace or hide the original selection.
+    t("back").tap()
+    p.evaluate("ids=>localStorage.setItem('tonguing-technique',JSON.stringify({key:'single',ids}))", " ".join(ids))
+    card.tap()
+    advance(t, 1, 4)
+    assert t("manual").is_visible() and t("manual").locator("[aria-pressed=true]").count() == 36
+    assert saved() == dict(original, bpm=113)
+    t("back").tap()
+    p.evaluate("localStorage.setItem('tonguing-settings-v1','{}')")
+    card.tap()
+    assert t("page1").is_visible() and t("reuse").is_hidden() and saved() == {}
+    p.close()
+    print("PASS explicit reuse, back, draft across mode switch, home, reload and QR exit")
 
 
 def technique_wizard(open_page):
@@ -547,6 +662,7 @@ def technique_wizard(open_page):
         assert t("settings").locator('[data-t^=page]:visible').count() == 1
         t("next").tap()
 
+    assert t("reuse").is_hidden() and saved() is None
     tap_next(1)
     t("bpm").fill("112")
     tap_next(2)
@@ -638,7 +754,32 @@ def technique_wizard(open_page):
     assert original["selected"] == single[0:4] + single[5:] + [single[4]]
     p.reload()
     metro["open_tonguing"](p)
-    assert t("page8").is_visible() and saved() == original
+    advance(t, 1, 3)
+    assert t("single").get_attribute("aria-pressed") == "true"
+    tap_next(3)
+    assert t("guided").is_visible() and pressed.count() == 9
+    advance(t, 4, 8)
+    assert saved() == original and "シングル" in t("edit3").inner_text()
+    # Sharing the very same patterns must not borrow or overwrite this device's label.
+    t("tools").get_by_text("課題を共有").tap()
+    p.get_by_text("共有URLを作る", exact=True).tap()
+    token = urlsplit(p.get_by_label("課題URL", exact=True).input_value()).fragment
+    p.locator(".learning-dialog-head button").tap()
+    p.goto(URL + "#" + token)
+    p.locator(".learning-session").wait_for()
+    assert t("page8").is_visible() and "個別指定" in t("edit3").inner_text()
+    p.get_by_text("自由練習にもどる").tap()
+    reuse(t)
+    assert "シングル" in t("edit3").inner_text() and saved() == original
+    # Even a selection compatible with a named technique can be an explicit custom choice.
+    edit(t, 3)
+    t("custom").tap()
+    tap_next(3)
+    tap_next(4)
+    p.reload()
+    metro["open_tonguing"](p)
+    reuse(t)
+    assert "個別指定" in t("edit3").inner_text() and saved() == original
     edit(t, 4)
     assert t("manual").is_visible() and t("manual").locator("[aria-pressed=true]").count() == 9
     p.close()
@@ -926,6 +1067,7 @@ def check(browser):
         shared.get_by_text("課題を開けません", exact=True).wait_for()
         shared.locator(".learning-dialog-head button").click()
     assert shared.evaluate("!requests && !clicks.length")
+    saved_entry(open_page)
     technique_wizard(open_page)
     score_and_pitch(open_page)
     random_timed(open_page)

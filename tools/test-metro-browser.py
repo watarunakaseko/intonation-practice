@@ -79,13 +79,14 @@ def open_tonguing(page):
     assert cards.locator(".home-copy > span").inner_text() == "T・Kの反復と先読み練習"
     cards.click()
     page.locator("#tonguingContent h1").wait_for()
+    assert page.locator("[data-t=page1]").is_visible()
 
 
 def check_legacy_tonguing_task(page, url):
     saved = page.evaluate("localStorage.getItem('tonguing-settings-v1')")
     page.goto(url + "#task=" + TASK_207)
     page.locator(".learning-session").wait_for()
-    assert page.locator("#techniquePanel").is_hidden()
+    assert page.locator("#techniquePanel").is_hidden() and page.locator("[data-t=page8]").is_visible()
     assert page.locator("[data-t=bpm]").input_value() == "116"
     assert page.locator("[data-t=meter]").input_value() == "3/4"
     assert not page.locator("[data-t=guide]").is_checked()
@@ -191,6 +192,7 @@ def check(page, smoke):
         page.locator("#techniqueToggle").click()
         page.locator("#techniquePanel [data-screen=tonguing]").click()
         page.locator("#tonguingContent h1").wait_for()
+        assert page.locator("[data-t=page1]").is_visible() and page.locator("[data-t=reuse]").is_visible()
         page.locator("#homeToggle").click()
         page.locator("#homeTitle").wait_for()
         check_legacy_tonguing_task(page, url)
