@@ -720,10 +720,10 @@ def sync_worker(source, model, normalize=False):
     return replace_once(source, r"const CACHE_NAME = 'intonation-nav-v\d+';", f"const CACHE_NAME = 'intonation-nav-v{build}';")
 
 
-def tonguing_sources(build):
+def technique_sources(build):
     # Relative imports do not inherit the entry URL's query string.
     dependency = re.compile(r"""((?:from|@import)\s+['"]\./[\w-]+\.(?:mjs|css))(?:\?v=\d+)?(?=['"])""")
-    for path in (ROOT / "technique/tonguing").glob("*"):
+    for path in (ROOT / "technique").glob("*/*"):
         if path.suffix in (".mjs", ".css") and not path.name.startswith("test-"):
             yield path, dependency.sub(rf"\g<1>?v={build}", path.read_text(encoding="utf-8"))
 
@@ -745,6 +745,7 @@ def specification(model):
         "| `icon.svg`、`logo.svg`、`apple-touch-icon.png` | アイコン・ロゴ |",
         "| `development-guide/` | 開発説明書の公開ページと印刷用PDF |",
         "| `lab/` | 実験専用の画面・クリック・振り子・直接アクセス用QR |",
+        "| `technique/longtone/` | ロングトーンの音列、持続と休息、基準音、設定と振り返り |",
         "| `technique/tonguing/` | タンギングのパターン、練習時間、先読み、設定と操作画面 |",
         "| `basics/` | 基礎合奏の教材データ、再生時計、練習・録音・提示の画面 |",
         "| `materials/` | 音楽教材の一覧、共通ビューア、教材ごとのページデータ・挿絵・原本PDF |", "",
@@ -890,7 +891,7 @@ def runtime_fingerprint(model):
     sources["basics/home-icon.png"] = checksum((ROOT / "basics" / "home-icon.png").read_bytes())
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for path in (ROOT / "solfege").glob("sight*") if path.suffix in (".mjs", ".css")})
-    sources.update({str(path.relative_to(ROOT)): source for path, source in tonguing_sources("@build")})
+    sources.update({str(path.relative_to(ROOT)): source for path, source in technique_sources("@build")})
     sources.update({str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
                     for p in (ROOT / "lab").rglob("*")
                     if p.suffix in (".html", ".mjs", ".css") and p.name != "registry.mjs"})
@@ -1192,7 +1193,7 @@ def check_against_commit(ref, model):
     # Check added and removed API calls; semantics still require review of the full diff.
     diff = subprocess.check_output(
         ["git", "diff", "--no-color", "--unified=0", commit, "--", "index.html", "sw.js", "song-capture.js",
-         "audio/*.js", "audio/*.mjs", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs", "technique/tonguing/*.mjs", "lab/*.mjs", "lab/*.html"],
+         "audio/*.js", "audio/*.mjs", "learning/*.js", "learning/*.mjs", "basics/*.mjs", "materials/*.js", "solfege/*.mjs", "technique/tonguing/*.mjs", "technique/longtone/*.mjs", "lab/*.mjs", "lab/*.html"],
         cwd=ROOT, text=True)
     sensitive = re.compile(r"^[+-].*?\b(?:getUserMedia|setItem|indexedDB|RTCPeerConnection|sendBeacon|fetch|"
                            r"WebSocket|XMLHttpRequest|navigator\.share)\b", re.M)
@@ -1229,7 +1230,7 @@ def main():
         ROOT / "SPECIFICATION.md": specification(model).encode("utf-8"),
         GUIDE / "index.html": html,
     }
-    outputs.update({path: source.encode("utf-8") for path, source in tonguing_sources(model["release"]["build"])})
+    outputs.update({path: source.encode("utf-8") for path, source in technique_sources(model["release"]["build"])})
     allowed = public_urls(model)
     for path, page_url in [(app, model["appUrl"]), (GUIDE / "index.html", guide_url(model))]:
         page = outputs[path].decode("utf-8")

@@ -1,0 +1,97 @@
+#longtonePanel {
+  width:100%; max-width:780px; margin:0 auto; min-width:0; flex:none;
+  padding:10px 4px 24px; color:#152839; line-height:1.5; text-align:left;
+}
+#longtonePanel [hidden] {display:none!important}
+#longtonePanel :is(h1,h2,h3,h4,p) {margin:8px 0}
+#longtonePanel h1 {font-size:clamp(1.25rem,5vw,1.8rem)}
+#longtonePanel h2 {font-size:1.18rem}
+#longtonePanel :is(p,summary) {color:#365473; font-size:.95rem; overflow-wrap:anywhere}
+#longtonePanel :is(button,select,input) {
+  max-width:100%; min-width:0; min-height:44px; font:inherit; color:inherit;
+  padding:7px 10px; background:white; border:1px solid #8198ae; border-radius:9px;
+}
+#longtonePanel :is(button,summary) {cursor:pointer; font-weight:650}
+#longtonePanel :is(button,summary,select,input):focus-visible {outline:3px solid #0049d5; outline-offset:2px}
+#longtonePanel button:disabled {opacity:.55}
+#longtonePanel label {display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0; font-weight:600}
+#longtonePanel :is(input,select) {margin-left:auto; flex:0 1 52%; min-width:min(100%,8em)}
+#longtonePanel .lt-row {display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+#longtonePanel .lt-row label {flex:1 0 8em}
+#longtonePanel header {justify-content:space-between}
+#longtonePanel header button {font-size:.87rem; padding-inline:6px}
+.lt-setup,.lt-take {padding:clamp(10px,3vw,20px); background:#fff; border:1px solid #b9cbdf; border-radius:14px; margin:8px 0}
+.lt-steps {display:flex; gap:4px; margin:8px 0 18px}
+.lt-steps i {height:6px; border-radius:3px; background:#dbe6ef; flex:1}
+.lt-steps .lt-past {background:#0049d5}
+#longtonePanel details {margin-block:12px}
+#longtonePanel [data-l=reuse] {display:block; margin:12px auto 0}
+#longtonePanel [data-l=preset] {width:100%; background:#e9f3ff; color:#143d7e}
+.lt-actions {margin-top:16px}
+#longtonePanel :is([data-l=next],[data-l=start]) {flex:1; background:#0049d5; color:white; border-color:#003daf}
+#longtonePanel [data-l=summary] {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:6px}
+#longtonePanel [data-l=summary] button {font-size:.91rem; text-align:left}
+#longtonePanel [data-l=summary] button::after {content:"変更"; color:#0049d5; float:right; padding-left:8px}
+#longtonePanel [data-l=arm] {max-width:235px; margin:auto}
+#longtonePanel [data-l=error] {color:#982b0e; font-weight:bold}
+#longtonePanel [data-l=volume] label {margin:5px 0; font-size:.95rem; white-space:nowrap}
+#longtonePanel [data-l=level] {flex:1; min-width:70px; padding:0}
+#longtonePanel [data-l=percent] {width:3.2em; text-align:right}
+#longtonePanel .lt-playing :is(header,.lt-setup,[data-l=edit],[data-l=review],[data-l=tools] .learning-entry button:first-child) {display:none}
+#longtonePanel .lt-playing [data-l=start] {background:#183b65}
+#longtonePanel [data-l=start] {min-width:7em; font-size:1.06em}
+.lt-take audio {width:100%}
+.lt-take p {white-space:pre-line}
+.lt-board {
+  width:100%; height:clamp(200px,48dvh,370px); container-type:size;
+  background:white; border:2px solid #b4c8dc; border-radius:14px;
+  font-variant-numeric:tabular-nums; overflow:hidden; text-align:center;
+}
+.lt-signal,.lt-meta,.lt-pitches {
+  display:grid; align-items:center; grid-template-columns:29% 42% 29%; height:24%;
+  background:#143f83; color:white; line-height:1.15; font-size:min(5.5cqw,10cqh);
+}
+.lt-signal strong {font-size:min(8cqw,15cqh)}
+.lt-signal span {font-size:min(4.1cqw,7cqh)}
+.lt-signal small {display:block; font-size:min(3cqw,5.5cqh)}
+[data-phase=count] .lt-signal strong {font-size:min(16cqw,20cqh)}
+[data-phase=rest] .lt-signal {background:#815100}
+[data-phase=rest] .lt-now {color:#56687a}
+[data-phase=rest] .lt-next {color:#0049d5}
+.lt-pitches {height:57%; background:white; color:#132e4c; grid-template-columns:38% 30% 32%; font-size:min(4.5cqw,7cqh)}
+.lt-pitches strong,.lt-pitches b {display:block; white-space:nowrap}
+.lt-pitches b {min-height:1.15em}
+.lt-pitches strong {font-size:calc(min(8.6cqw,20cqh) * var(--lt-scale)); margin-block:2cqh}
+.lt-now strong {font-size:calc(min(10cqw,24cqh) * var(--lt-scale))}
+.lt-pitches b {font-size:min(4.6cqw,8cqh)}
+.lt-pitches [data-l=staff] {height:100%; min-height:0}
+.lt-pitches svg {display:block; height:100%; width:100%}
+.lt-track {height:4%; background:#d8e5f5}
+.lt-track div {background:#0049d5; height:100%; transform-origin:left}
+[data-phase=rest] .lt-track div {background:#995600}
+.lt-meta {height:15%; font-size:min(3.5cqw,6.6cqh); color:#19395b; background:#eef5ff; grid-template-columns:34% 34% 32%}
+.lt-run {margin:8px 0}
+@media(max-width:480px) {
+  #longtonePanel header h1 {order:-1; width:100%}
+  #longtonePanel .lt-run button {font-size:.9rem; padding-inline:5px}
+  #longtonePanel :is(input,select) {flex:1 1 10em}
+}
+body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) {max-width:none}
+body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) > .topbar,
+#longtonePanel:has(.lt-zoom,.learning-projection) .learning-session,
+#longtonePanel :is(.lt-zoom,.learning-projection) :is(header,.lt-setup,[data-l=tools],[data-l=arm],[data-l=review],[data-l=volume],[data-l=metro],[data-l=edit]),
+#longtonePanel .learning-projection [data-l=zoom],
+#longtonePanel .learning-present-tools :is(strong,button:first-child) {display:none}
+#longtonePanel:has(.lt-zoom,.learning-projection) {
+  display:grid; grid-template-columns:auto auto; grid-template-rows:minmax(145px,1fr) auto auto;
+  gap:4px; flex:1 0 auto; max-width:none; padding:2px 0; align-items:center;
+}
+#longtonePanel :is(.lt-zoom,.learning-projection),#longtonePanel :is(.lt-zoom,.learning-projection) [data-l=stage] {display:contents}
+#longtonePanel :is(.lt-zoom,.learning-projection) .lt-board {grid-area:1/1/2/-1; height:100%}
+#longtonePanel :is(.lt-zoom,.learning-projection) .lt-run {grid-area:2/1/3/2; margin:0; gap:4px}
+#longtonePanel .lt-zoom .lt-run {grid-column:1/-1}
+#longtonePanel .learning-present-tools {grid-area:2/2/3/3; margin:0; padding:0; justify-content:flex-end}
+#longtonePanel .learning-present-tools .learning-tools {gap:4px; margin:0}
+#longtonePanel :is(.lt-zoom,.learning-projection) [data-l=error] {grid-column:1/-1; margin:0}
+#longtonePanel :is(.lt-zoom,.learning-projection) [data-l=error]:empty {display:none}
+#longtonePanel .learning-present-tools button {padding:4px; font-size:clamp(.8rem,2.7vw,1.05rem)}
