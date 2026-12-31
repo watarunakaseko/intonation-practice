@@ -31,6 +31,20 @@ window.playTake = () => realPlay.call(document.querySelector('.tk-record audio')
 SIZES = [(320,568), (390,844), (568,320), (844,390), (768,1024), (1024,768), (1280,800), (1920,1080)]
 
 
+def confirm(t):
+    for step in range(1, 5):
+        assert t(f"page{step}").is_visible() and t("stage").is_hidden()
+        t("next").click()
+    assert t("page5").is_visible() and t("start").is_enabled()
+
+
+def edit(t, step):
+    if t("edit").is_visible():
+        t("edit").click()
+    t(f"edit{step}").click()
+    assert t(f"page{step}").is_visible()
+
+
 def navigation(p):
     title = "楽器演奏技術トレーニング"
     home = p.locator("#homePanel [data-screen=technique]")
@@ -78,9 +92,10 @@ def score_and_pitch(open_page):
     metro["open_tonguing"](p)
     t = lambda name: p.locator("[data-t=" + name + "]")
     names = p.locator(".tonguing-pitch")
+    t("countIn").select_option("0")
+    confirm(t)
     assert t("display").input_value() == "score" and t("pitchMode").input_value() == "none"
     assert names.all_text_contents() == ["", ""]
-    t("countIn").select_option("0")
     t("start").click()
     p.locator('[data-phase=play] .tonguing-guide:visible').wait_for()
     for mode in ("text", "score"):
@@ -88,21 +103,28 @@ def score_and_pitch(open_page):
         assert bool(p.locator(".tonguing-glyph").count()) == (mode == "score")
         assert p.locator('[data-phase=play] .tonguing-guide').first.is_visible()
     t("start").click()
+    edit(t, 1)
     t("countIn").select_option("1")
+    t("step3").click()
     t("pitchMode").select_option("fixed")
     assert sorted(t("pitchName").locator("option").all_text_contents()) == (
         "A Ais As B C Ces Cis D Des Dis E Eis Es F Fes Fis G Ges Gis H His".split())
     for name in ("H", "B", "Fis", "Ges", "Es"):
         t("pitchName").select_option(name)
+        t("next").click()
         assert names.all_text_contents() == [name, name]
+        edit(t, 3)
     t("pitchMode").select_option("sequence")
     t("pitchSequence").fill("B4 H")
-    assert t("start").is_disabled()
+    assert t("next").is_disabled()
     t("pitchSequence").fill("B・H")
     t("addPitch").click()
+    t("next").click()
     assert names.all_text_contents() == ["B", "H"]
+    edit(t, 2)
     t("presets").get_by_text("全選択", exact=True).click()
     t("sequence").fill("TKTK KTKT")
+    t("next").click()
     t("display").select_option("text")
     assert not p.locator(".tonguing-glyph").count()
     t("metro").click()
@@ -141,13 +163,17 @@ def score_and_pitch(open_page):
         assert t("display").input_value() == "text" and t("arm").is_visible()
         assert not p.locator(".tonguing-glyph").count()
     p.set_viewport_size(dict(width=1024, height=768))
+    edit(t, 1)
     t("meter").select_option("6/8")
     t("bpm").fill("240")
-    p.get_by_text("終了条件・テンポアップ・休息", exact=True).click()
+    t("step4").click()
+    p.get_by_text("自動テンポアップ・休息", exact=True).click()
     t("rest").check()
     t("interval").fill("2")
     t("limit").select_option("seconds")
+    t("minutes").fill("0")
     t("seconds").fill("5")
+    t("next").click()
     t("tools").get_by_text("授業提示").click()
     t("start").click()
     p.locator('[data-phase=count] .tonguing-status').wait_for()
@@ -187,6 +213,146 @@ def score_and_pitch(open_page):
     print("PASS score vs text, pitch spelling, presentation and zoom, count/play/rest/end/restart, pitch URL and legacy")
 
 
+def random_timed(open_page):
+    p = open_page()
+    metro["open_tonguing"](p)
+    t = lambda name: p.locator("[data-t=" + name + "]")
+    names = p.locator(".tonguing-pitch")
+    p.set_viewport_size(dict(width=390, height=844))
+    p.locator("#metroOpen").click()
+    assert p.locator("#metroToggle").is_disabled() and "設定を確認" in p.locator(".tk-metro-note").inner_text()
+    p.locator("#metroClose").click()
+    t("bpm").fill("241")
+    assert t("next").is_disabled() and t("step5").is_disabled()
+    t("bpm").fill("120")
+    t("next").click()
+    t("presets").get_by_text("ダブル", exact=True).click()
+    t("order").select_option("random")
+    t("change").select_option("beat")
+    t("next").click()
+    t("pitchMode").select_option("random")
+    assert t("next").is_disabled() and "1つ以上" in t("warning").inner_text()
+    t("prev").click()
+    assert t("order").input_value() == "random" and t("change").input_value() == "beat"
+    t("next").click()
+    assert t("pitchMode").input_value() == "random" and t("next").is_disabled()
+    assert t("pitchName").is_hidden() and t("pitchSequence").is_hidden()
+    t("pitchAll").click()
+    buttons = t("pitchPool").locator("button")
+    assert t("pitchPool").locator("[aria-pressed=true]").count() == 21
+    for width, height in SIZES:
+        p.set_viewport_size(dict(width=width, height=height))
+        assert buttons.evaluate_all("""els => els.every(el => {
+             const r=el.getBoundingClientRect();
+             return r.width>=44 && r.height>=44 && r.left>=0 && r.right<=innerWidth;
+        }) && document.querySelector('.app').scrollWidth<=innerWidth"""), (width, height)
+    p.set_viewport_size(dict(width=320, height=568))
+    t("pitchNone").click()
+    assert t("next").is_disabled()
+    t("pitchPool").get_by_text("B", exact=True).click()
+    t("next").click()
+    t("limit").select_option("seconds")
+    for minutes, seconds, valid in [(0,0,False),(0,60,False),(166,39,True),(166,40,False),(3,0,True)]:
+        t("minutes").fill(str(minutes))
+        t("seconds").fill(str(seconds))
+        assert t("next").is_enabled() == valid
+    t("next").click()
+    assert names.all_text_contents() == ["B","B"] and t("remaining").inner_text() == "残り 3:00"
+    assert p.evaluate("JSON.parse(localStorage.getItem('tonguing-settings-v1')).limit.seconds") == 180
+    edit(t, 3)
+    t("pitchAll").click()
+    pool = buttons.all_text_contents()
+    t("next").click()
+    first = names.all_text_contents()
+    rhythm = p.locator(".tonguing-mark").all_text_contents()
+    edit(t, 1)
+    t("bpm").fill("160")
+    t("next").click()
+    assert names.all_text_contents() == first and p.locator(".tonguing-mark").all_text_contents() == rhythm
+    edit(t, 2)
+    t("shuffle").click()
+    t("next").click()
+    assert names.all_text_contents() == first
+    rhythm = p.locator(".tonguing-mark").all_text_contents()
+    edit(t, 3)
+    t("pitchShuffle").click()
+    t("next").click()
+    assert p.locator(".tonguing-mark").all_text_contents() == rhythm
+    t("tools").get_by_text("課題を共有").click()
+    p.get_by_text("共有URLを作る", exact=True).click()
+    link = p.get_by_label("課題URL", exact=True).input_value()
+    token = urlsplit(link).fragment
+    task = json.loads(base64.urlsafe_b64decode(token.split("=")[1]+"==="))
+    assert task["s"]["pitch"] == {"random":pool} and task["s"]["limit"] == {"seconds":180}
+    assert "seed" not in json.dumps(task).lower()
+    p.get_by_text("QRコードを表示", exact=True).click()
+    qr = p.locator(".learning-dialog canvas")
+    image = Image.open(BytesIO(base64.b64decode(qr.evaluate("c=>c.toDataURL().split(',')[1]"))))
+    assert zxingcpp.read_barcode(image).text == link
+    p.locator(".learning-dialog-head button").click()
+    shared = open_page("#"+token)
+    shared.locator(".learning-session").wait_for()
+    assert shared.locator("[data-t=page5]").is_visible()
+    assert shared.locator("[data-t=pitchPool] [aria-pressed=true]").all_text_contents() == pool
+    assert shared.locator("[data-t=minutes]").input_value() == "3"
+    assert shared.evaluate("!requests && !clicks.length && !localStorage.getItem('tonguing-settings-v1')")
+    shared.close()
+    p.reload()
+    metro["open_tonguing"](p)
+    assert t("page5").is_visible() and t("pitchPool").locator("[aria-pressed=true]").count() == 21
+    assert t("remaining").inner_text() == "残り 3:00"
+    for width, height in SIZES:
+        p.set_viewport_size(dict(width=width, height=height))
+        assert p.evaluate("document.querySelector('.app').scrollWidth<=innerWidth"), (width,height)
+        t("tools").get_by_text("授業提示").click()
+        assert p.evaluate("""()=>{
+             const rect=s=>document.querySelector(s).getBoundingClientRect();
+             const time=rect('[data-t=remaining]'), start=rect('[data-t=start]');
+             return document.querySelector('.app').scrollWidth<=innerWidth &&
+               time.top>=document.querySelectorAll('.tonguing-lane')[1].getBoundingClientRect().bottom &&
+               time.bottom<=innerHeight && start.bottom<=innerHeight && start.width>=44 &&
+               !document.querySelector('[data-t=settings]').getClientRects().length;
+        }"""), (width,height)
+        p.get_by_text("通常表示にもどる", exact=True).click()
+    p.set_viewport_size(dict(width=1024, height=768))
+    edit(t, 4)
+    t("minutes").fill("0")
+    t("seconds").fill("3")
+    t("next").click()
+    first = names.all_text_contents()
+    preview = p.locator(".tonguing-lane").last.locator(".tonguing-mark").all_text_contents()
+    # Start a silent capture after initializing the common audio context.
+    t("metro").click()
+    p.locator("#metroToggle").click()
+    p.wait_for_function("clicks.length>0")
+    t("start").click()
+    p.evaluate("clicks.length=0")
+    t("record").click()
+    p.wait_for_function("document.querySelector('[data-t=recordStatus]').textContent.includes('録音中')")
+    t("start").click()
+    p.locator('[data-phase=count]').wait_for()
+    assert t("remaining").inner_text() == "残り 0:03" and t("settings").is_hidden() and t("edit").is_disabled()
+    t("display").select_option("text")
+    t("tools").get_by_text("授業提示").click()
+    assert names.all_text_contents() == first and p.locator(".tonguing-glyph").count()
+    p.get_by_text("通常表示にもどる", exact=True).click()
+    p.get_by_text("現在　第2小節", exact=True).wait_for()
+    assert names.first.text_content() == first[1]
+    assert p.locator(".tonguing-lane").first.locator(".tonguing-mark").all_text_contents() == preview
+    p.locator('[data-phase=end]').wait_for()
+    t("review").wait_for()
+    p.wait_for_function("document.querySelector('.tk-record audio').duration>=4.5")
+    assert t("remaining").inner_text() == "残り 0:00"
+    assert p.evaluate("track.readyState==='ended' && clicks.length===12 && clicks.every((c,i)=>Math.abs(c.at-clicks[0].at-i*.375)<1e-5)")
+    assert t("edit").is_enabled()
+    edit(t, 3)
+    t("pitchNone").click()
+    assert t("next").is_disabled() and t("start").is_disabled()
+    assert p.evaluate("JSON.parse(localStorage.getItem('tonguing-settings-v1')).pitch.random.length") == 21
+    p.close()
+    print("PASS wizard, independent random previews, 21 candidates, minutes, QR, timed capture and exact click cutoff")
+
+
 def check(browser):
     errors = []
 
@@ -207,59 +373,77 @@ def check(browser):
     pick = lambda name: t("presets").get_by_text(name, exact=True).click()
     upper = p.locator(".tonguing-lane").first
     lower = p.locator(".tonguing-lane").last
+    confirm(t)
     assert p.evaluate("requests===0 && clicks.length===0")
     assert "第1小節" in upper.inner_text() and "第2小節" in lower.inner_text()
+    edit(t, 2)
     pick("全選択")
     assert t("patterns").locator('[aria-pressed=true]').count() == 30
     pick("全解除")
-    assert t("start").is_disabled() and "1つ以上" in t("error").inner_text()
+    assert t("next").is_disabled() and "1つ以上" in t("warning").inner_text()
     for label, count in [("シングル", 4), ("ダブル", 4), ("トリプル", 3), ("Kタンギング", 4), ("混合", 8)]:
         pick(label)
         assert t("patterns").locator('[aria-pressed=true]').count() == count
+    p.get_by_text("パターンを個別に選ぶ").click()
     buttons = t("patterns").locator("button")
     assert len(set(buttons.all_text_contents())) == 30
     t("order").select_option("fixed")
     pick("全解除")
     for b in buttons.all():
         b.click()
-        assert "".join(upper.locator(".tonguing-mark").all_text_contents()) == b.inner_text() * 4
+        label = b.inner_text()
+        t("next").click()
+        assert "".join(upper.locator(".tonguing-mark").all_text_contents()) == label * 4
+        edit(t, 2)
         b.click()
     pick("混合")
     t("change").select_option("beat")
     for order in ("progressive", "random", "sequence"):
         t("order").select_option(order)
+        t("next").click()
         assert not t("start").is_disabled()
         t("start").click()
         p.wait_for_function("clicks.length>0")
         t("start").click()
+        edit(t, 2)
     t("sequence").fill("TK KK")
-    assert t("start").is_disabled()
+    assert t("next").is_disabled()
     t("sequence").fill("T TK TTK TKTK")
+    t("next").click()
     assert upper.locator(".tonguing-mark").count() == 10
+    edit(t, 2)
     p.get_by_text("休符・アクセント", exact=True).click()
     marks = t("marks").locator("button")
     marks.nth(0).click()
     marks.nth(4).click()
     marks.nth(4).click()
+    t("next").click()
     assert upper.locator(".tonguing-mark").first.inner_text() == "休"
     assert upper.locator(".tonguing-accent").count() == 1
+    edit(t, 2)
     t("clearMarks").click()
+    t("step1").click()
     for meter in ("3/4", "6/8", "4/4", "2/4"):
         t("meter").select_option(meter)
+        t("next").click()
         assert upper.locator(".tonguing-beat").count() == (2 if meter == "6/8" else int(meter[0]))
         if meter == "6/8":
-            assert "八分音符" in t("unit").inner_text() and "2等分" in t("patterns").inner_text()
+            assert "八分音符" in t("unit").text_content() and "2等分" in t("patterns").text_content()
+        edit(t, 1)
     print("PASS home, 30 patterns, presets, all orders, mixed subdivisions, marks, four meters")
 
     t("bpm").fill("40")
     t("countIn").select_option("2")
+    t("next").click()
     t("start").click()
     p.get_by_text("予備拍　1 / 4", exact=True).wait_for()
     assert upper.locator(".tonguing-guide").is_hidden()
     t("start").click()
+    edit(t, 1)
     t("bpm").fill("180")
     t("countIn").select_option("1")
-    p.get_by_text("終了条件・テンポアップ・休息", exact=True).click()
+    t("step4").click()
+    p.get_by_text("自動テンポアップ・休息", exact=True).click()
     t("ramp").check()
     t("target").fill("240")
     t("step").fill("60")
@@ -267,6 +451,7 @@ def check(browser):
     t("finish").select_option("end")
     t("rest").check()
     t("interval").fill("1")
+    t("next").click()
     t("metro").click()
     assert p.locator("#metroMeter").is_disabled()
     assert p.locator("#metroFaders input").count() == 4
@@ -308,11 +493,15 @@ def check(browser):
         assert abs(at-when) < .00001 and name == "metro" and length == 28, arrivals
     print("PASS silent reservations, count, rest and target deadline", arrivals, "guide delta", delta)
 
+    edit(t, 1)
+    t("countIn").select_option("0")
+    t("step4").click()
     t("ramp").uncheck()
     t("rest").uncheck()
-    t("countIn").select_option("0")
     t("limit").select_option("seconds")
+    t("minutes").fill("0")
     t("seconds").fill("1")
+    t("next").click()
     t("metro").click()
     p.locator("#metroStandard").click()
     p.locator("#metroColor").select_option("wood")
@@ -321,12 +510,18 @@ def check(browser):
     t("start").click()
     p.get_by_text("練習終了", exact=True).wait_for()
     assert p.evaluate("clicks.length===3 && clicks.every(c=>c.length===55)")
+    edit(t, 4)
     t("limit").select_option("bars")
     t("bars").fill("1")
+    t("next").click()
     assert "次の小節はありません" in lower.inner_text()
+    edit(t, 4)
     t("limit").select_option("none")
+    t("step1").click()
     t("meter").select_option("4/4")
+    t("step2").click()
     t("sequence").fill("TKTK")
+    t("next").click()
     for width, height in SIZES:
         p.set_viewport_size({"width":width, "height":height})
         t("zoom").click()
@@ -403,7 +598,8 @@ def check(browser):
     assert shared.evaluate("!requests && !clicks.length && !localStorage.getItem('tonguing-settings-v1')")
     shared.get_by_text("自由練習にもどる").click()
     assert shared.locator("[data-t=bpm]").input_value() == "80"
-    for patch in [{"bpm":241},{"record":True},{"marks":["X"]},{"sequence":["XXXX"]},{"selected":[]},{"ramp":{"target":120}}]:
+    for patch in [{"bpm":241},{"record":True},{"marks":["X"]},{"sequence":["XXXX"]},{"selected":[]},{"ramp":{"target":120}},
+                  {"pitch":{"random":[]}},{"pitch":{"random":["Bb"]}},{"pitch":{"random":["H","H"]}}]:
         invalid = dict(task,s={**task["s"],**patch})
         encoded = base64.urlsafe_b64encode(json.dumps(invalid,separators=(",",":")).encode()).decode().rstrip("=")
         shared.evaluate("s=>location.hash=s", "task="+encoded)
@@ -411,8 +607,9 @@ def check(browser):
         shared.locator(".learning-dialog-head button").click()
     assert shared.evaluate("!requests && !clicks.length")
     score_and_pitch(open_page)
+    random_timed(open_page)
     assert not errors, errors
-    print("PASS local settings, QR decoded, URL in fresh context, six invalid payloads", URL)
+    print("PASS local settings, QR decoded, URL in fresh context, nine invalid payloads", URL)
 
 
 if __name__ == "__main__":

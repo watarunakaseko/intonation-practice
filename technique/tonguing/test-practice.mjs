@@ -229,6 +229,75 @@ test('a time limit excludes the count-in, includes rests and omits attacks at or
   }
 });
 
+test('random pitch is indexed by played bar, independent of rhythm, tempo and frames', () => {
+  const pitch = {random:concertNames};
+  const settings = {...defaults,pitch,selected:patterns,order:'random',change:'beat',countIn:2,
+    meter:'6/8',marks:['.->.','....'],bpm:120,rest:{every:2,bars:1},
+    ramp:{every:2,target:180,step:60,finish:false},limit:{seconds:11}};
+  const plan = prepareSettings(settings,123,concertNames,456);
+  const reference = prepareSettings({...defaults,bpm:60,countIn:0,pitch},999,concertNames,456);
+  const rhythm = prepare({...settings,pitch:'B'},123);
+  const first = plan.read(-1);
+  for (const at of [0,1,5.999,6,8.99]) {
+    assert.equal(plan.read(at).current,first.current);
+    assert.equal(plan.read(at).next,first.next);
+  }
+  assert.equal(plan.read(9).current,first.next);
+  assert.equal(plan.read(9).next.pitch,undefined);
+  const rest = plan.read(12);
+  assert.equal(rest.current.pitch,undefined);
+  assert.equal(rest.current.bpm,180);
+  assert.equal(plan.read(14).current,rest.next);
+  assert.equal(plan.read(16).next,null);
+  for (const at of [17,0,14,16,9,6,12,14,17]) {
+    const state = plan.read(at);
+    assert.deepEqual(state.current.beats,rhythm.read(at).current.beats);
+    for (const bar of [state.current,state.next]) {
+      if (bar?.kind === 'play') assert.equal(bar.pitch,reference.read(4*(bar.number-1)).current.pitch);
+    }
+  }
+  const names = Array.from({length:1000},(_,i) => reference.read(4*i).current.pitch);
+  assert.deepEqual(new Set(names),new Set(concertNames));
+  assert.ok(names.some((x,i) => i && names[i-1] === x));
+  const changed = prepareSettings(settings,123,concertNames,789);
+  assert.deepEqual(changed.read(6).current.beats,first.current.beats);
+  assert.notDeepEqual([changed.read(6).current.pitch,changed.read(6).next.pitch],[first.current.pitch,first.next.pitch]);
+});
+
+test('random pitch pools validate spellings, preserve one candidate and fit classroom v1', () => {
+  for (const name of concertNames) {
+    const plan = prepare({...defaults,pitch:{random:[name]}},0);
+    assert.equal(plan.read(-1).current.pitch,name);
+    assert.equal(plan.read(4000).next.pitch,name);
+  }
+  for (const random of [false,null,'B',[],['B','B'],['Bb'],['__proto__'],['B',1]]) {
+    assert.throws(() => prepare({...defaults,pitch:{random}},0),/ドイツ音名/);
+  }
+  assert.throws(() => prepare({...defaults,pitch:{random:['H'],seed:4}},0),/ドイツ音名/);
+  const s = {...defaults,bpm:240,countIn:2,change:'beat',guide:false,selected:patterns,stageRepeats:9999,
+    sequence:Array(40).fill('KKKK'),pitch:{random:concertNames},limit:{seconds:9999},rest:{every:9999,bars:9999},
+    ramp:{target:240,step:200,every:9999,finish:false}};
+  const task = {v:1,f:'tonguing',m:'conditions',n:1,t:3,s:sharedSettings(s)};
+  assert.ok(Buffer.from(JSON.stringify(task)).toString('base64url').length <= 1120);
+  assert.deepEqual(expandSettings(task.s),s);
+});
+
+test('remaining time follows the output clock through rests and any earlier tempo finish', () => {
+  const timed = {...defaults,bpm:120,countIn:1,limit:{seconds:180},rest:{every:2,bars:1},
+    ramp:{every:2,target:160,step:40,finish:false}};
+  const plan = prepare(timed,55);
+  assert.equal(plan.end,182);
+  for (const [at,left] of [[-1,180],[1.99,180],[2,180],[2.99,180],[3,179],[6,176],[7,175],[181.99,1],[182,0]]) {
+    assert.equal(plan.read(at).remaining,left);
+  }
+  const short = prepare({...timed,ramp:{...timed.ramp,finish:true}},55);
+  assert.equal(short.end,10.5);
+  assert.equal(short.read(-1).remaining,9);
+  assert.equal(short.read(short.end).remaining,0);
+  assert.equal(prepare(defaults,0).read(0).remaining,null);
+  assert.equal(prepare({...defaults,limit:{bars:2}},0).read(0).remaining,null);
+});
+
 test('unlimited practice continues at the target and recovers the same preview after a long pause', () => {
   const plan = planPractice(drill,{bpm:60,ramp:{every:1,target:240,step:1,finish:false}});
   assert.equal(plan.end,Infinity);

@@ -165,9 +165,11 @@ def check(page, smoke):
         page.locator("#homeToggle").click()
         open_tonguing(page)
         assert page.locator("[data-t=patterns] button").count() == 30
+        page.locator("[data-t=countIn]").select_option("0")
+        for _ in range(4):
+            page.locator("[data-t=next]").click()
         lanes = page.locator(".tonguing-lane")
         assert "第1小節" in lanes.first.inner_text() and "第2小節" in lanes.last.inner_text()
-        page.locator("[data-t=countIn]").select_option("0")
         page.evaluate("clicks.length=0")
         page.locator("[data-t=start]").click()
         lanes.first.locator(".tonguing-guide").wait_for(state="visible")
