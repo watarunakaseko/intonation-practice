@@ -16,6 +16,20 @@ export const patterns = Object.freeze([1,2,3,4].flatMap(length =>
   Array.from({length:2 ** length}, (_,i) =>
     i.toString(2).padStart(length,'0').replaceAll('0','T').replaceAll('1','K'))));
 
+// The original 30 ids and the order below are also v1 classroom codes.
+// Only the tile ids live here. Read timing and engraving from the app's
+// Dorico data, never from the image anchors or the number of letters.
+export const mixedGroups = ['m20-0-3','m21-0-3','m22-0-3','m15-0-2','m16-0-2'].map(tile => {
+  const [source,,count] = tile.slice(1).split('-');
+  const ids = patterns.filter(p => p.length === Number(count)).map(p => source + '-' + p);
+  return {tile,ids};
+});
+const mixedTiles = new Map(mixedGroups.flatMap(({tile,ids}) => ids.map(id => [id,tile])));
+export const allPatterns = Object.freeze([...patterns,...mixedTiles.keys()]);
+export const letters = id => id.split('-').at(-1);
+export const rhythmName = events => events.map(e =>
+  (e.dot ? '付点' : '') + (e.typ === '16th' ? '十六分' : '八分')).join('＋');
+
 export const presets = {
   single: ['T','TT','TTT','TTTT'],
   double: ['TK','KT','TKTK','KTKT'],
@@ -26,10 +40,11 @@ export const presets = {
   none: []
 };
 
-function checkPatterns(list) {
+function checkPatterns(list,compound) {
   if (!Array.isArray(list) || !list.length) throw Error('T・Kのパターンを1つ以上選んでください。');
   for (const pattern of list) {
-    if (!patterns.includes(pattern)) throw Error('T・Kの組み合わせを確認してください。');
+    if (compound && mixedTiles.has(pattern)) throw Error('混合音価は2/4・3/4・4/4で選んでください。');
+    if (!allPatterns.includes(pattern)) throw Error('T・Kの組み合わせを確認してください。');
   }
 }
 
@@ -46,12 +61,12 @@ function shuffled(pool, seed, round) {
   return result;
 }
 
-function orderPatterns({selected, order = 'fixed', sequence = selected, stageRepeats = 1}, seed) {
-  checkPatterns(selected);
+function orderPatterns({selected, order = 'fixed', sequence = selected, stageRepeats = 1}, seed, compound) {
+  checkPatterns(selected,compound);
   const pool = [...new Set(selected)];
   if (order === 'fixed') return () => pool[0];
   if (order === 'sequence') {
-    checkPatterns(sequence);
+    checkPatterns(sequence,compound);
     const steps = [...sequence];
     if (steps.some(p => !pool.includes(p))) throw Error('順序には選択中のパターンだけを指定してください。');
     return i => steps[i % steps.length];
@@ -59,7 +74,7 @@ function orderPatterns({selected, order = 'fixed', sequence = selected, stageRep
   if (order === 'progressive') {
     if (!Number.isSafeInteger(stageRepeats) || stageRepeats < 1) throw Error('段階ごとの反復回数を確認してください。');
     const kCount = p => p.split('K').length - 1;
-    pool.sort((a,b) => a.length - b.length || kCount(a) - kCount(b));
+    pool.sort((a,b) => letters(a).length - letters(b).length || kCount(a) - kCount(b));
     return i => pool[Math.floor(i / stageRepeats) % pool.length];
   }
   if (order === 'random') {
@@ -83,10 +98,10 @@ function orderPatterns({selected, order = 'fixed', sequence = selected, stageRep
 
 // Each mark string describes one beat. "." normal, "-" rest, ">" accent.
 // Offsets are fractions of the entire bar, also used for guide positioning.
-export function createDrill(settings, seed) {
+export function createDrill(settings, seed, tiles) {
   const {meter = '4/4', change = 'bar', marks = []} = settings;
   const info = meterInfo(meter);
-  const pick = orderPatterns(settings,seed);
+  const pick = orderPatterns(settings,seed,info.meter === 6);
   if (!['bar','beat'].includes(change)) throw Error('小節ごと、または拍ごとを選んでください。');
   if (!Array.isArray(marks) || marks.length > info.beats ||
       [...marks].some(m => typeof m !== 'string' || !/^[.>\-]{0,4}$/.test(m))) {
@@ -97,14 +112,17 @@ export function createDrill(settings, seed) {
     if (!Number.isSafeInteger(index) || index < 0) throw Error('小節番号を確認してください。');
     return Array.from({length:info.beats}, (_,beat) => {
       const pattern = pick(change === 'bar' ? index : index * info.beats + beat);
-      const entries = [...pattern].map((letter,slot) => {
+      const tile = mixedTiles.get(pattern);
+      const events = tile && tiles[tile].events;
+      const symbols = letters(pattern);
+      const entries = [...symbols].map((letter,slot) => {
         const mark = beatMarks[beat]?.[slot];
         return {
           symbol:mark === '-' ? '休' : letter, accent:mark === '>',
-          offset:(beat + slot / pattern.length) / info.beats
+          offset:(beat + (events ? events[slot].q : slot / symbols.length)) / info.beats
         };
       });
-      return {pattern, entries};
+      return events ? {pattern,entries,events} : {pattern,entries};
     });
   }
   return {info,measure};

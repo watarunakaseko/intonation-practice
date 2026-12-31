@@ -21,17 +21,17 @@ async function openReading(browser) {
       contentType:file.endsWith('.css') ? 'text/css' : 'application/javascript'});
   });
   await page.goto('http://localhost/');
-  await page.evaluate(async () => {
+  await page.evaluate(async tiles => {
     const {createDrill} = await import('./patterns.mjs');
     const {planPractice} = await import('./practice.mjs');
     const {mountReading} = await import('./reading.mjs');
     const paint = mountReading(document.querySelector('main'));
     window.prepare = (settings,options) => {
-      const plan = planPractice(createDrill(settings,31415),options);
+      const plan = planPractice(createDrill(settings,31415,tiles),options);
       window.draw = (time,show = true,score = false) => paint(plan.read(time),show,score);
       draw(-1);
     };
-  });
+  },require('./test-tiles.cjs'));
   return {page,errors};
 }
 
@@ -200,5 +200,74 @@ test('two fixed lanes and a single moving guide at phone, tablet and presentatio
   assert.equal(result.visible,3);
   assert.equal(result.cut,true);
   assert.match(result.hint,/大きな2拍.*八分音符3つ/);
+  assert.deepEqual(errors,[]);
+});
+
+test('mixed onsets, dots, beams, hooks and isolated flags survive rests and cutoffs', async t => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
+  t.after(() => browser.close());
+  const {page,errors} = await openReading(browser);
+  await page.setViewportSize({width:320,height:568});
+  await page.evaluate(async () => {
+    const {mixedGroups} = await import('./patterns.mjs');
+    const check = (ok,label) => { if (!ok) throw Error(label); };
+    const upper = document.querySelector('.tonguing-lane');
+    const all = (selector,root=upper) => [...root.querySelectorAll('.tonguing-'+selector)];
+    const mid = node => { const r = node.getBoundingClientRect(); return r.x + r.width/2; };
+    const units = {20:[2,1,1],21:[1,1,2],22:[1,2,1],15:[3,1],16:[1,3]};
+    for (const {ids} of mixedGroups) {
+      const [source] = ids[0].split('-'), lengths = units[source];
+      const n = lengths.length;
+      for (const id of ids) {
+        prepare({selected:[id]},{bpm:120});
+        draw(0,true,true);
+        check(!all('tuplet').length && !all('flag').length,id+' not tuplets');
+        const glyphs = all('glyph'), marks = all('mark');
+        check(glyphs.length === n*4 && marks.length === n*4,id+' count');
+        for (let i=0; i<glyphs.length; i++) {
+          const slot = i%n, time = Math.floor(i/n)*.5 + lengths.slice(0,slot).reduce((a,b)=>a+b,0)/8;
+          draw(time,true,true);
+          const line = mid(all('guide')[0]);
+          check(Math.abs(line-mid(glyphs[i].querySelector('ellipse')))<.1 &&
+            Math.abs(line-mid(marks[i]))<.1 && marks[i].textContent===id.split('-')[1][slot],id+' at '+time);
+          check(!!glyphs[i].querySelector('circle') === (lengths[slot] === 3),id+' dot');
+        }
+      }
+      // A rest may split the secondary beam into a hook, or leave a
+      // sixteenth ungrouped with two flags. Cover every subset of rests.
+      for (let mask=0; mask<2**n; mask++) {
+        const marks = lengths.map((_,j) => mask & 1<<j ? '-' : '>').join('');
+        prepare({selected:[ids[0]],marks:[marks]},{bpm:120});
+        draw(0,true,true);
+        const group = all('group')[0], glyphs = all('glyph',group);
+        const beams = all('beam.is-secondary',group);
+        const sounded = j => marks[j] === '>';
+        let secondary = 0;
+        for (const [i,glyph] of glyphs.entries()) {
+          const label = source+' '+marks+' '+i;
+          const left = sounded(i-1), right = sounded(i+1);
+          const flags = lengths[i] === 1 ? 2 : 1;
+          check(!!glyph.querySelector('circle') === (lengths[i] === 3),label+' dot');
+          check(all('accent',glyph).length === +sounded(i),label+' accent');
+          check(all('rest',glyph).length === (sounded(i) ? 0 : flags),label+' rest');
+          check(all('flag',glyph).length === (sounded(i) && !left && !right ? flags : 0),label+' flag');
+          if (!sounded(i) || flags === 1 || !(left || right) || (left && lengths[i-1] === 1)) continue;
+          const line = beams[secondary++];
+          check(line && line.style.left === glyph.style.left,label+' start');
+          if (right && lengths[i+1] === 1) {
+            check(Math.abs(line.getBoundingClientRect().width-(mid(glyphs[i+1])-mid(glyph)))<.1,label+' double');
+          } else {
+            check(line.classList.contains(left ? 'is-backward' : 'is-forward'),label+' hook');
+          }
+        }
+        check(secondary === beams.length,source+' stray beam '+marks);
+      }
+    }
+    prepare({selected:['20-TKT']},{bpm:45,limit:{seconds:1}});
+    draw(.99,true,true);
+    check(all('glyph').length === 2 && all('beam.is-backward').length === 1,'cut before final sixteenth');
+    draw(1,true,true);
+    check(all('guide')[0].hidden && !all('tuplet').length,'end');
+  });
   assert.deepEqual(errors,[]);
 });

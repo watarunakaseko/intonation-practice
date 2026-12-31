@@ -96,6 +96,8 @@
 #tonguingPanel .tk-patterns strong { font-size: .9rem; grid-column: 1 / -1; }
 #tonguingPanel .tk-patterns button { padding: 4px 0; font-family: Arial,sans-serif; }
 #tonguingPanel button[aria-pressed=true] { border: 2px solid #123878; text-decoration: underline; text-underline-offset: 3px; }
+#tonguingPanel [data-t=sequenceTools] label { min-width: 0; max-width: 100%; }
+#tonguingPanel [data-t=sequenceItem] { min-width: 0; text-align: left; }
 #tonguingPanel .tk-sequence { display: flex; }
 #tonguingPanel .tk-pitch .tk-sequence { width: 100%; }
 #tonguingPanel .tk-sequence input { flex: 1 1 12em; text-align: left; }

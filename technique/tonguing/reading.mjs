@@ -1,3 +1,5 @@
+import {rhythmName} from './patterns.mjs';
+
 function element(parent, tag, name, text = '') {
   const child = document.createElement(tag);
   child.className = 'tonguing-' + name;
@@ -51,12 +53,12 @@ function glyph(group, entry, flags, dotted) {
   if (dotted) svg(art,'circle',{cx:11,cy:51,r:2});
 }
 
-function notation(group, {pattern,entries}, compound) {
+function notation(group, {pattern,entries,events}, compound) {
   // Use the original division even if a time limit removed the last attacks.
   // One dotted quarter in 6/8 is 3 eighths, 2:3 eighths or 4:3 eighths.
-  const n = pattern.length;
+  const n = events?.length ?? pattern.length;
   const flags = n === 1 ? 0 : n === 4 && !compound ? 2 : 1;
-  const tuplet = compound ? n === 2 || n === 4 : n === 3;
+  const tuplet = !events && (compound ? n === 2 || n === 4 : n === 3);
   const span = (name,first,last) => {
     const line = position(element(group,'span',name),first.offset);
     line.style.width = (last.offset-first.offset)*100 + '%';
@@ -74,8 +76,26 @@ function notation(group, {pattern,entries}, compound) {
     if (beamed) {
       const beam = span('beam',entries[i],entries[end-1]);
       if (flags === 2) beam.classList.add('is-double');
+      // Secondary beams never cross a rest or point outside the surviving
+      // group. A lone sixteenth beside an eighth keeps an inward hook.
+      if (events) for (let j=i; j<end; j++) {
+        const secondary = events[j].beam[1];
+        if (!secondary) continue;
+        if (secondary === 'begin' && j+1 < end) {
+          span('beam',entries[j],entries[j+1]).classList.add('is-secondary');
+        } else if (secondary !== 'end' || j === i) {
+          const backward = secondary === 'backward hook' || j === end-1;
+          const hook = span('beam',entries[j],entries[j]);
+          hook.classList.add('is-secondary',backward ? 'is-backward' : 'is-forward');
+          const neighbor = entries[backward ? j-1 : j+1];
+          hook.style.width = 'min(.68em,' + Math.abs(neighbor.offset-entries[j].offset)*40 + '%)';
+        }
+      }
     }
-    for (; i<end; i++) glyph(group,entries[i],beamed ? 0 : flags,compound && n === 1);
+    for (; i<end; i++) {
+      const note = events?.[i];
+      glyph(group,entries[i],beamed ? 0 : note?.beam.length ?? flags,note ? note.dot : compound && n === 1);
+    }
   }
   if (tuplet) {
     const label = span('tuplet',entries[0],entries.at(-1));
@@ -133,7 +153,8 @@ function makeLane(parent) {
         if (accent && !score) element(mark,'span','accent','>');
         return (accent ? 'アクセント ' : '') + (symbol === '休' ? '休符' : symbol);
       });
-      group.setAttribute('aria-label', (beat+1) + '拍目 ' + info.divisions[pattern.length-1] + '、' + names.join('、'));
+      const name = part.events ? rhythmName(part.events) : info.divisions[pattern.length-1];
+      group.setAttribute('aria-label', (beat+1) + '拍目 ' + name + '、' + names.join('、'));
     });
   }
 
