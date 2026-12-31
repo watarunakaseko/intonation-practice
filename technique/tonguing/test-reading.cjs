@@ -28,12 +28,79 @@ async function openReading(browser) {
     const paint = mountReading(document.querySelector('main'));
     window.prepare = (settings,options) => {
       const plan = planPractice(createDrill(settings,31415),options);
-      window.draw = (time,show = true) => paint(plan.read(time),show);
+      window.draw = (time,show = true,score = false) => paint(plan.read(time),show,score);
       draw(-1);
     };
   });
   return {page,errors};
 }
+
+test('rhythm notation and the moving guide share every onset in 30 patterns and four meters', async t => {
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM});
+  t.after(() => browser.close());
+  const {page,errors} = await openReading(browser);
+  await page.setViewportSize({width:320,height:568});
+  await page.evaluate(async () => {
+    const {patterns} = await import('./patterns.mjs');
+    const [upper,next] = document.querySelectorAll('.tonguing-lane');
+    const all = (s,root=upper) => [...root.querySelectorAll('.tonguing-' + s)];
+    const mid = el => el.getBoundingClientRect().x + el.getBoundingClientRect().width/2;
+    const check = (ok,name) => { if (!ok) throw Error(name); };
+    const checkAt = (time,i,symbol) => {
+      draw(time,true,true);
+      const mark = all('mark')[i], glyph = all('glyph')[i], guide = all('guide')[0];
+      const head = glyph.querySelector('ellipse');
+      check(!guide.hidden && mark.textContent === symbol,'symbol ' + i);
+      check(Boolean(head) === (symbol !== '休'),'note vs rest ' + i);
+      check(Math.abs(mid(guide)-mid(mark))<.1 && Math.abs(mid(guide)-mid(head || glyph))<.1,'alignment ' + time);
+    };
+    for (const meter of ['2/4','3/4','4/4','6/8']) {
+      const compound = meter === '6/8', beats = compound ? 2 : Number(meter[0]);
+      prepare({meter,selected:patterns,order:'sequence'},{bpm:120});
+      for (const [bar,pattern] of patterns.entries()) {
+        const n = pattern.length;
+        const unit = compound ? 1.5 : .5;
+        const start = bar * beats * unit;
+        draw(start,true,true);
+        const expected = compound ? [0,2,0,4][n-1] : [0,0,3,0][n-1];
+        check(all('glyph').length === n*beats,'count ' + pattern);
+        check(all('glyph circle').length === (compound && n === 1 ? beats : 0),'dots');
+        check(all('beam').length === (n === 1 ? 0 : beats),'beam groups');
+        check(all('beam.is-double').length === (!compound && n === 4 ? beats : 0),'secondary beams');
+        check(all('flag').length === 0,'stray flag');
+        check(all('number').map(e=>e.textContent).join('') === (expected ? String(expected).repeat(beats) : ''),'tuplet');
+        for (let i=0; i<beats*n; i++) checkAt(start + i*unit/n,i,pattern[i%n]);
+      }
+    }
+    prepare({meter:'6/8',selected:['TK','KTKT'],order:'sequence',change:'beat',marks:['>-','.-.>']},
+      {bpm:120,countIn:0,pitch:['B','H','Es'],rest:{every:2,bars:1}});
+    [0,.750,1.500,1.875,2.250,2.625].forEach((time,i) => checkAt(time,i,'T休K休KT'[i]));
+    check(all('tuplet.has-rest').length === 2 && all('number').map(e=>e.textContent).join() === '2,4','brackets');
+    check(all('accent').length === 2 && all('flag').length === 2 && all('beam').length === 1,'rests, flags and accents');
+    const names = () => [upper,next].map(lane=>all('pitch',lane)[0].textContent).join('/');
+    check(names() === 'B/H','first pitch');
+    checkAt(3,0,'T');
+    check(names() === 'H/' && !all('glyph',next).length,'rest follows H');
+    draw(6,true,true);
+    check(names() === '/Es' && !all('glyph').length && all('glyph',next).length === 6,'rest previews Es');
+    draw(9,true,true);
+    check(names() === 'Es/B','next pitch after rest');
+    draw(9.75);
+    check(!all('glyph').length && all('mark').length === 6,'text only');
+    checkAt(9.75,1,'休');
+    draw(9.75,false,true);
+    check(all('guide')[0].hidden,'hide guide during notation');
+    prepare({selected:['TKTK','TKT'],change:'beat',order:'sequence',marks:['>.-.','.-..']},
+      {bpm:90,limit:{seconds:1}});
+    draw(.95,true,true);
+    check(all('glyph').length === 6 && all('glyph .tonguing-rest').length === 3,'partial bar and rests');
+    check(all('beam.is-double').length === 1 && all('flag').length === 3,'isolated sixteenth and triplet');
+    check(all('tuplet.is-cut')[0].textContent === '3' && all('cut').length === 1,'preserve cut triplet');
+    draw(1,true,true);
+    check(all('guide')[0].hidden && !all('glyph',next).length,'stop at deadline');
+  });
+  assert.deepEqual(errors,[]);
+});
 
 test('two fixed lanes and a single moving guide at phone, tablet and presentation sizes', async t => {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM});

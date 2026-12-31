@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {patterns, presets, createDrill, meterInfo} from './patterns.mjs';
 import {planPractice} from './practice.mjs';
+import {defaults,prepare as prepareSettings,sharedSettings,expandSettings} from './settings.mjs';
 import '../../audio/metronome.js'; // Pure grid math only, no audio engine.
 
 const grid = globalThis.UTMetronome;
+const concertNames = 'A Ais As B C Ces Cis D Des Dis E Eis Es F Fes Fis G Ges Gis H His'.split(' ');
+const prepare = (s,seed) => prepareSettings(s,seed,concertNames);
 const meters = ['2/4','3/4','4/4','6/8'];
 const close = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, a + ' ≠ ' + b);
 const drill = createDrill({selected:['T','K','TK','KT'],order:'sequence'});
@@ -162,6 +165,52 @@ test('rest and tempo change share a boundary, unwind the count-in once and stop 
   assert.equal(early.changes.length,0);
   const same = planPractice(drill,{bpm:95,ramp});
   close(same.end,480/95);
+});
+
+test('concert spelling follows played bars through count-in, rests, ramp, looping and a partial last bar', () => {
+  const s = {...defaults,meter:'6/8',marks:['....','....'],countIn:2,bpm:120,pitch:['B','H','Es'],
+    rest:{every:2,bars:1},ramp:{every:2,target:180,step:60,finish:false},limit:{seconds:11}};
+  const plan = prepare(s,0);
+  assert.equal(plan.begin,6);
+  assert.equal(plan.end,17);
+  for (const [at,phase,slot,number,upper,lower] of [
+    [-1,'ready',0,1,'B','H'],[0,'count',0,1,'B','H'],[5.99,'count',0,1,'B','H'],
+    [6,'play',0,1,'B','H'],[9,'play',1,2,'H',undefined],
+    [12,'rest',2,undefined,undefined,'Es'],[14,'play',3,3,'Es','B'],
+    [16,'play',4,4,'B',undefined],[17,'end',4,4,'B',undefined]
+  ]) {
+    const state = plan.read(at);
+    assert.deepEqual([state.phase,state.current.slot,state.current.number,state.current.pitch,state.next?.pitch],
+      [phase,slot,number,upper,lower]);
+  }
+  assert.equal(plan.read(16).current.fraction,.5);
+  assert.equal(plan.read(-1).current.pitch,'B');
+  for (const pitch of concertNames) {
+    const fixed = prepare({...s,pitch},0);
+    assert.equal(fixed.read(0).current.pitch,pitch);
+    assert.equal(fixed.read(12).current.pitch,undefined);
+    assert.equal(fixed.read(12).next.pitch,pitch);
+  }
+});
+
+test('legacy settings, optional German names and two independent 40-item sequences fit classroom v1', () => {
+  assert.equal(prepare(defaults,0).read(-1).current.pitch,undefined);
+  assert.deepEqual(sharedSettings(defaults),defaults);
+  for (const pitch of [false,null,1,'B♭','B4','Bb','',[],['C','B4'],['__proto__'],Array(41).fill('C')]) {
+    assert.throws(() => prepare({...defaults,pitch},0),/ドイツ音名/);
+  }
+  assert.throws(() => prepare({...defaults,record:true,pitch:'H'},0),/練習条件/);
+  const s = {...defaults,bpm:240,countIn:2,change:'beat',guide:false,selected:patterns,stageRepeats:9999,
+    sequence:Array(40).fill('KKKK'),pitch:Array(40).fill('Ges'),limit:{seconds:9999},rest:{every:9999,bars:9999},
+    ramp:{target:240,step:200,every:9999,finish:false}};
+  const task = {v:1,f:'tonguing',m:'conditions',n:1,t:0,s:sharedSettings(s)};
+  assert.ok(Buffer.from(JSON.stringify(task)).toString('base64url').length <= 1120);
+  assert.deepEqual(expandSettings(task.s),s);
+  assert.equal(prepare(expandSettings(task.s),0).read(-1).current.pitch,'Ges');
+  assert.deepEqual(expandSettings(sharedSettings({...s,sequence:patterns})).sequence,patterns);
+  for (const sequence of ['','u','0'.repeat(41),'?']) {
+    assert.throws(() => expandSettings({...task.s,sequence}),/指定する順序/);
+  }
 });
 
 test('a time limit excludes the count-in, includes rests and omits attacks at or beyond the deadline', () => {

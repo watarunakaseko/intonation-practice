@@ -27,6 +27,8 @@
 }
 .tonguing-lane + .tonguing-lane { margin-top: clamp(6px, 1.3cqw, 16px); }
 .tonguing-heading { background: #edf2f7; color: #35495f; }
+.tonguing-pitch:empty { display: none; }
+.tonguing-pitch { font: 700 1.25em/1 Arial,sans-serif; }
 .tonguing-lane.is-current { border-color: #0049d5; }
 .tonguing-lane.is-current .tonguing-heading { background: #e5efff; color: #123f87; }
 
@@ -38,12 +40,12 @@
   height: max(3.35em, calc(2.3em + 24px));
   font: 700 clamp(12px, 5.4cqw, 104px)/1 Arial, sans-serif;
 }
-.tonguing-mark, .tonguing-beat, .tonguing-guide, .tonguing-accent {
+.tonguing-mark, .tonguing-beat, .tonguing-guide, span.tonguing-accent, .tonguing-glyph {
   position: absolute;
   transform: translateX(-50%);
 }
 .tonguing-mark { top: 0.85em; }
-.tonguing-accent {
+span.tonguing-accent {
   top: -0.88em;
   left: 50%;
   font-size: 0.68em;
@@ -97,6 +99,74 @@
   font-size: clamp(12px, 2.2cqw, 24px);
   line-height: 1.5;
 }
+/* All x positions (including the guide) are fractions of the same track.
+   Scale notation vertically with the letters, never stretch a glyph. */
+.tonguing-reading.is-score .tonguing-track {
+  font-size: clamp(13px,min(5.4cqw,4.2dvh),32px);
+  height: calc(5.4em + max(19px, .9em));
+}
+.tonguing-staff {
+  position: absolute;
+  top: 2.4em;
+  height: .8em;
+  border-right: max(1px,.075em) solid;
+}
+.tonguing-staff.is-cut { border-right-style: dashed; }
+.tonguing-staff::before {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto -.55em;
+  border-top: max(1px,.045em) solid #697c8d;
+}
+.tonguing-glyph {
+  top: 0;
+  width: 1.6em;
+  height: 4em;
+  fill: currentColor;
+}
+.tonguing-beam {
+  position: absolute;
+  top: 1.15em;
+  margin-left: .28em;
+  border-top: .22em solid;
+}
+.tonguing-beam.is-double {
+  height: .6em;
+  border-bottom: .22em solid;
+}
+.tonguing-tuplet {
+  position: absolute;
+  top: .1em;
+  margin-left: .28em;
+  display: flex;
+  justify-content: center;
+  font-style: italic;
+}
+.tonguing-tuplet.has-rest, .tonguing-tuplet.is-cut { margin-left: 0; }
+.tonguing-tuplet.has-rest::before, .tonguing-tuplet.is-cut::before {
+  content: "";
+  position: absolute;
+  inset: .45em -.18em auto;
+  height: .32em;
+  border: max(1px,.07em) solid;
+  border-bottom: 0;
+}
+.tonguing-tuplet.is-cut::before { border-right: 0; }
+.tonguing-number { position: relative; background: white; padding: 0 .15em; }
+.is-score .tonguing-mark { top: 3.95em; }
+.is-score .tonguing-rail, .is-score .tonguing-guide { top: 5.35em; }
+.is-score .tonguing-guide::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 4.3em;
+  width: max(2px,.1em);
+  background: inherit;
+  opacity: .72;
+}
+.is-score .tonguing-message { padding-top: 2.9em; }
 @media (orientation: landscape) and (max-height: 520px) {
   .tonguing-track { font-size: clamp(12px, min(5.4cqw, 7.5vh), 34px); }
   .tonguing-summary, .tonguing-heading { padding-block: 0; font-size: 14px; }
