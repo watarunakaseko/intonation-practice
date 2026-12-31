@@ -1,5 +1,5 @@
-import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, writtenFor, pitches, validate, practice, cueScheduler} from './practice.mjs?v=224';
-import {reviews,segments} from './review.mjs?v=224';
+import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler} from './practice.mjs?v=225';
+import {reviews,segments} from './review.mjs?v=225';
 
 const key='longtone-settings-v1';
 const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認と開始'];
@@ -45,21 +45,30 @@ export function mount(host,api) {
         ${button('preset','基本のB　半音階往復・8拍＋4拍休息・BPM 60')}
         ${button('reuse','前回の設定を確認する')}
       </section>
-      <section>
+      <section class="lt-range">
         ${choose('type','音列')}${choose('root','実音の主音')}${choose('direction','進み方')}
+        <p data-l="rangeError" role="alert"></p>
+        <div data-l="scale" hidden>
+          <strong data-l="ends" aria-live="polite"></strong>
+          <div data-l="score"></div>
+        </div>
         <div data-l="picker">
+          <div class="lt-row" data-l="rangeMode" hidden>
+            <strong data-l="rangeLabel"></strong>${button('tonic','主音から1オクターブに戻す')}
+          </div>
           <p data-l="hint"></p>
           <div class="lt-bounds" aria-live="polite">${button('low','最低音')}${button('high','最高音')}</div>
-          <div class="lt-row lt-register">${button('lower','◀')}${choose('octave','表示する音域')}${button('higher','▶')}</div>
-          <div data-l="acc"></div>
-          <div data-l="grid" class="staff-grid"></div>
+          <div data-l="editor">
+            <div class="lt-row lt-register">${button('lower','◀')}${choose('octave','表示する音域')}${button('higher','▶')}</div>
+            <div data-l="acc"></div>
+            <div data-l="grid" class="staff-grid"></div>
+          </div>
         </div>
         <div data-l="custom">
           <div class="lt-row">${choose('name','実音')}${choose('register','オクターブ')}${button('add','追加')}</div>
           <p data-l="pool"></p>${button('undo','最後を取り消す')}${button('clear','全て外す')}
         </div>
         <p>実音の B はシ♭、H はシ。中央のドは C4 です。</p>
-        <p data-l="rangeError" role="alert"></p>
         <details><summary>音列を確かめる</summary><p data-l="preview"></p></details>
       </section>
       <section>
@@ -88,6 +97,7 @@ export function mount(host,api) {
       </section>
       <section>
         <div data-l="summary"></div>
+        <p data-l="playedEnds" hidden></p>
         <details><summary>音列と表示を確かめる</summary><p data-l="all"></p></details>
       </section>
       <div class="lt-row lt-actions">${button('prev','戻る')}${button('next','次へ')}</div>
@@ -144,7 +154,7 @@ export function mount(host,api) {
   const solo=()=>field('mode')==='solo';
   const rests=()=>field('restOn')==='yes';
   let notes=[],step,settings,plan,previous,shared=false,dirty=false;
-  let bounds,inst,side=0,acc=2,renderRange;
+  let bounds,inst,side=0,acc=2,renderRange,autoRange,anchor;
   const displayed=new Map();
   let running=false,finishing=false,request,take,completed,generation=0;
   let record='off',hz;
@@ -158,7 +168,7 @@ export function mount(host,api) {
   };
   const instrument=()=>solo()?field('instrument'):'C';
   const fields=['mode','instrument','type','direction','bpm','meter','countIn','hold','rest','dynamic','limit','rounds','seconds','guide'];
-  function fill(input) {
+  function fill(input,automatic=false) {
     const s=validate(input,music);
     for(const k of fields)get(k).value=s[k];
     get('clef').value=s.clef;
@@ -174,6 +184,8 @@ export function mount(host,api) {
       bounds=[sorted[0],sorted.at(-1)].map(p=>music.staffFromPitch(p.note,s.clef));
     }
     if(bounds.length===1)bounds.push(bounds[0]);
+    autoRange=automatic;
+    anchor=null;
     const oct=music.concert(bounds[0],inst).oct;
     get('register').value=Math.max(1,Math.min(7,oct));
     volume();
@@ -194,6 +206,7 @@ export function mount(host,api) {
   }
   function focusBound(index) {
     side=index;
+    if(side===null)return renderPicker();
     const note=bounds[side];
     acc=note.col;
     const shift=music.instruments[inst].shift;
@@ -205,20 +218,28 @@ export function mount(host,api) {
     octave.value=note.oct;
     renderPicker();
   }
-  function renderPicker() {
-    const single=field('type')==='single';
-    put('hint',(solo()?'記譜音':'実音')+'の五線譜で'+(single?'繰り返す音':'最低音・最高音を切り替えて、それぞれの音')+'をタップします。');
+  function renderPicker(s=read(true)) {
+    const single=s.type==='single',scale=keyed(s.type);
+    get('rangeMode').hidden=!scale;
+    get('tonic').hidden=autoRange;
+    put('rangeLabel',autoRange?'音域　主音から1オクターブ（自動）':'音域　指定した範囲を維持');
+    put('hint',scale?'最低音・最高音をタップして変更。音階にない音も選べます。':
+      (solo()?'記譜音':'実音')+'の五線譜で'+(single?'繰り返す音':'最低音・最高音を切り替えて、それぞれの音')+'をタップします。');
     get('high').hidden=single;
-    const visible=single?[bounds[0]]:bounds;
-    visible.forEach((n,i)=>{
+    const selected=endpoints(s,music),visible=selected.map(p=>p.note);
+    selected.forEach(({note:n,actual},i)=>{
       const el=get(i?'high':'low'),active=side===i;
       const name=(single?'演奏音':i?'最高音':'最低音')+(active?' ✓':'');
-      const label=(solo()?n.italian+n.oct+' ・ ':'')+'実音 '+music.concert(n,inst).label;
+      const label=(solo()?n.italian+n.oct+' ・ ':'')+'実音 '+actual.label;
       const text=document.createElement('span');
       text.append(name,document.createElement('br'),label);
       el.replaceChildren(music.staffPitchArt(n,n.clef,visible,name),text);
       el.setAttribute('aria-pressed',String(active));
+      if(scale)el.setAttribute('aria-expanded',String(active));
+      else el.removeAttribute('aria-expanded');
     });
+    get('editor').hidden=side===null;
+    if(side===null)return;
     const octave=get('octave');
     get('lower').disabled=octave.selectedIndex===0;
     get('higher').disabled=octave.selectedIndex===octave.length-1;
@@ -229,6 +250,7 @@ export function mount(host,api) {
     grid.dataset.page=key;
     music.staffNoteGrid(grid,field('clef'),+octave.value,acc,inst,lang,n=>{
       bounds[side]=n;
+      autoRange=false;
       changed();
     },true);
     markSelection();
@@ -240,17 +262,59 @@ export function mount(host,api) {
       b.setAttribute('aria-pressed',String(selected));
     }
   }
-  get('low').onclick=()=>focusBound(0);
-  get('high').onclick=()=>focusBound(1);
+  const toggleBound=i=>focusBound(keyed(field('type')) && side===i?null:i);
+  get('low').onclick=()=>toggleBound(0);
+  get('high').onclick=()=>toggleBound(1);
+  get('tonic').onclick=()=>{
+    anchor=music.concert(bounds[0],inst).midi;
+    autoRange=true;
+    bounds=tonicBounds(read(true),music,anchor);
+    focusBound(null);
+    changed();
+  };
   get('lower').onclick=()=>{get('octave').selectedIndex--;renderPicker()};
   get('higher').onclick=()=>{get('octave').selectedIndex++;renderPicker()};
   accidentals.onclick=e=>{
     const b=e.target.closest('button[data-acc]');
     if(b){acc=+b.dataset.acc;renderPicker()}
   };
+  const nameOf=(s,n)=>s.mode==='solo'?n.written+'（'+n.concert+'）':n.concert;
+  const endsOf=(s,first,last)=>'最初 '+nameOf(s,first)+' ／ 最後 '+nameOf(s,last);
   function preview(s,items) {
     const label=s.type==='random'?'抽選候補　':'';
-    return label+items.map(n=>s.mode==='solo'?n.written+'（'+n.concert+'）':n.concert).join(s.type==='random'?'、':' → ');
+    return label+items.map(n=>nameOf(s,n)).join(s.type==='random'?'、':' → ');
+  }
+  function score(s,items) {
+    const box=get('score');
+    box.replaceChildren();
+    get('scale').hidden=!items.length;
+    if(!items.length)return;
+    put('ends','1回分　'+endsOf(s,items[0],items.at(-1)));
+    for(const down of [false,true]){
+      const leg=items.filter(p=>p.note.descending===down);
+      if(!leg.length){
+        if(down && s.direction==='both'){
+          const message=document.createElement('p');
+          message.textContent='下行する音はありません。頂点は1回だけ演奏します。';
+          box.append(message);
+        }
+        continue;
+      }
+      const part=document.createElement('div');
+      const title=document.createElement('div');
+      title.textContent=(down?'下行':'上行')+(s.type==='melodic'?(down?'（自然的短音階）':'（第6・7音を上げる）'):'');
+      const basis=document.createElement('span');
+      basis.textContent=solo()?'記譜音 / 実音':'実音';
+      title.append(basis);part.append(title);box.append(part);
+      part.append(music.staffSeriesArt(leg,s.clef,solo()?'both':'concert',title.textContent,s.type));
+    }
+    // Keep long double-accidental names inside their note columns.
+    const wide=[...box.querySelectorAll('text')].filter(t=>t.getComputedTextLength()>48);
+    for(const label of wide){
+      label.setAttribute('lengthAdjust','spacingAndGlyphs');
+      label.setAttribute('textLength','48');
+    }
+    box.scrollTop=0;
   }
   function refresh() {
     const s=read(step===2);
@@ -262,9 +326,12 @@ export function mount(host,api) {
     put('pool',notes.length?notes.join(s.type==='random'?'、':' → '):'演奏する音を追加します（40音まで）。');
     get('add').disabled=notes.length>=40;
     if(step===2) {
-      if(!custom(s.type))renderPicker();
-      try { put('preview',preview(s,pitches(s,music)));put('rangeError','') }
-      catch(e) { put('preview','');put('rangeError',e.message) }
+      if(!custom(s.type))renderPicker(s);
+      let items=[];
+      try { items=pitches(s,music);put('rangeError','') }
+      catch(e) { put('rangeError',e.message) }
+      put('preview',items.length?preview(s,items):'');
+      score(s,keyed(s.type)?items:[]);
     }
     put('unit',s.meter==='6/8'?'八分音符が1拍です。毎拍鳴らすには八分の音量を上げてください。':'四分音符が1拍です。');
     show('rest',rests());
@@ -305,6 +372,12 @@ export function mount(host,api) {
       get('summary').replaceChildren();
       details.forEach((text,i)=>api.learning.button(get('summary'),text,()=>navigate(i+1)).title=titles[i]+'を変更');
       put('all',preview(settings,plan.series));
+      get('playedEnds').hidden=!keyed(settings.type);
+      if(keyed(settings.type)){
+        const timed=settings.limit==='time';
+        const last=timed?plan.read(plan.end-1e-6).i:plan.series.length-1;
+        put('playedEnds',(timed?'指定時間内':'1回分')+'　'+endsOf(settings,plan.pitch(0),plan.pitch(last)));
+      }
       put('start',record==='off'?'▶ 開始':'● 録音して開始');
       if(record!=='off' && settings.guide==='through') put('error',mixWarning);
       const width=Math.max(...plan.series.map(n=>settings.mode==='group'?n.concert.length*.74:Math.max(n.written.length,n.concert.length*.52)));
@@ -316,7 +389,7 @@ export function mount(host,api) {
       review.pause();
     }
     step=n;
-    if(n===2 && !custom(field('type')))focusBound(0);
+    if(n===2 && !custom(field('type')))focusBound(keyed(field('type'))?null:0);
     pages.forEach((p,i)=>p.hidden=i+1!==n);
     put('title','①②③④⑤⑥⑦'[n-1]+' '+(n===6&&!solo()?'基準音':titles[n-1]));
     host.querySelectorAll('.lt-steps i').forEach((el,i)=>el.classList.toggle('lt-past',i<n));
@@ -334,20 +407,33 @@ export function mount(host,api) {
       previous=saved;
     }catch{}
     shared=dirty=false;
-    fill(previous||preset);
+    fill(previous||preset,!previous);
   }
   function changed() { dirty=true;put('error','');refresh() }
   host.querySelector('.lt-setup').oninput=e=>{
     if(e.target===get('octave'))return renderPicker();
     if(e.target===get('type')) {
-      if(!custom(field('type')))focusBound(0);
-      options('root',list(roots(field('type'),music)));
+      const choices=roots(field('type'),music);
+      options('root',list(choices),choices.includes(field('root'))?field('root'):preset.root);
       if(field('type')==='random') notes=[...new Set(notes)];
+    }
+    if(e.target===get('type') || e.target===get('root')){
+      const type=field('type');
+      if(autoRange && keyed(type)){
+        // Keep the initial register near written middle C (C3 for bass
+        // clef). Do not let browsing keys walk the range up or down.
+        const center=(field('clef')==='bass'?48:60)+music.instruments[inst].shift;
+        bounds=tonicBounds(read(true),music,anchor??center);
+      }
+      if(!custom(type))focusBound(keyed(type)?null:0);
     }
     if(inst!==instrument()){
       const target=music.instruments[instrument()];
       get('clef').value=target.clef;
-      bounds=bounds.map(n=>writtenFor(music.concert(n,inst),target,target.clef,music));
+      if(autoRange && keyed(field('type'))){
+        const low=music.concert(bounds[0],inst).midi;
+        bounds=tonicBounds(read(true),music,low);
+      } else bounds=bounds.map(n=>writtenFor(music.concert(n,inst),target,target.clef,music));
       inst=instrument();
     } else if(e.target===get('clef')){
       bounds=bounds.map(n=>music.staffFromPitch(n,field('clef')));
@@ -364,7 +450,7 @@ export function mount(host,api) {
   get('undo').onclick=()=>{notes.pop();changed()};
   get('preset').onclick=()=>{
     const clef=field('clef');
-    fill({...preset,mode:field('mode'),instrument:field('instrument')});
+    fill({...preset,mode:field('mode'),instrument:field('instrument')},true);
     get('clef').value=clef;
     bounds=bounds.map(n=>music.staffFromPitch(n,clef));
     changed();navigate(2);

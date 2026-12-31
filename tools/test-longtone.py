@@ -313,6 +313,7 @@ def staff_range(browser):
     l('root').select_option('B')
     l('next').tap()
     assert '音階の音がありません' in l('rangeError').inner_text()
+    assert l('scale').is_hidden() and not l('score').locator('svg').count()
     l('type').select_option('chromatic')
     l('high').tap()
     l('acc').locator('[data-acc="3"]').tap()
@@ -369,6 +370,150 @@ def staff_range(browser):
     p.close()
 
 
+def score_labels(l):
+    return l('score').locator('svg g[role=img]').evaluate_all(
+        'nodes=>nodes.map(g=>Array.from(g.querySelectorAll("text"),t=>t.textContent))')
+
+
+def scales(browser):
+    p=open_page(browser)
+    l=item(p)
+    l('next').tap()
+    for kind, sixth, seventh in [('major','ラ4','シ4'),('natural','ラ♭4','シ♭4'),
+                                 ('harmonic','ラ♭4','シ4'),('melodic','ラ4','シ4')]:
+        l('type').select_option(kind)
+        assert l('root').input_value()=='B' and l('acc').is_hidden() and l('grid').is_hidden()
+        assert l('tonic').is_hidden()
+        for direction in ['up','down','both']:
+            l('direction').select_option(direction)
+            up=['ド4','レ4','ミ4' if kind=='major' else 'ミ♭4','ファ4','ソ4',sixth,seventh,'ド5']
+            down=up[::-1]
+            if kind=='melodic':
+                down[1:3]=['シ♭4','ラ♭4']
+            expected={'up':up,'down':down,'both':up+down[1:]}[direction]
+            pairs=score_labels(l)
+            assert [n[0] for n in pairs]==expected,(kind,direction,pairs)
+            assert l('preview').text_content()==' → '.join(f'{w}（{a}）' for w,a in pairs)
+            assert l('score').locator('svg').count()==(2 if direction=='both' else 1)
+            assert l('score').locator('g image').count()==sum('♭' in n for n in expected)
+    assert [n[1] for n in score_labels(l)]=='B3 C4 Des4 Es4 F4 G4 A4 B4 As4 Ges4 F4 Es4 Des4 C4 B3'.split()
+    assert l('score').locator('[data-degree]').count()==4
+    for width,height in SIZES:
+        p.set_viewport_size(dict(width=width,height=height))
+        assert p.evaluate('''()=>{
+          const box=document.querySelector('[data-l=score]');
+          return box.scrollWidth<=box.clientWidth+1 && document.querySelector('.app').scrollWidth<=innerWidth &&
+            (innerHeight<568 || box.querySelector('svg').getBoundingClientRect().bottom<=innerHeight);
+        }'''),(width,height)
+    p.set_viewport_size(dict(width=390,height=844))
+    l('type').select_option('major')
+    l('root').select_option('Fis')
+    assert score_labels(l)[0]==['ラ♭3','Fis3'] and 'Fis3' in l('low').inner_text()
+    l('root').select_option('Es')
+    assert score_labels(l)[0]==['ファ4','Es4'] and 'Es5' in l('high').inner_text()
+    l('high').tap()
+    l('octave').select_option('4')
+    l('grid').locator('button').nth(3).tap()
+    assert score_labels(l)==[['ファ4','Es4']] and '下行する音はありません' in l('score').inner_text()
+    l('tonic').tap()
+    l('type').select_option('random')
+    assert l('scale').is_hidden() and l('picker').is_hidden()
+    l('add').tap()
+    assert '抽選候補' in l('preview').text_content()
+    print('PASS mobile scale systems, accidentals, all types and directions, melodic 6/7, enharmonic written key')
+    p.close()
+
+
+def es_major(browser,group):
+    p=open_page(browser)
+    l=item(p)
+    if group:
+        l('mode').select_option('group')
+        l('clef').select_option('bass')
+    l('next').tap()
+    l('type').select_option('major')
+    l('root').select_option('Es')
+    assert ('Es3' if group else 'Es4') in l('low').inner_text()
+    for side,octave in [('low',3),('high',4)]:
+        l(side).tap()
+        l('octave').select_option(str(octave if group else octave+1))
+        l('acc').locator('[data-acc="%d"]'%(1 if group else 2)).tap()
+        l('grid').locator('button').nth(6 if group else 0).tap()
+        assert 'B'+str(octave) in l(side).inner_text()
+    assert l('tonic').is_visible()
+    l('root').select_option('C')
+    l('direction').select_option('up')
+    assert 'B3' in l('low').inner_text() and 'B4' in l('high').inner_text()
+    assert [n[-1] for n in score_labels(l)]=='H3 C4 D4 E4 F4 G4 A4'.split()
+    assert 'H3' in l('ends').inner_text() and 'A4' in l('ends').inner_text()
+    l('root').select_option('Es')
+    concert='B3 C4 D4 Es4 F4 G4 As4 B4'.split()
+    written='ド4 レ4 ミ4 ファ4 ソ4 ラ4 シ♭4 ド5'.split()
+    for direction in ['up','down','both']:
+        l('direction').select_option(direction)
+        def order(ns):
+            return {'up':ns,'down':ns[::-1],'both':ns+ns[-2::-1]}[direction]
+        pairs=score_labels(l)
+        assert [n[-1] for n in pairs]==order(concert)
+        assert [n[0] for n in pairs]==order(concert if group else written)
+    expected=l('preview').text_content()
+    advance(l,2,3)
+    l('bpm').fill('240')
+    l('countIn').select_option('0')
+    l('next').tap()
+    l('hold').fill('1')
+    l('restOn').select_option('no')
+    advance(l,4,6)
+    l('guide').select_option('through')
+    l('next').tap()
+    assert l('all').text_content()==expected
+    link=share(p,l)
+    p.evaluate('''()=>{
+      window.played=[];
+      const current=document.querySelector('[data-l=current]');
+      new MutationObserver(()=>{if(current.textContent)played.push(current.textContent)})
+        .observe(current,{childList:true});
+      played.push(current.textContent);
+    }''')
+    l('start').tap()
+    p.locator('.lt-board[data-phase=end]').wait_for()
+    played=p.evaluate('played')
+    assert played==[n[0] for n in pairs],played
+    voices=p.evaluate('audioLog.voices')
+    assert len(voices)==15,voices
+    for v,midi in zip(voices,order([58,60,62,63,65,67,68,70])):
+        assert abs(v['hz']-442*2**((midi-69)/12))<.01
+    for q in [open_page(browser,link),p]:
+        r=item(q)
+        if q==p:
+            q.reload()
+            q.locator('#utSplash').wait_for(state='hidden')
+            q.locator('#homePanel [data-screen=technique]').tap()
+            q.locator('#techniquePanel [data-screen=longtone]').tap()
+            r('reuse').tap()
+        assert r('all').text_content()==expected
+        assert r('playedEnds').inner_text().count('B3')==2
+        r('summary').locator('button').nth(1).tap()
+        assert score_labels(r)==pairs
+        r('type').select_option('melodic')
+        r('root').select_option('C')
+        assert 'B3' in r('low').inner_text() and 'B4' in r('high').inner_text()
+        r('tonic').tap()
+        assert 'C4' in r('low').inner_text() and 'C5' in r('high').inner_text()
+        assert r('tonic').is_hidden() and r('acc').is_hidden()
+        if q!=p:
+            assert q.evaluate('!localStorage.getItem("longtone-settings-v1")')
+            q.close()
+    advance(l,2,5)
+    l('limit').select_option('time')
+    l('minutes').fill('0')
+    l('seconds').fill('1')
+    advance(l,5,7)
+    assert 'C4' in l('playedEnds').inner_text() and 'F4' in l('playedEnds').inner_text()
+    print('PASS Es major B3–B4, score/playback/audio, clipped endpoints, save/QR, reset and time limit',group)
+    p.close()
+
+
 def legacy_and_staff(browser):
     old=dict(mode='group',instrument='C',octave=2,span=2,type='major',root='Es',direction='down',
              notes=[],bpm=60,meter='4/4',countIn=1,hold=8,rest=4,dynamic='even',limit='rounds',
@@ -390,12 +535,15 @@ def legacy_and_staff(browser):
     r('edit').tap()
     r('clef').select_option('bass')
     r('next').tap()
+    assert r('preview').text_content()==expected and r('acc').is_hidden()
+    r('low').tap()
     assert r('grid').locator('.staff-art.bass').count()==7
     # A concert-pitch instrument and group practice share the same transposition.
     for mode, name in [('solo','ド'),('group','C')]:
         r('prev').tap()
         r('mode').select_option(mode)
         r('next').tap()
+        r('low').tap()
         assert r('grid').locator('strong').first.text_content().startswith(name)
     for col in range(6):
         r('acc').locator('button').nth(col).tap()
@@ -428,6 +576,9 @@ def legacy_and_staff(browser):
 errors=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+    scales(browser)
+    es_major(browser,False)
+    es_major(browser,True)
     staff_range(browser)
     legacy_and_staff(browser)
     ensemble(browser)

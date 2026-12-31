@@ -1,4 +1,4 @@
-import {rhythmName} from './patterns.mjs?v=224';
+import {rhythmName} from './patterns.mjs?v=225';
 
 function element(parent, tag, name, text = '') {
   const child = document.createElement(tag);
