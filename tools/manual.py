@@ -738,6 +738,14 @@ def sync_worker(source, model, normalize=False):
     return replace_once(source, r"const CACHE_NAME = 'intonation-nav-v\d+';", f"const CACHE_NAME = 'intonation-nav-v{build}';")
 
 
+def tonguing_sources(build):
+    # Relative imports do not inherit the entry URL's query string.
+    dependency = re.compile(r"""((?:from|@import)\s+['"]\./[\w-]+\.(?:mjs|css))(?:\?v=\d+)?(?=['"])""")
+    for path in (ROOT / "technique/tonguing").glob("*"):
+        if path.suffix in (".mjs", ".css") and not path.name.startswith("test-"):
+            yield path, dependency.sub(rf"\g<1>?v={build}", path.read_text(encoding="utf-8"))
+
+
 def specification(model):
     lines = [
         "# ULTRA TUNE 現行仕様", "",
@@ -900,9 +908,7 @@ def runtime_fingerprint(model):
     sources["basics/home-icon.png"] = checksum((ROOT / "basics" / "home-icon.png").read_bytes())
     sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
                     for path in (ROOT / "solfege").glob("sight*") if path.suffix in (".mjs", ".css")})
-    sources.update({str(path.relative_to(ROOT)): path.read_text(encoding="utf-8")
-                    for path in (ROOT / "technique/tonguing").glob("*")
-                    if path.suffix in (".mjs", ".css") and not path.name.startswith("test-")})
+    sources.update({str(path.relative_to(ROOT)): source for path, source in tonguing_sources("@build")})
     sources.update({str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
                     for p in (ROOT / "lab").rglob("*")
                     if p.suffix in (".html", ".mjs", ".css") and p.name != "registry.mjs"})
@@ -1239,6 +1245,7 @@ def main():
         ROOT / "SPECIFICATION.md": specification(model).encode("utf-8"),
         GUIDE / "index.html": html,
     }
+    outputs.update({path: source.encode("utf-8") for path, source in tonguing_sources(model["release"]["build"])})
     allowed = public_urls(model)
     for path, page_url in [(app, model["appUrl"]), (GUIDE / "index.html", guide_url(model))]:
         page = outputs[path].decode("utf-8")

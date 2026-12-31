@@ -500,7 +500,13 @@ def check(browser):
         return page
 
     p = open_page()
+    assets = set()
+    p.on("request", lambda req: assets.add(req.url.split("/technique/tonguing/")[1])
+         if "/technique/tonguing/" in req.url else None)
     navigation(p)
+    files = ("ui.mjs", "patterns.mjs", "settings.mjs", "practice.mjs", "reading.mjs", "ui.css", "reading.css")
+    assert assets == {f"{name}?v={metro['RELEASE']['build']}" for name in files}, assets
+    print("PASS tonguing imports and stylesheets", sorted(assets))
     metro["open_tonguing"](p)
     t = lambda name: p.locator("[data-t=" + name + "]")
     pick = lambda name: t("presets").get_by_text(name, exact=True).click()
