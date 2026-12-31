@@ -38,10 +38,34 @@ export function writtenFor(concert,inst,clef,music) {
   const w=music.transpose(concert,-inst.shift,-inst.diatonic);
   return music.staffFromPitch(Math.abs(w.alter)>2?byMidi(w.midi,w.alter<0,music):w,clef);
 }
+function scaleKeys(s,music) {
+  const inst=music.instruments[instrument(s)],minor=s.type!=='major';
+  const key=music.key(roots(s.type,music).indexOf(s.root)-7,minor);
+  const writtenKey=music.transposeKey(key,-inst.shift,minor,-inst.diatonic);
+  const writtenOctave=tonic=>(tonic-inst.shift-music.natural[music.letters[writtenKey.letter]]-writtenKey.alter)/12-1;
+  return {key,writtenKey,writtenOctave};
+}
+// Anchor successive key changes to the same register, even across C.
+export function tonicBounds(s,music,anchor) {
+  const {writtenKey,writtenOctave}=scaleKeys(s,music);
+  const base=spell(s.root,0,music).midi;
+  const tonic=Array.from({length:10},(_,i)=>base+12*(i-1))
+    .filter(m=>music.available(m) && music.available(m+12))
+    .sort((a,b)=>Math.abs(a-anchor)-Math.abs(b-anchor) || b-a)[0];
+  const notes=music.scale(writtenKey,s.type,writtenOctave(tonic),1,'up',s.clef);
+  return [notes[0],notes.at(-1)].map(n=>music.staffFromPitch(n,s.clef));
+}
 export function endpoints(s,music) {
+  const keys=keyed(s.type)?scaleKeys(s,music):null;
   return s.range.map(([row,col])=>{
     const note=music.staffNote(s.clef,row,col);
-    return {note,actual:music.concert(note,instrument(s))};
+    const actual=music.concert(note,instrument(s));
+    // A substituted written tonic (e.g. As for concert Fis on B♭) must
+    // still name the selected concert key when the range is restored.
+    if(keys?.writtenKey.substitutedFrom && note.german===keys.writtenKey.name){
+      return {note,actual:spell(s.root,(actual.midi-spell(s.root,0,music).midi)/12,music)};
+    }
+    return {note,actual};
   });
 }
 function upgrade(s,music) {
@@ -114,15 +138,13 @@ export function pitches(input,music) {
     concert=chromatic(low.actual,high.actual,s.direction,music);
     written=chromatic(low.note,high.note,s.direction,music);
   } else {
-    const minor=s.type!=='major';
-    const key=music.key(roots(s.type,music).indexOf(s.root)-7,minor);
-    const writtenKey=music.transposeKey(key,-inst.shift,minor,-inst.diatonic);
+    const {key,writtenKey,writtenOctave}=scaleKeys(s,music);
     const min=low.actual.midi,max=high.actual.midi;
     // Enclose the interval in complete scales, then clip each direction by pitch.
     const base=spell(s.root,0,music).midi;
     const octave=Math.floor((min-base)/12), tonic=base+12*octave;
     const span=Math.ceil((max-tonic)/12);
-    const oct=(tonic-inst.shift-music.natural[music.letters[writtenKey.letter]]-writtenKey.alter)/12-1;
+    const oct=writtenOctave(tonic);
     function build(k,o,shift) {
       const leg=dir=>music.scale(k,s.type,o,span,dir,s.clef).filter(n=>n.midi+shift>=min && n.midi+shift<=max);
       if(s.direction!=='both')return leg(s.direction);

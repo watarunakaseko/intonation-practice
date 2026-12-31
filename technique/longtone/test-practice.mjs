@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {practice,preset,validate,pitches,cueScheduler,roots} from './practice.mjs';
+import {practice,preset,validate,pitches,cueScheduler,roots,endpoints,tonicBounds} from './practice.mjs';
 import {segments,analyze} from './review.mjs';
 
 // Exercise the app's real spelling, transposition, scale engine and pitch detector.
@@ -160,6 +160,49 @@ test('a clipped final hold and a 6/8 unlimited exercise keep beat, cursor and ca
 const rangeSettings=(range,extra={})=>({
   ...validate({...preset,mode:'group'},music),range,...extra
 });
+test('one-octave defaults match concert and written tonics, including enharmonic keys',()=>{
+  for(const [instrument,inst] of Object.entries(music.instruments)){
+    if(instrument==='custom')continue;
+    for(const type of ['major','natural','harmonic','melodic'])for(const root of roots(type,music)){
+      const s=rangeSettings([],{type,root,instrument,mode:'solo',clef:inst.clef});
+      const anchor=(s.clef==='bass'?48:60)+inst.shift;
+      s.range=tonicBounds(s,music,anchor).map(n=>[n.row,n.col]);
+      const [low,high]=endpoints(s,music),notes=pitches(s,music);
+      assert.equal(notes.length,15);
+      assert.equal(low.actual.german,root);
+      assert.ok(Math.abs(low.actual.midi-anchor)<=6);
+      assert.equal(high.actual.midi-low.actual.midi,12);
+      for(const [p,n] of [[low,notes[0]],[high,notes[7]]]){
+        assert.equal(p.actual.label,n.concert);
+        assert.equal(p.note.german,n.note.german);
+        assert.equal(p.note.oct,n.note.oct);
+      }
+    }
+  }
+  for(const root of music.major)for(const anchor of [12,119,120]){
+    const s=rangeSettings([],{type:'major',root});
+    const bounds=tonicBounds(s,music,anchor);
+    assert.ok(bounds.every(n=>music.available(n.midi)));
+    assert.equal(bounds[1].midi-bounds[0].midi,12);
+  }
+});
+
+test('Es major can start and finish on concert B in ensemble and on B♭ clarinet',()=>{
+  const concert='B3 C4 D4 Es4 F4 G4 As4 B4'.split(' ');
+  const written='ド4 レ4 ミ4 ファ4 ソ4 ラ4 シ♭4 ド5'.split(' ');
+  for(const mode of ['group','solo'])for(const direction of ['up','down','both']){
+    const s={...validate({...preset,mode},music),type:'major',root:'Es',direction};
+    const plan=practice(s,music);
+    const order=ns=>direction==='up'?ns:direction==='down'?[...ns].reverse():ns.concat(ns.slice(0,-1).reverse());
+    assert.deepEqual(Array.from(plan.series,n=>n.concert),order(concert));
+    if(mode==='solo')assert.deepEqual(Array.from(plan.series,n=>n.written),order(written));
+    for(const [i,n] of plan.series.entries()){
+      assert.equal(plan.read(plan.start(i)).current,n);
+      if(i)assert.equal(plan.read(plan.stop(i-1)).current,n);
+    }
+  }
+});
+
 test('staff addresses preserve all accidentals, both clefs and the sounding bounds',()=>{
   for(const [instrument,inst] of Object.entries(music.instruments)){
     if(instrument==='custom')continue;
