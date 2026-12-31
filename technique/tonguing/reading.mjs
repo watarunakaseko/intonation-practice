@@ -1,4 +1,4 @@
-import {rhythmName} from './patterns.mjs?v=221';
+import {rhythmName} from './patterns.mjs?v=222';
 
 function element(parent, tag, name, text = '') {
   const child = document.createElement(tag);
@@ -188,6 +188,7 @@ export function mountReading(host) {
   root.setAttribute('aria-label','タンギングの先読み');
   const heading = element(root,'div','summary');
   const meter = element(heading,'strong','meter');
+  const number = element(heading,'strong','count');
   const status = element(heading,'strong','status');
   status.setAttribute('role','status');
   const lanes = [makeLane(root),makeLane(root)];
@@ -203,10 +204,14 @@ export function mountReading(host) {
         : '1拍は四分音符。';
       hint.textContent += '　休は休符、> はアクセント。';
     }
+    const digit = count ? String((count-1) % info.meter + 1) : '';
+    const bar = countBeats > info.meter ? ' ' + Math.ceil(count/info.meter) + '/2小節' : '';
     const message = {
-      ready:'開始前', count:'予備拍　' + count + ' / ' + countBeats,
+      ready:'開始前', count:'予備拍' + bar + (state.countNote ? '\n' + state.countNote : ''),
       play:'演奏中', rest:'休息中', end:'練習終了'
     }[phase];
+    root.classList.toggle('has-count',countBeats > 0);
+    if (number.textContent !== digit) number.textContent = digit;
     if (root.dataset.phase !== phase) root.dataset.phase = phase;
     if (status.textContent !== message) status.textContent = message;
     lanes[0](current,true,state,showGuide,score);

@@ -475,7 +475,6 @@ def safety_html(model):
         ('<li class="reference" id="guide-qr">' if entry["url"] == url else '<li class="reference">')
         + qr(entry["url"], entry["label"])
         + f'<div><strong>{escape(entry["label"])}</strong>{link(entry["url"])}'
-        + ('<small>Web版の「紹介動画」から視聴できます。</small>' if entry["url"] == url else '')
         + '</div></li>'
         for entry in model["publicReferences"]
     )
@@ -537,20 +536,10 @@ def media_metadata():
             raise ValueError("Media-free CI requires a documentation-only diff")
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         previous = json.loads(subprocess.check_output(["git", "show", base + ":docs/manual-artifacts.json"], cwd=ROOT))
-        if manifest["film"] != previous["film"]:
-            raise ValueError("Film changed during a documentation-only revision")
         if "media" in previous and previous["media"] != manifest["media"]:
             raise ValueError("Media metadata changed without a media update")
-        return {**manifest["media"], "movie": manifest["film"]["ultra-tune.mp4"]}
-    movie = GUIDE / "film/ultra-tune.mp4"
-    return {"movie": checksum(movie.read_bytes()), "bytes": movie.stat().st_size,
-            "counts": {lang: checksum((ROOT / f"audio/count-{lang}.wav").read_bytes()) for lang in ("ja", "en")}}
-
-
-def film_assets():
-    return {"poster.jpg": checksum((GUIDE / "film/poster.jpg").read_bytes()),
-            "ultra-tune.mp4": media_metadata()["movie"],
-            "captions.vtt": checksum((GUIDE / "film/captions.vtt").read_bytes())}
+        return manifest["media"]
+    return {"counts": {lang: checksum((ROOT / f"audio/count-{lang}.wav").read_bytes()) for lang in ("ja", "en")}}
 
 
 def guide_html(model):
@@ -581,14 +570,7 @@ def guide_html(model):
     ])
     template = (ROOT / "tools/manual.html").read_text(encoding="utf-8")
     revision = checksum((template + content).encode("utf-8"))[:12]
-    film = model["film"]
-    media_key = checksum(json.dumps(film_assets(), sort_keys=True).encode())[:12]
-    size = media_metadata()["bytes"]
-    values = {"film_key": media_key, "film_size": f"{size / 1_000_000:.1f}",
-              "film_duration": "%d:%02d" % divmod(film["seconds"], 60),
-              "film_credit": escape(film["credit"]),
-              "film_version": escape(f'Ver.{film["version"]}（Build {film["build"]}）'),
-              "title": escape(model["title"]), "guide_url": escape(url, quote=True),
+    values = {"title": escape(model["title"]), "guide_url": escape(url, quote=True),
               "pdf_name": escape(pdf_name(model), quote=True), "pdf_href": quote(pdf_name(model)) + "?doc=" + revision, "content": content}
     return re.sub(r"\{\{(\w+)\}\}", lambda match: values[match[1]], template)
 
@@ -985,6 +967,8 @@ def validate_pdf(path, model):
     pages = [normalize(page) for page in raw.split("\f") if page.strip()]
     if len(texts) != total or len(pages) != total or "\ufffd" in raw:
         raise ValueError("Every PDF page must contain extractable text")
+    if "紹介動画" in normalize(raw) or "#film" in raw:
+        raise ValueError("Remove obsolete video references from the PDF")
     if pages[0] != normalize(model["title"] + baseline(model)):
         raise ValueError("PDF cover text must contain only the title and version")
     if "目次" not in pages[1] or not texts[1].endswith(f"2/{total}"):
@@ -1300,8 +1284,7 @@ def main():
     expected_pdf = {p.name for p in GUIDE.glob("ULTRA_TUNE_Ver.*_開発説明書.pdf")}
     if expected_pdf != {pdf.name}:
         raise ValueError("Regenerate to remove obsolete PDF versions")
-    media = {key: media_metadata()[key] for key in ("counts", "bytes")}
-    manifest = {"film": film_assets(), "media": media, "model": checksum(MODEL.read_bytes()),
+    manifest = {"media": media_metadata(), "model": checksum(MODEL.read_bytes()),
                 "html": checksum(html), "pdf": checksum(pdf.read_bytes())}
     outputs[MANIFEST] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
     if args.write:

@@ -1,6 +1,6 @@
 # ULTRA TUNE 紹介動画「毎日の練習を、もっと豊かに。」
 
-[開発説明書から再生](https://watarunakaseko.github.io/intonation-practice/development-guide/#film) ・ [検証記録](verification.md) ・ [音の字幕](../../development-guide/film/captions.vtt)
+開発説明書での掲載は終了。収録時の情報は `docs/product.json` の `film` に、制作手順と素材は検証用に残す。[検証記録](verification.md) ・ [音の字幕](../../development-guide/film/captions.vtt)
 
 Ver.1.10.0（Build 212、7490ba4）で収録。譜面を開く音から始まり、変ロ・ハ・変ロを練習する。自分の音を聴き直したあと、二つ目の音を少し長く吹き、仲間と合わせる。資料だけの改訂で、本体の版・履歴・練習処理を維持する。
 

@@ -1,4 +1,4 @@
-@import './reading.css?v=221';
+@import './reading.css?v=222';
 
 #tonguingPanel {
   margin: 0 auto;
@@ -205,6 +205,11 @@ body.tonguing-view .app:has(#tonguingPanel :is(.tk-zoom,.learning-projection)) >
 #tonguingPanel :is(.tk-zoom,.learning-projection) .tonguing-reading {
   position: relative;
   color: #0b1928;
+  --tk-gap: max(16px,5cqh);
+}
+#tonguingPanel :is(.tk-zoom,.learning-projection) .has-count {
+  /* Keep the first two bars stationary when the number disappears. */
+  --tk-gap: max(36px,14cqh);
 }
 #tonguingPanel :is(.tk-zoom,.learning-projection) .tonguing-summary {
   position: absolute;
@@ -212,17 +217,24 @@ body.tonguing-view .app:has(#tonguingPanel :is(.tk-zoom,.learning-projection)) >
   left: 50%;
   transform: translate(-50%,-50%);
   z-index: 1;
-  padding: 0 .5em;
-  background: white;
-  white-space: nowrap;
-  font-size: clamp(14px,4cqh,48px);
-  line-height: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+}
+#tonguingPanel :is(.tk-zoom,.learning-projection) .tonguing-count {
+  grid-column: 2;
+  font-size: max(34px,min(13cqh,22cqw));
+}
+#tonguingPanel :is(.tk-zoom,.learning-projection) .tonguing-status {
+  text-align: left;
+  padding-left: 1em;
+  font-size: clamp(12px,min(4cqw,4.7cqh),56px);
 }
 #tonguingPanel :is(.tk-zoom,.learning-projection) :not([data-phase=count]) > .tonguing-summary {
   display: none;
 }
 #tonguingPanel :is(.tk-zoom,.learning-projection) .tonguing-lane + .tonguing-lane {
-  margin-top: max(16px,5cqh);
+  margin-top: var(--tk-gap);
 }
 #tonguingPanel :is(.tk-zoom,.learning-projection) .tonguing-lane.is-current {
   box-shadow: inset 0 0 0 .18cqw #0049d5;
@@ -242,7 +254,7 @@ body.tonguing-view .app:has(#tonguingPanel :is(.tk-zoom,.learning-projection)) >
 #tonguingPanel :is(.tk-zoom,.learning-projection) .is-score .tonguing-track {
   /* 2 x 5.7em, minus the lane borders and the space for the initial count. */
   font-size: min((100cqw - var(--tk-pitch-width,0px)) / (var(--tk-slots) + 2),
-    (100cqh - 10px - max(16px,5cqh) - var(--tk-pitch-height,0px)) / 11.4);
+    (100cqh - 10px - var(--tk-gap) - var(--tk-pitch-height,0px)) / 11.4);
   height: 5.7em;
 }
 @container (orientation:portrait) {

@@ -886,7 +886,9 @@ def check(browser):
     t("countIn").select_option("2")
     t("next").click()
     t("start").click()
-    p.get_by_text("予備拍　1 / 4", exact=True).wait_for()
+    p.locator('[data-phase=count] .tonguing-count').wait_for()
+    assert p.locator(".tonguing-count").inner_text() == "1"
+    assert "1/2小節" in p.locator(".tonguing-status").inner_text()
     assert upper.locator(".tonguing-guide").is_hidden()
     t("start").click()
     edit(t, 2)
