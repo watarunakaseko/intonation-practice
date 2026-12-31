@@ -1,10 +1,11 @@
-import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName, techniqueGroups} from './patterns.mjs?v=220';
-import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs?v=220';
-import {mountReading} from './reading.mjs?v=220';
+import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName, techniqueGroups} from './patterns.mjs?v=221';
+import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs?v=221';
+import {mountReading} from './reading.mjs?v=221';
 
 const storageKey = 'tonguing-settings-v1';
-// Display is a device preference, separate from v1 shared practice conditions.
+// Device preferences stay separate from v1 shared practice conditions.
 const displayKey = 'tonguing-display';
+const techniqueKey = 'tonguing-technique';
 const orders = {fixed:'固定反復',sequence:'順序指定',random:'ランダム',progressive:'易から難へ'};
 const labels = {single:'シングル',double:'ダブル',triple:'トリプル',k:'Kタンギング',mixed:'混合',all:'全選択',none:'全解除'};
 const makeSeed = () => Math.floor(Math.random() * 2 ** 32);
@@ -173,6 +174,7 @@ export function mount(host,api) {
       <div data-t="actions">
         <p data-t="warning" role="alert"></p>
         <div class="tk-row">${button('prev','‹ 戻る')}${button('next','次へ')}</div>
+        ${button('reuse','前回の設定を確認する ›')}
       </div>
     </fieldset>
     <div class="tk-stage" data-t="stage">
@@ -192,7 +194,7 @@ export function mount(host,api) {
   const paint = mountReading(get('score'));
   const audio = host.querySelector('audio');
   let step, technique, confirmedTechnique, drafts, otherMeter, wasCompound, pool, pitchSeed, selected, marks, seed, settings, plan, state;
-  let running = false, shared = false;
+  let running = false, shared = false, editingConfirmed = false, dirty = false;
   let capture, request, recordingPending = false, finishing = false, recordingTimer, url, serial = 0;
   const visible = (key,show) => get(key).closest('label').hidden = !show;
   const field = key => get(key).value;
@@ -254,12 +256,24 @@ export function mount(host,api) {
     if (checked('rest')) s.rest = {every:value('interval'),bars:value('pause')};
     return s;
   }
+  function localTechnique(s) {
+    // An old client may have replaced the v1 conditions since this choice.
+    try {
+      const hint = JSON.parse(localStorage.getItem(techniqueKey));
+      if (typeof hint?.key === 'string' && Object.hasOwn(techniques,hint.key) &&
+          hint.key !== 'custom' && hint.ids === s.selected.join(' ')) {
+        const ids = techniqueGroups(hint.key,s.meter).flatMap(group => group.ids);
+        if (s.selected.every(id => ids.includes(id))) return hint.key;
+      }
+    } catch {}
+    return 'custom';
+  }
   function restore(s) {
     planFor(s);
-    // V1 stores exact patterns, not a claim about the player's technique.
     const fresh = s === defaults;
     settings = fresh ? null : s;
-    confirmedTechnique = technique = fresh ? null : 'custom';
+    confirmedTechnique = technique = fresh ? null : shared ? 'custom' : localTechnique(s);
+    dirty = editingConfirmed = false;
     drafts = new Map();
     otherMeter = null;
     wasCompound = s.meter === '6/8';
@@ -291,7 +305,7 @@ export function mount(host,api) {
     buildMarks();
     get('sequenceEditor').open = !!s.sequence.length;
     buildShapes();
-    showStep(fresh ? 1 : last,false);
+    showStep(shared ? last : 1,false);
   }
 
   const pitches = new Map();
@@ -425,7 +439,10 @@ export function mount(host,api) {
     });
   }
   function save() {
-    if (!shared && !api.learning.active() && plan) try { localStorage.setItem(storageKey,JSON.stringify(settings)); } catch {}
+    if (!shared && !api.learning.active() && plan) try {
+      localStorage.setItem(storageKey,JSON.stringify(settings));
+      localStorage.setItem(techniqueKey,JSON.stringify({key:confirmedTechnique,ids:settings.selected.join(' ')}));
+    } catch {}
   }
   function validation(message = '') {
     get('warning').textContent = message;
@@ -433,7 +450,7 @@ export function mount(host,api) {
   }
   // After editing a confirmed drill, revisit only dependent choices.
   function nextStep() {
-    if (!settings || step === 3) return step + 1;
+    if (!editingConfirmed || step === 3) return step + 1;
     if (step < 4 && (technique !== confirmedTechnique ||
         (field('meter') === '6/8') !== (settings.meter === '6/8'))) return 4;
     if (step < 5 && selected.join() !== settings.selected.join() &&
@@ -443,7 +460,9 @@ export function mount(host,api) {
     if (step < 7 && checked('ramp') && value('bpm') !== settings.bpm) return 7;
     return last;
   }
-  function refresh() {
+  function refresh(changed = true) {
+    if (changed) dirty = true;
+    get('reuse').hidden = step !== 1 || !settings || shared || editingConfirmed || dirty;
     const info = meterInfo(field('meter'));
     rows.forEach((el,i) => el.textContent = info.divisions[i]);
     for (const key of Object.keys(techniques)) get(key).setAttribute('aria-pressed',String(key === technique));
@@ -516,6 +535,7 @@ export function mount(host,api) {
     }
     validation();
     if (step !== last) return;
+    dirty = false;
     confirmedTechnique = technique;
     settings = candidate;
     plan = preview;
@@ -554,7 +574,7 @@ export function mount(host,api) {
     get('stepTitle').textContent = step + ' / ' + last + '　' + steps[step-1] + (editing ? 'を選ぶ' : '');
     get('actions').hidden = !editing;
     get('prev').hidden = step === 1;
-    refresh();
+    refresh(false);
     if (focus) {
       get('stepTitle').focus({preventScroll:true});
       get('settings').scrollIntoView({block:'start'});
@@ -563,6 +583,7 @@ export function mount(host,api) {
   function navigate(target) {
     if (running || get('settings').disabled) return;
     audio.pause();
+    if (step === last) editingConfirmed = true;
     if (target > step && step) {
       if (get('next').disabled) return;
       // A jump may cross an incomplete draft or a newly incompatible ramp.
@@ -576,6 +597,7 @@ export function mount(host,api) {
   for (let i = 1; i < last; i++) get('edit'+i).onclick = () => navigate(i);
   get('prev').onclick = () => navigate(step-1);
   get('next').onclick = () => navigate(nextStep());
+  get('reuse').onclick = () => navigate(last);
   get('edit').onclick = () => navigate(last);
 
   function draw(elapsed) {
@@ -767,12 +789,15 @@ export function mount(host,api) {
     } catch {}
     restore(defaults);
   }
-  local();
   return {
     enter(){
+      // Re-entry always starts the full guide. Keep unfinished inputs in memory.
+      if (!dirty) local();
+      else {
+        editingConfirmed = false;
+        showStep(1,false);
+      }
       get('title').focus({preventScroll:true});
-      if (!step) showStep(last,false);
-      else if (plan) api.configure(settings);
     },
     suspend(){ audio.pause(); stop(); if (capture || recordingPending) finishRecording(); },
     leave, toggleRun, describe,

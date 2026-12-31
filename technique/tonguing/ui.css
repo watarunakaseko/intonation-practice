@@ -1,4 +1,4 @@
-@import './reading.css?v=220';
+@import './reading.css?v=221';
 
 #tonguingPanel {
   margin: 0 auto;
@@ -67,6 +67,7 @@
 #tonguingPanel [data-t=page1] select { min-width: 8em; }
 #tonguingPanel [data-t=actions] .tk-row { margin: 18px 0 0; }
 #tonguingPanel [data-t=next] { flex: 1; }
+#tonguingPanel [data-t=reuse] { display: block; margin: 8px auto 0; color: #24558a; font-size: .9rem; }
 #tonguingPanel [data-t=pitchPool] {
   display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; margin-bottom: 12px;
 }
