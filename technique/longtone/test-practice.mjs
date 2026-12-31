@@ -8,13 +8,13 @@ import {segments,analyze} from './review.mjs';
 // Exercise the app's real spelling, transposition, scale engine and pitch detector.
 const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const code=html.split('\n').filter(line=>/^const (staffLetters|staffClefBase|STAFF_INSTRUMENTS|naturalPC|englishNames|scaleMod|scalePatterns|scaleMajorKeys|scaleMinorKeys)=/.test(line));
-for(const name of ['parseGermanName','formatGermanName','staffGerman','staffMod','staffSpelledPitch','scaleKeyInfo','scaleTranspose','scaleBuild','detectStaffPitch','freePitch','scaleReviewSampleTimes']){
+for(const name of ['staffNote','staffFromPitch','staffConcertPitch','staffShift','staffDiatonic','parseGermanName','formatGermanName','staffGerman','staffMod','staffSpelledPitch','scaleKeyInfo','scaleTranspose','scaleBuild','detectStaffPitch','freePitch','scaleReviewSampleTimes']){
   const start=html.indexOf('function '+name+'(');
   const line=html.slice(start,html.indexOf('\n',start));
   code.push(line.endsWith('}')?line:html.slice(start,html.indexOf('\n}',start)+2));
 }
 const music=vm.runInNewContext(code.join('\n')+`
-  ;({instruments:STAFF_INSTRUMENTS,concertNames:Object.keys(englishNames),letters:staffLetters,parse:parseGermanName,
+  ;({staffNote,staffFromPitch,concert:staffConcertPitch,available:midi=>midi>=12&&midi<=119,instruments:STAFF_INSTRUMENTS,concertNames:Object.keys(englishNames),letters:staffLetters,parse:parseGermanName,
   natural:naturalPC,transpose:staffSpelledPitch,solfege:staffSolf,major:scaleMajorKeys,minor:scaleMinorKeys,
   key:scaleKeyInfo,transposeKey:scaleTranspose,scale:scaleBuild,pitch:freePitch,sampleTimes:scaleReviewSampleTimes})`);
 const build=(s={})=>practice({...preset,...s},music,123);
@@ -64,7 +64,7 @@ test('whitelist, custom order, repeat, time cuts, stable random lookahead',()=>{
   const plan=build({type:'random',notes:['B3','Ces4','A4'],limit:'free'});
   for(let i=0;i<500;i++) {
     const next=plan.read(plan.start(i)).next;
-    assert.equal(next,plan.read(plan.stop(i)).next);
+    assert.equal(next,plan.read(plan.stop(i)).current);
     assert.equal(next,plan.read(plan.start(i+1)).current);
   }
   assert.equal(build({type:'single',limit:'time',seconds:7}).read(11).phase,'end');
@@ -97,7 +97,7 @@ test('count, click grid, hold/rest boundaries and cue cursor under repeated look
       assert.equal(p.read(cue.from+.001).sounding,cue.note);
       if(guide==='rest'){
         assert.ok(cue.from>p.stop(i-1) && cue.to<p.start(i));
-        assert.equal(p.read(cue.from).next,cue.note);
+        assert.equal(p.read(cue.from).current,cue.note);
       } else near(cue.to,p.stop(i));
     }
     assert.equal(p.read(p.end).phase,'end');
@@ -155,4 +155,85 @@ test('a clipped final hold and a 6/8 unlimited exercise keep beat, cursor and ca
   assert.equal(p.read(p.begin+600).phase,'play');
   assert.equal(p.read(p.begin+600).i,2400);
   assert.equal(build({type:'single',root:'Fes',instrument:'dTrumpet'}).pitch(0).written,'ミ♭♭3');
+});
+
+const rangeSettings=(range,extra={})=>({
+  ...validate({...preset,mode:'group'},music),range,...extra
+});
+test('staff addresses preserve all accidentals, both clefs and the sounding bounds',()=>{
+  for(const [instrument,inst] of Object.entries(music.instruments)){
+    if(instrument==='custom')continue;
+    for(const clef of ['treble','bass'])for(let col=0;col<6;col++){
+      const row=clef==='treble'?7:21;
+      const s=rangeSettings([[row,col],[row+3,col]],{instrument,mode:'solo',clef});
+      const result=pitches(s,music);
+      assert.equal(result[0].midi,60+[-2,-1,0,0,1,2][col]+inst.shift);
+      assert.equal(result.at(-1).midi,result[0].midi);
+      assert.equal(result[0].note.col,col);
+      assert.equal(result[5].note.col,col);
+      assert.equal(result.length,11);
+      for(const p of result)assert.equal(p.midi,p.note.midi+inst.shift);
+    }
+  }
+  for(const range of [[[8,2],[7,2]],[[7,9],[8,2]],[[7,2]],[[7,2],[100,2]],[[7,2],[8,2,3]],[[7,2],null]])
+    assert.throws(()=>pitches(rangeSettings(range),music));
+  assert.throws(()=>pitches(rangeSettings([[7,4],[7,4]],{type:'major',root:'C'}),music),/範囲/);
+  assert.equal(pitches(rangeSettings([[7,4],[7,4]]),music).length,1);
+  assert.deepEqual(build({type:'sequence',notes:['H1','B7','H1']}).series.map(p=>p.concert),['H1','B7','H1']);
+  assert.equal(build({octave:6,span:2,root:'His'}).pitch(24).concert,'His8');
+});
+
+test('arbitrary bounds clip each scale direction, including a non-tonic melodic turnaround',()=>{
+  const selection=[[8,4],[12,1]]; // D sharp to A flat in octave 4
+  const names=(type,direction,root)=>pitches(rangeSettings(selection,{type,direction,...(root?{root}:{})}),music).map(p=>p.concert).join(' ');
+  assert.equal(names('chromatic','up'),'Dis4 E4 F4 Fis4 G4 As4');
+  assert.equal(names('chromatic','down'),'As4 G4 Ges4 F4 E4 Dis4');
+  assert.equal(names('major','both','C'),'E4 F4 G4 F4 E4');
+  assert.equal(names('natural','down','A'),'G4 F4 E4');
+  assert.equal(names('harmonic','both','A'),'E4 F4 Gis4 F4 E4');
+  assert.equal(names('melodic','both','A'),'E4 Fis4 Gis4 G4 F4 E4');
+  for(const type of ['major','natural','harmonic','melodic'])for(const root of roots(type,music)){
+    for(const direction of ['up','down','both']){
+      const notes=pitches(rangeSettings([[-1,1],[23,4]],{type,root,direction,mode:'solo',instrument:'altoSax'}),music);
+      for(const n of notes){
+        assert.ok(n.note.midi>=46 && n.note.midi<=89);
+        assert.equal(n.midi,n.note.midi-9);
+      }
+      const peak=notes.findIndex(n=>n.midi===Math.max(...notes.map(p=>p.midi)));
+      for(let i=1;i<notes.length;i++)assert.equal(Math.sign(notes[i].midi-notes[i-1].midi),i<=peak?1:-1);
+    }
+  }
+});
+
+test('a rest advances the displayed pair once and leaves capture and scheduling on their own time',()=>{
+  for(const type of ['sequence','random'])for(const guide of ['off','rest','through'])for(const rest of [0,1,4]){
+    const plan=build({type,guide,rest,notes:['B3','H3','C4'],rounds:2,hold:2});
+    for(const t of [-1,0,plan.begin-.01])assert.equal(plan.read(t).current,plan.pitch(0));
+    for(let i=0;i<6;i++){
+      const before=plan.read(plan.stop(i)-.001);
+      assert.equal(before.current,plan.pitch(i));
+      const at=plan.read(plan.stop(i));
+      if(at.phase==='end')continue;
+      assert.equal(at.current,before.next);
+      assert.equal(at.next,plan.pitch(i+2));
+      if(rest)assert.equal(at.i,i);
+      if(at.current){
+        const play=plan.read(plan.start(i+1));
+        assert.equal(play.current,at.current);
+        assert.equal(play.next,at.next);
+        const cue=plan.reference(i+1);
+        if(cue)assert.equal(plan.read(cue.from+.01).current,cue.note);
+      }else assert.equal(at.sounding,null);
+    }
+    const rows=segments(plan,plan.end-plan.begin);
+    assert.equal(rows.length,6);
+    rows.forEach((r,i)=>{
+      assert.equal(r.note,plan.pitch(i));
+      near(r.start,plan.start(i)-plan.begin);near(r.end,plan.stop(i)-plan.begin);
+    });
+  }
+  const timed=build({limit:'time',seconds:9,guide:'rest'});
+  assert.equal(timed.read(12).current,null);
+  assert.equal(timed.read(12).next,null);
+  assert.equal(timed.read(12).sounding,null);
 });

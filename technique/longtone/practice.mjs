@@ -19,15 +19,50 @@ export function roots(type, music) {
   return music.concertNames;
 }
 
+export const keyed = type => pitchedScale(type) && type!=='chromatic';
+const instrument = s => s.mode==='group'?'C':s.instrument;
+const sharp = 'C Cis D Dis E F Fis G Gis A Ais H'.split(' ');
+const flat = 'C Des D Es E F Ges G As A B H'.split(' ');
+function spell(name,oct,music) {
+  const [letter,alter]=music.parse(name);
+  const midi=12*(oct+1)+music.natural[letter]+alter;
+  return music.transpose({midi,letter:music.letters.indexOf(letter),oct},0,0);
+}
+function byMidi(midi,down,music) {
+  return spell((down?flat:sharp)[(midi%12+12)%12],Math.floor(midi/12)-1,music);
+}
+
+// The two staff button addresses preserve enharmonic choices and explicit naturals.
+// Changing instrument or clef keeps the sounding range.
+export function writtenFor(concert,inst,clef,music) {
+  const w=music.transpose(concert,-inst.shift,-inst.diatonic);
+  return music.staffFromPitch(Math.abs(w.alter)>2?byMidi(w.midi,w.alter<0,music):w,clef);
+}
+export function endpoints(s,music) {
+  return s.range.map(([row,col])=>{
+    const note=music.staffNote(s.clef,row,col);
+    return {note,actual:music.concert(note,instrument(s))};
+  });
+}
+function upgrade(s,music) {
+  const {octave,span,root,...rest}=s;
+  const inst=music.instruments[instrument(s)],clef=inst.clef;
+  const octaves=custom(s.type)?[]:s.type==='single'?[octave]:[octave,octave+span];
+  const range=octaves.map(o=>{
+    const n=writtenFor(spell(root,o,music),inst,clef,music);
+    return [n.row,n.col];
+  });
+  return {...rest,clef,range,...(keyed(s.type)?{root}:{})};
+}
+
 export function validate(s, music) {
   const fail = () => { throw Error('ロングトーンの練習条件を確認してください。'); };
   const integer = (v,min,max) => Number.isInteger(v) && v>=min && v<=max;
   const choice = (v,list) => typeof v === 'string' && Object.hasOwn(list,v);
   if (!s || typeof s !== 'object' || Array.isArray(s) ||
-      Object.keys(s).some(k=>!Object.hasOwn(preset,k)) ||
+      Object.keys(s).some(k=>!Object.hasOwn(preset,k) && k!=='range' && k!=='clef') ||
       !['solo','group'].includes(s.mode) || !choice(s.instrument,music.instruments) || s.instrument==='custom' ||
-      !integer(s.octave,1,6) || !integer(s.span,1,2) || !choice(s.type,types) ||
-      !roots(s.type,music).includes(s.root) || !choice(s.direction,directions) ||
+      !choice(s.type,types) || !choice(s.direction,directions) ||
       !Array.isArray(s.notes) || s.notes.length>40 ||
       !s.notes.every(label=>typeof label==='string' && /^[1-7]$/.test(label.slice(-1)) && music.concertNames.includes(label.slice(0,-1))) ||
       !integer(s.bpm,40,240) || !['2/4','3/4','4/4','6/8'].includes(s.meter) ||
@@ -36,49 +71,68 @@ export function validate(s, music) {
       !['rounds','time','free'].includes(s.limit) || !integer(s.rounds,1,9999) || !integer(s.seconds,1,9999)) fail();
   if (custom(s.type) && !s.notes.length) throw Error('音を1つ以上選んでください。');
   if (s.type==='random' && new Set(s.notes).size!==s.notes.length) fail();
+  if (!Object.hasOwn(s,'range')) {
+    if ('clef' in s || !integer(s.octave,1,6) || !integer(s.span,1,2) || !roots(s.type,music).includes(s.root)) fail();
+    s=upgrade(s,music);
+  }
+  if ('octave' in s || 'span' in s || !['treble','bass'].includes(s.clef) ||
+      (keyed(s.type)?!roots(s.type,music).includes(s.root):'root' in s) ||
+      !Array.isArray(s.range) || s.range.length!==(custom(s.type)?0:s.type==='single'?1:2) ||
+      !s.range.every(p=>Array.isArray(p) && p.length===2 && integer(p[0],-40,90) && integer(p[1],0,5))) fail();
+  const selected=endpoints(s,music);
+  // Build 223 allowed His6 + two octaves, one semitone above the picker.
+  if (selected.some(p=>!music.available(p.actual.midi) && p.actual.label!=='His8')) fail();
+  if (selected.length===2 && selected[0].actual.midi>selected[1].actual.midi)
+    throw Error('最低音は最高音以下にしてください。');
   return s;
 }
 
-const sharp = 'C Cis D Dis E F Fis G Gis A Ais H'.split(' ');
-const flat = 'C Des D Es E F Ges G As A B H'.split(' ');
-function spell(name,oct,music) {
-  const [letter,alter]=music.parse(name);
-  const midi=12*(oct+1)+music.natural[letter]+alter;
-  return music.transpose({midi,letter:music.letters.indexOf(letter),oct},0,0);
-}
-function chromatic(root,octave,span,direction,music) {
-  const low=spell(root,octave,music), count=12*span;
+function chromatic(low,high,direction,music) {
+  const count=high.midi-low.midi;
   function note(i,down) {
-    if (i%12===0) return spell(root,octave+i/12,music);
-    const midi=low.midi+i;
-    return spell((down?flat:sharp)[midi%12],Math.floor(midi/12)-1,music);
+    if(i===0)return low;
+    if(i===count)return high;
+    // Preserve the octave spelling of the original tonic-based exercises.
+    if(i%12===0 && low.german===high.german)return spell(low.german,low.oct+i/12,music);
+    return byMidi(low.midi+i,down,music);
   }
   const up=Array.from({length:count+1},(_,i)=>note(i,false));
   const down=Array.from({length:count+1},(_,i)=>note(count-i,true));
   return direction==='down'?down:direction==='up'?up:up.concat(down.slice(1));
 }
 
-export function pitches(s,music) {
-  validate(s,music);
-  const inst=music.instruments[s.mode==='group'?'C':s.instrument];
+export function pitches(input,music) {
+  const s=validate(input,music);
+  const inst=music.instruments[instrument(s)];
   const transpose=n=>music.transpose(n,-inst.shift,-inst.diatonic);
+  const [low,high]=endpoints(s,music);
   let concert, written;
   if (custom(s.type)) concert=s.notes.map(label=>spell(label.slice(0,-1),Number(label.slice(-1)),music));
-  else if (s.type==='single') concert=[spell(s.root,s.octave,music)];
-  else if (s.type==='chromatic') {
-    concert=chromatic(s.root,s.octave,s.span,s.direction,music);
-    const w=transpose(spell(s.root,s.octave,music));
-    written=chromatic(w.german,w.oct,s.span,s.direction,music);
+  else if (s.type==='single') {
+    concert=[low.actual];written=[low.note];
+  } else if (s.type==='chromatic') {
+    concert=chromatic(low.actual,high.actual,s.direction,music);
+    written=chromatic(low.note,high.note,s.direction,music);
   } else {
     const minor=s.type!=='major';
     const key=music.key(roots(s.type,music).indexOf(s.root)-7,minor);
     const writtenKey=music.transposeKey(key,-inst.shift,minor,-inst.diatonic);
-    const midi=spell(s.root,s.octave,music).midi-inst.shift;
-    // In a substituted enharmonic key, the letter may cross the C/B octave boundary.
-    const oct=(midi-music.natural[music.letters[writtenKey.letter]]-writtenKey.alter)/12-1;
-    const build=(k,o)=>music.scale(k,s.type,o,s.span,s.direction,inst.clef);
-    concert=build(key,s.octave);
-    written=build(writtenKey,oct);
+    const min=low.actual.midi,max=high.actual.midi;
+    // Enclose the interval in complete scales, then clip each direction by pitch.
+    const base=spell(s.root,0,music).midi;
+    const octave=Math.floor((min-base)/12), tonic=base+12*octave;
+    const span=Math.ceil((max-tonic)/12);
+    const oct=(tonic-inst.shift-music.natural[music.letters[writtenKey.letter]]-writtenKey.alter)/12-1;
+    function build(k,o,shift) {
+      const leg=dir=>music.scale(k,s.type,o,span,dir,s.clef).filter(n=>n.midi+shift>=min && n.midi+shift<=max);
+      if(s.direction!=='both')return leg(s.direction);
+      const up=leg('up');
+      // Melodic minor has different sixth and seventh degrees on the return.
+      return up.length?up.concat(leg('down').filter(n=>n.midi<up.at(-1).midi)):[];
+    }
+    concert=build(key,octave,0);
+    if(!concert.length)throw Error('この範囲に音階の音がありません。音域・主音・進み方を変えてください。');
+    written=build(writtenKey,oct,inst.shift);
   }
   return concert.map((n,i)=>{
     const w=written?.[i]??transpose(n);
@@ -129,8 +183,9 @@ export function practice(s,music,seed=Math.floor(Math.random()*2**32)) {
     const to=counting?begin:resting?Math.min(start(i+1),end):stop(i);
     const progress=Math.max(0,(t-from)/(to-from));
     const pulse=Math.max(0,Math.floor((t-from)/beat+1e-8));
-    const cue=reference(resting?i+1:i);
-    return {phase,i,current:pitch(i),next:pitch(i+1),progress,remaining,
+    // Advance only the score. Recording, clicks and the envelope keep their slot.
+    const shown=resting?i+1:i, cue=reference(shown);
+    return {phase,i,current:pitch(shown),next:pitch(shown+1),progress,remaining,
       beats:Math.ceil((to-Math.max(from,t))/beat-1e-8), number:pulse%meter+1,
       sounding:cue && t>=cue.from && t<cue.to?cue.note:null,
       restAhead:Math.ceil((Math.min(start(i+1),end)-stop(i))/beat-1e-8)};
