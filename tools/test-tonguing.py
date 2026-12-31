@@ -90,6 +90,8 @@ def score_and_pitch(open_page):
     t("start").click()
     t("countIn").select_option("1")
     t("pitchMode").select_option("fixed")
+    assert sorted(t("pitchName").locator("option").all_text_contents()) == (
+        "A Ais As B C Ces Cis D Des Dis E Eis Es F Fes Fis G Ges Gis H His".split())
     for name in ("H", "B", "Fis", "Ges", "Es"):
         t("pitchName").select_option(name)
         assert names.all_text_contents() == [name, name]
@@ -119,7 +121,7 @@ def score_and_pitch(open_page):
                 const lanes=Array.from(document.querySelectorAll('.tonguing-lane'));
                 const start=rect(document.querySelector('[data-t=start]'));
                 return document.querySelector('.app').scrollWidth<=innerWidth &&
-                  rect(lanes[0]).top>=rect(document.querySelector('.topbar')).bottom-1 &&
+                  !document.querySelector('.topbar').getClientRects().length && rect(lanes[0]).top>=0 &&
                   rect(lanes[1]).bottom<=start.top && start.bottom<=innerHeight &&
                   lanes.every(l=>{
                     const pitch=rect(l.querySelector('.tonguing-pitch'));
@@ -135,6 +137,7 @@ def score_and_pitch(open_page):
             t("zoom").click()
         else:
             p.get_by_text("通常表示にもどる", exact=True).click()
+        assert p.locator(".topbar").is_visible()
         assert t("display").input_value() == "text" and t("arm").is_visible()
         assert not p.locator(".tonguing-glyph").count()
     p.set_viewport_size(dict(width=1024, height=768))
@@ -288,8 +291,14 @@ def check(browser):
     t("guide").uncheck()
     assert upper.locator(".tonguing-guide").is_hidden()
     t("guide").check()
-    p.get_by_text("休息中", exact=True).wait_for()
-    assert "240" in upper.inner_text() and "第2小節" in lower.inner_text()
+    # At 240 BPM this rest lasts only half a second. Read both rows in
+    # the same animation frame as the status, before the next bar starts.
+    rest_rows = p.wait_for_function("""() => {
+        const reading = document.querySelector('.tonguing-reading[data-phase=rest]');
+        return reading?.querySelector('.tonguing-status').innerText === '休息中' &&
+            Array.from(reading.querySelectorAll('.tonguing-lane'), row => row.innerText);
+    }""").json_value()
+    assert "240" in rest_rows[0] and "第2小節" in rest_rows[1], rest_rows
     p.get_by_text("練習終了", exact=True).wait_for()
     assert "次の小節はありません" in lower.inner_text()
     arrivals = p.evaluate("clicks.map(x=>[x.at-clicks[0].at,x.name,x.length])")

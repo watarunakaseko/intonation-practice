@@ -121,6 +121,7 @@
 /* Both large views use the same two lanes. The shared presentation controls
    and the local transport occupy one row outside the available score area. */
 body.tonguing-view .app:has(.tk-zoom,.learning-projection) { max-width: none; }
+body.tonguing-view .app:has(#tonguingPanel :is(.tk-zoom,.learning-projection)) > .topbar { display: none; }
 #tonguingPanel:has(.tk-zoom,.learning-projection) {
   max-width: none;
   flex: 1 0 auto;

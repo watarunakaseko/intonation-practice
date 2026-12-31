@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {patterns, presets, createDrill, meterInfo} from './patterns.mjs';
 import {planPractice} from './practice.mjs';
-import {defaults,prepare,concertNames,sharedSettings,expandSettings} from './settings.mjs';
+import {defaults,prepare as prepareSettings,sharedSettings,expandSettings} from './settings.mjs';
 import '../../audio/metronome.js'; // Pure grid math only, no audio engine.
 
 const grid = globalThis.UTMetronome;
+const concertNames = 'A Ais As B C Ces Cis D Des Dis E Eis Es F Fes Fis G Ges Gis H His'.split(' ');
+const prepare = (s,seed) => prepareSettings(s,seed,concertNames);
 const meters = ['2/4','3/4','4/4','6/8'];
 const close = (a,b) => assert.ok(Math.abs(a-b) < 1e-7, a + ' ≠ ' + b);
 const drill = createDrill({selected:['T','K','TK','KT'],order:'sequence'});
@@ -194,7 +196,6 @@ test('concert spelling follows played bars through count-in, rests, ramp, loopin
 test('legacy settings, optional German names and two independent 40-item sequences fit classroom v1', () => {
   assert.equal(prepare(defaults,0).read(-1).current.pitch,undefined);
   assert.deepEqual(sharedSettings(defaults),defaults);
-  assert.deepEqual(new Set(concertNames),new Set('A Ais As B C Ces Cis D Des Dis E Eis Es F Fes Fis G Ges Gis H His'.split(' ')));
   for (const pitch of [false,null,1,'B♭','B4','Bb','',[],['C','B4'],['__proto__'],Array(41).fill('C')]) {
     assert.throws(() => prepare({...defaults,pitch},0),/ドイツ音名/);
   }

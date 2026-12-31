@@ -1,5 +1,5 @@
 import {patterns, presets, meterInfo} from './patterns.mjs';
-import {defaults, prepare, concertNames, sharedSettings, expandSettings} from './settings.mjs';
+import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs';
 import {mountReading} from './reading.mjs';
 
 const storageKey = 'tonguing-settings-v1';
@@ -14,6 +14,7 @@ const describe = s => [s.meter,meterInfo(s.meter).unit + '＝' + s.bpm,orders[s.
 ].filter(Boolean).join(' ／ ');
 
 export function mount(host,api) {
+  const {concertNames} = api;
   const get = key => host.querySelector('[data-t="' + key + '"]');
   const button = (key,label) => '<button type="button" class="study-btn" data-t="' + key + '">' + label + '</button>';
   const select = (key,title,options) => '<label>' + title + '<select data-t="' + key + '">' +
@@ -117,7 +118,7 @@ export function mount(host,api) {
     };
   }
   function restore(s) {
-    prepare(s,0);
+    prepare(s,0,concertNames);
     selected = [...s.selected];
     marks = [...s.marks];
     for (const k of ['meter','bpm','countIn','order','change','stageRepeats']) get(k).value = s[k];
@@ -224,7 +225,7 @@ export function mount(host,api) {
     get('restOptions').hidden = !checked('rest');
     try {
       settings = read();
-      plan = prepare(settings,seed);
+      plan = prepare(settings,seed,concertNames);
       // Reserve space for the densest beat in the drill, including future bars.
       const pool = settings.sequence.length ? settings.sequence : selected;
       const divisions = settings.order === 'fixed' ? selected[0].length : Math.max(...pool.map(p => p.length));
@@ -415,7 +416,7 @@ export function mount(host,api) {
     duplex:() => !!capture,
     reviewing:() => !audio.paused,
     capture(){ if (!plan) throw Error(get('error').textContent); return {s:sharedSettings(settings)}; },
-    restore(data){ const s = expandSettings(data); prepare(s,0); leave(); shared = true; restore(s); },
+    restore(data){ const s = expandSettings(data); prepare(s,0,concertNames); leave(); shared = true; restore(s); },
     reset(){ leave(); local(); }
   };
 }

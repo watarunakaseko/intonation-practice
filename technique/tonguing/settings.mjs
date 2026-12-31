@@ -1,12 +1,6 @@
 import {createDrill, meterInfo, patterns} from './patterns.mjs';
 import {planPractice} from './practice.mjs';
 
-// Same natural, single-sharp and single-flat concert spellings as englishNames
-// in the app. Preserve the chosen spelling, including German B (B♭) and H (B).
-export const concertNames = Object.freeze([
-  'C','His','Cis','Des','D','Dis','Es','E','Fes','Eis','F','Fis','Ges','G','Gis','As','A','Ais','B','H','Ces'
-]);
-
 export const defaults = {
   meter:'4/4', bpm:80, countIn:1, guide:true,
   selected:['TK'], order:'sequence', change:'bar', sequence:[], stageRepeats:2,
@@ -32,7 +26,7 @@ export function expandSettings(s) {
 
 // The same allowlist applies to the local preference and to a classroom task.
 // The seed belongs to the prepared drill only, never to the shared conditions.
-export function prepare(s,seed) {
+export function prepare(s,seed,concertNames) {
   const keys = Object.keys(defaults);
   if (Object.hasOwn(s ?? {},'pitch')) {
     keys.push('pitch');
