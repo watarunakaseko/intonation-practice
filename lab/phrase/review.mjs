@@ -1,6 +1,6 @@
 import {resolve,score} from './editor.mjs'
 import {assess} from './analysis.mjs'
-import {frequency,listen,guide,silence} from './audio.mjs'
+import {frequency,listen,guide,silence,adjustMix} from './audio.mjs'
 
 const fmt=(v,unit=' cent')=>Number.isFinite(v)?v.toFixed(1)+unit:'—'
 const midi=(hz,a4)=>69+12*Math.log2(hz/a4)
@@ -24,6 +24,76 @@ export function results(take,notes,a4,equal){
     })
   })
 }
+// A traceback can choose one of several identical pitches. If a missing
+// note or extra performance allows the same order in more than one position,
+// do not present that choice as a reference. Manual links act as anchors.
+function alternatives(segments,notes){
+  const ambiguous=new Set(),mapped=Array.from(segments.keys()).filter(i=>segments[i].index>=0)
+  for(const step of [1,-1]){
+    let written=step===1?0:notes.length-1
+    let played=step===1?0:segments.length-1
+    for(const i of step===1?mapped:[...mapped].reverse()){
+      const s=segments[i],n=notes[s.index]
+      if(!s.manual&&n){
+        while((s.index-written)*step>0&&(notes[written].rest||notes[written].midi!==n.midi))written+=step
+        while((i-played)*step>0&&(segments[played].manual||Math.round(segments[played].pitch)!==n.midi))played+=step
+        if(written!==s.index||played!==i)ambiguous.add(i)
+      }else{
+        written=s.index
+        played=i
+      }
+      written+=step
+      played+=step
+    }
+  }
+  return ambiguous
+}
+
+export function comparison(take,notes,rows,idx=-1){
+  const {segments}=take,ambiguous=alternatives(segments,notes)
+  const seen=new Set(),duplicates=new Set(),tones=[]
+  for(const s of segments){
+    if(seen.has(s.index))duplicates.add(s.index)
+    seen.add(s.index)
+  }
+  // Edits (especially merging) can span a gap between measured events.
+  // Keep such a gap silent rather than filling it with a continuous model.
+  let frame=0
+  const reasons=segments.map((s,i)=>{
+    let last=s.start,gap=false
+    while(frame<take.frames.length&&take.frames[frame].t<s.end){
+      const f=take.frames[frame++]
+      if(f.t<s.start)continue
+      if(!f.hz){
+        // As in event detection, a quiet frame can identify a short rest.
+        if(f.rms<.001)gap=true
+        continue
+      }
+      if(f.t-last>.065)gap=true
+      last=f.t
+    }
+    const n=notes[s.index],parts=rows[i]
+    if(!n||n.rest)return s.retry?'吹き直し候補':'登録外'
+    if(duplicates.has(s.index))return '対応が重複'
+    if(s.suggested)return '分割後の対応を確認'
+    if(s.uncertain||ambiguous.has(i))return '対応が不確か'
+    if(parts.some(p=>p.status==='判定不能'||!Number.isFinite(p.target)||p.target<=0))return '判定不能'
+    if(gap||s.end-last>.065)return '発音の途切れを確認'
+    if(!s.manual&&parts.some(p=>p.status!=='一致'))return '音名の対応を確認'
+    return ''
+  })
+  segments.forEach((s,i)=>{
+    if(reasons[i]||(idx>=0&&idx!==i))return
+    const {midi}=notes[s.index],last=tones.at(-1)
+    if(!last||s.attack||last.midi!==midi||last.end!==s.start)
+      tones.push({midi,start:s.start,points:[]})
+    const tone=tones.at(-1)
+    for(const p of rows[i])tone.points.push({time:p.start,hz:p.target})
+    tone.end=s.end
+  })
+  return {tones,reasons}
+}
+
 function graph(canvas,take,parts,from,to,a4){
   const width=canvas.width=Math.round(canvas.clientWidth*2)||800,height=canvas.height=350
   const g=canvas.getContext('2d')
@@ -62,9 +132,9 @@ export function review(host,state,takes,view,realign,message){
   const notes=resolve(state),take=takes[view.take],segments=take.segments
   const duration=take.samples.length/take.rate
   const rows=results(take,notes,state.a4,view.equal),flat=rows.flat()
-  const s=segments[view.idx],n=notes[s?.index]
+  const s=segments[view.idx],unmatched=view.unmatched,n=notes[s?.index??unmatched]
   const refresh=()=>review(host,state,takes,view,realign,message)
-  const go=i=>{view.idx=i;view.edit=false;refresh()}
+  const go=(i,missing)=>{view.idx=i;view.unmatched=missing;view.edit=false;message('');refresh()}
   const labels=notes.map((note,i)=>{
     const matching=flat.filter(p=>p.index===i)
     if(note.rest)return '休符'
@@ -96,21 +166,65 @@ export function review(host,state,takes,view,realign,message){
   btn(top,'平均律',()=>{view.equal=true;refresh()},view.equal)
   score(host.querySelector('.score'),state,labels,i=>{
     const idx=segments.findIndex(p=>p.index===i)
-    message(idx<0?(i+1)+'音目 '+labels[i]:'')
-    go(idx)
-  },new Set([s?.index]))
+    go(idx,idx<0?i:undefined)
+  },new Set([s?.index??unmatched]))
   host.querySelector('.pe-strip').scrollLeft=scroll
   const bar=host.querySelector('#transport')
-  btn(bar,'全体',()=>go(-1),!s)
-  btn(bar,s?'区間再生':'録音再生',()=>listen(take,s?.start,s?.end))
-  if(n||!s)btn(bar,'お手本',()=>guide(n?[n]:notes,state,view.equal))
+  const status=add(host,'p','')
+  status.setAttribute('role','status')
+  status.className='playback-status'
+  const report=text=>status.textContent=text
+  const levels=view.levels??={recording:80,model:35}
+  const {tones,reasons}=comparison(take,notes,rows,view.idx)
+  const canMix=unmatched==null&&tones.length>0
+  btn(bar,'全体',()=>go(-1),!s&&unmatched==null)
+  btn(bar,s?'区間再生':'録音再生',()=>listen(take,s?.start,s?.end,report)).disabled=unmatched!=null
+  if((n&&!n.rest)||(!s&&unmatched==null))btn(bar,'お手本',()=>guide(n?[n]:notes,state,view.equal,report))
+  const mix=btn(bar,'録音＋お手本',()=>listen(take,s?.start,s?.end,report,{tones,state,levels}))
+  mix.className='primary'
+  mix.disabled=!canMix
   btn(bar,'停止',silence)
-  if(notes.some(x=>!x.value))add(host,'p','音価未指定のお手本は仮の四分音符です。')
+  const info=add(host,'p','')
+  info.id='mixInfo'
+  mix.setAttribute('aria-describedby',info.id)
+  if(unmatched!=null)info.textContent=labels[unmatched]+'。対応する録音区間がありません。「全体」で録音に戻れます。'
+  else if(s&&reasons[view.idx])info.textContent=reasons[view.idx]+'のため、お手本を重ねません。区間と対応先を確認してください。'
+  else if(!canMix)info.textContent='お手本を重ねられる区間がありません。録音と対応先を確認してください。'
+  else{
+    const skipped=s?0:reasons.filter(Boolean).length
+    info.textContent=(s?'選択した区間':'録音全体')+'の発音に合わせてお手本を重ねます。'+
+      (skipped?'「録音のみ」の'+skipped+'区間は下の一覧で確認できます。':'')
+  }
+  if(canMix){
+    const controls=add(host,'div','')
+    controls.className='mix-levels'
+    const heading=add(controls,'strong','')
+    function showLevels(){
+      const muted=!levels.recording&&!levels.model?'両方':!levels.recording?'録音':!levels.model?'お手本':''
+      heading.textContent='同時再生の音量'+(muted?'（'+muted+'は消音中）':'')
+    }
+    showLevels()
+    for(const [key,title] of [['recording','録音'],['model','お手本']]){
+      const label=add(controls,'label',title)
+      const range=add(label,'input','')
+      range.type='range'
+      range.setAttribute('aria-label',title+'の音量')
+      range.value=levels[key]
+      const value=add(label,'span',range.value+'%')
+      range.oninput=()=>{
+        levels[key]=range.valueAsNumber
+        value.textContent=range.value+'%'
+        adjustMix(key,levels[key])
+        showLevels()
+      }
+    }
+  }
+  if(notes.some(x=>!x.value))add(host,'p','お手本だけで聴くとき、音価未指定は仮の四分音符です。')
   const picker=add(host,'select','')
   picker.setAttribute('aria-label','分析区間')
   picker.add(new Option('全体　発音候補 '+segments.filter(x=>x.attack).length+' 回 ／ 分析 '+flat.length+' 区間'))
-  segments.forEach((p,i)=>picker.add(new Option((i+1)+'　'+p.start.toFixed(2)+'秒　'+(p.index<0?'登録外':(p.index+1)+'音目')+'　'+rows[i][0].status)))
-  picker.selectedIndex=view.idx+1
+  segments.forEach((p,i)=>picker.add(new Option((i+1)+'　'+p.start.toFixed(2)+'秒　'+(p.index<0?'登録外':(p.index+1)+'音目')+'　'+rows[i][0].status+(reasons[i]?' ／ 録音のみ（'+reasons[i]+'）':''))))
+  picker.selectedIndex=unmatched==null?view.idx+1:-1
   picker.onchange=()=>go(picker.selectedIndex-1)
   const plot=add(host,'canvas','')
   plot.setAttribute('aria-label','音程推移と録音波形')
@@ -129,8 +243,8 @@ export function review(host,state,takes,view,realign,message){
       ]){add(dl,'dt',label);add(dl,'dd',value)}
       if(rows[view.idx].length>1){
         const buttons=row(host)
-        btn(buttons,'この部分を聴く',()=>listen(take,p.start,p.end))
-        btn(buttons,'目標音',()=>guide([{...n,change:null,seconds:1,cents:p.cents}],state))
+        btn(buttons,'この部分を聴く',()=>listen(take,p.start,p.end,report))
+        btn(buttons,'目標音',()=>guide([{...n,change:null,seconds:1,cents:p.cents}],state,false,report))
       }
     }
     add(host,'p','— はデータ不足または対象外です。タイは音価比で仮に区切ります。')
@@ -143,7 +257,7 @@ export function review(host,state,takes,view,realign,message){
       cmp.className='compare'
       const pairs=takes.map(t=>results(t,notes,state.a4,view.equal).flat())
       notes.forEach((note,i)=>{
-        if(!note.rest)btn(cmp,(i+1)+' '+note.written+'　'+pairs.map(ps=>ps.filter(p=>p.index===i).map(p=>p.status==='一致'?fmt(p.delta,''):p.status).join(' / ')||'—').join(' → '),()=>go(segments.findIndex(p=>p.index===i)))
+        if(!note.rest)btn(cmp,(i+1)+' '+note.written+'　'+pairs.map(ps=>ps.filter(p=>p.index===i).map(p=>p.status==='一致'?fmt(p.delta,''):p.status).join(' / ')||'—').join(' → '),()=>{const j=segments.findIndex(p=>p.index===i);go(j,j<0?i:undefined)})
       })
     }
   }
@@ -177,13 +291,14 @@ export function review(host,state,takes,view,realign,message){
   target.setAttribute('aria-label','対応する登録音')
   target.add(new Option('登録外','-1'))
   notes.forEach((note,i)=>{if(!note.rest)target.add(new Option((i+1)+' '+note.written,i))})
-  target.value=s?.index??-1
+  target.value=s?.index??(n&&!n.rest?unmatched:-1)
   const actions=row(panel)
   const error=add(panel,'p','')
   const prev=segments[view.idx-1],next=segments[view.idx+1]
   function commit(item){
     segments.sort((a,b)=>a.start-b.start)
     view.idx=segments.indexOf(item)
+    view.unmatched=undefined
     view.edit=true
     refresh()
   }
@@ -200,7 +315,7 @@ export function review(host,state,takes,view,realign,message){
     if(s&&next&&(next.start<b||next.start===s.end))next.start=b
     const item=s||{attack:true}
     if(!s)segments.push(item)
-    Object.assign(item,{start:a,end:b,index,uncertain:false,retry:false})
+    Object.assign(item,{start:a,end:b,index,uncertain:false,retry:false,manual:true,suggested:false})
     commit(item)
   })
   if(s){
@@ -208,6 +323,9 @@ export function review(host,state,takes,view,realign,message){
       const t=cut.valueAsNumber
       if(!(s.start<t&&t<s.end)){error.textContent='区間内の時刻を指定してください。';return}
       const later={...s,start:t,attack,uncertain:false,index:notes.findIndex((x,i)=>i>s.index&&!x.rest&&!segments.some(p=>p.index===i))}
+      // A proposed next slot may skip notes or land on another pitch.
+      later.manual=false
+      later.suggested=later.index!==s.index+1||s.index<0||notes[later.index]?.midi!==n?.midi
       s.end=t;s.uncertain=false
       segments.push(later)
       commit(later)
@@ -219,12 +337,13 @@ export function review(host,state,takes,view,realign,message){
       segments.splice(view.idx+1,1);commit(s)
     })
     btn(actions,'区間を外す',()=>{segments.splice(view.idx,1);go(-1)})
-    add(panel,'p','分割後の後半は次の登録音に対応します。必要に応じて変更してください。接する区間の境界は連動します。')
+    add(panel,'p','分割後は後半の対応先を確認し、「変更を反映」を押してください。接する区間の境界は連動します。')
   }
   add(panel,'p','目標変更の位置や音律は「登録」で音を選んで設定します。原音は変わりません。')
   const bottom=row(host)
   btn(bottom,'再分析',realign)
   btn(bottom,'この録音を削除',()=>{
+    silence()
     if(!confirm('この録音を削除しますか？'))return
     takes.splice(view.take,1)
     view.take=0

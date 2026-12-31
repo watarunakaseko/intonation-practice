@@ -64,3 +64,12 @@ footer{text-align:center;margin-top:12px}
 #draft .pe-sequence{order:-2}
 #draft .pe-info{order:-1}
 #draft .pe-pad{margin:0;width:100%;align-self:center}
+#transport{margin:0}
+#transport button{flex:auto}
+.playback-status:empty{display:none}
+.playback-status{font-weight:700;color:var(--blue)}
+.mix-levels{display:grid;gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));background:#edf4fc;border-radius:10px;padding:8px 12px 0;font-size:.88rem}
+.mix-levels strong{grid-column:1/-1}
+.mix-levels label{display:grid;grid-template-columns:3.5em minmax(0,1fr) 3.5em;align-items:center}
+.mix-levels input{margin:0;padding:0;width:100%;accent-color:var(--blue)}
+.mix-levels span{text-align:right;font-variant-numeric:tabular-nums}

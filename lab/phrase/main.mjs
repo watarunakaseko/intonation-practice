@@ -20,7 +20,7 @@ let takes=[],busy=false,serial=0
 const view={take:0,idx:-1,equal:false}
 const available=programs.some(p=>p.id==='phrase')
 document.querySelector('footer').textContent='ULTRA TUNE　'+release
-$('help').onclick=()=>$('manual').showModal()
+$('help').onclick=()=>{silence();$('manual').showModal()}
 function structure(){
   return JSON.stringify([state.a4,resolve(state).map(n=>[n.midi,n.value,n.dot,n.count,n.inTime,n.rest,n.tie,n.slur])])
 }
@@ -44,7 +44,7 @@ function show(page){
     b.disabled=b.dataset.page==='review'&&!takes.length
   }
   if(page==='play'){
-    score($('playScore'),state,[],i=>{if(!notes[i].rest)guide([notes[i]],state)})
+    score($('playScore'),state,[],i=>{if(!notes[i].rest)guide([notes[i]],state,false,message)})
     $('mode').selectedIndex=+state.tempoMode
     $('bpm').value=state.bpm
     $('count').value=state.count
@@ -72,7 +72,7 @@ for(const id of ['count','bpm'])$(id).onchange=()=>{
   if(el.value&&el.checkValidity()){state[id]=el.valueAsNumber; mount()}
   el.value=state[id]
 }
-$('model').onclick=()=>guide(resolve(state),state).catch(()=>message('お手本を再生できません。'))
+$('model').onclick=()=>guide(resolve(state),state,false,message)
 document.querySelector('.stop').onclick=silence
 function lock(value){
   busy=value
@@ -98,6 +98,7 @@ async function process(recordings,append=false){
     takes=append?[...takes,...batch].slice(-2):batch
     view.take=takes.length-1
     view.idx=-1
+    view.unmatched=undefined
     view.edit=false
     lock(false)
     show('review')
@@ -108,6 +109,7 @@ async function process(recordings,append=false){
   }
 }
 function realign(){
+  silence()
   if(confirm('両方の録音で区間の手動修正を解除し、再分析しますか？'))process(takes)
 }
 $('record').onclick=async()=>{
