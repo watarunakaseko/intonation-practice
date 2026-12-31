@@ -180,9 +180,14 @@ def ensemble(browser):
     for v,i in zip(log['voices'],[0,1]):
         assert abs(v['at']-at-[1,1.6][i])<1e-5 and abs(v['end']-at-[1.5,3][i])<1e-5,log
     l('start').tap()
-    p.locator('.lt-board[data-phase=play]').wait_for()
-    l('start').tap()
-    assert p.evaluate('audioLog.voices.at(-1).end < audioLog.voices.at(-1).at+.5')
+    # Stop on the first painted playing frame. A Playwright round trip and
+    # actionability check can take longer than the entire 500 ms note.
+    p.wait_for_function('''() => {
+        if(!document.querySelector('.lt-board[data-phase=play]')) return false;
+        document.querySelector('[data-l=start]').click();
+        return true;
+    }''')
+    assert p.evaluate('audioLog.voices.at(-1).end < audioLog.voices.at(-1).at+.5'),p.evaluate('audioLog')
     l('start').tap()
     p.locator('.lt-board[data-phase=count]').wait_for()
     p.locator('#homeToggle').tap()
