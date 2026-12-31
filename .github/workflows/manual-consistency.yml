@@ -42,11 +42,10 @@ jobs:
           fi
           python tools/manual.py --check --base "$BASE"
           python tools/test-manual-review.py
-          if [ -z "$UT_MANUAL_BASE" ]; then
+          if ! git diff --quiet "$BASE" HEAD -- development-guide/film/; then
             MOV="$RUNNER_TEMP" python tools/film/check.py
           fi
       - name: アプリ内・共有URL・PDFダウンロードを確認
-        # Some Linux Chromium builds omit H.264/AAC. Use the runner's Google Chrome.
         run: |
           export CHROMIUM="$(command -v google-chrome)"
           "$CHROMIUM" --version

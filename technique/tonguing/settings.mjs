@@ -1,5 +1,5 @@
-import {createDrill, meterInfo, patterns, allPatterns} from './patterns.mjs?v=221';
-import {planPractice} from './practice.mjs?v=221';
+import {createDrill, meterInfo, patterns, allPatterns} from './patterns.mjs?v=222';
+import {planPractice} from './practice.mjs?v=222';
 
 export const defaults = {
   meter:'4/4', bpm:80, countIn:1, guide:true,

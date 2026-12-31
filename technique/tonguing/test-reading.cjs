@@ -144,9 +144,10 @@ test('two fixed lanes and a single moving guide at phone, tablet and presentatio
         }
       }
       draw(0);
-      check(document.querySelector('.tonguing-status').textContent.includes('1 / 4') && !visible().length,'count-in');
+      check(document.querySelector('.tonguing-count').textContent === '1' && !visible().length,'count-in');
       for (let i = 0; i < 16; i++) {
         draw(2+i/8);
+        check(!document.querySelector('.tonguing-count').textContent,'no count while playing');
         check(visible().length === 1 && Math.abs(mid(visible()[0]) - mid(original[i])) < 0.1,'onset ' + i);
         check(rect(visible()[0]).top >= rect(original[i]).bottom,'guide below symbol');
       }

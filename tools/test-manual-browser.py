@@ -48,6 +48,8 @@ def check_chapters(text, model, topic):
 
 
 def check_guide(page, model, digest=False):
+    assert page.locator('video, [id^="film"], [href*="#film"], [href*="/film/"], [src*="/film/"]').count() == 0
+    assert not page.get_by_text("紹介動画", exact=False).count()
     purpose = model["guide"]["purpose"]
     if digest:
         intro = page.locator("details").filter(has_text=purpose["title"])
@@ -87,6 +89,10 @@ def check_navigation(page, model, width, height):
     assert cover.locator("a").count() == 0 and cover.locator("svg").is_visible()
     assert cover.locator(".subtitle").count() == 0
     assert " ".join(cover.inner_text().split()) == f'{model["title"]} {baseline(model)}'
+    assert page.locator("main > :not(.sheet)").count() == 0
+    assert page.locator('a[href^="#"]').evaluate_all(
+        "links => links.every(a => a.hash && document.getElementById(a.hash.slice(1)))")
+    assert not page.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('/film/'))")
     links = page.locator("#contents a")
     assert links.count() == len(plan)
     for i, (key, title, subtitle) in enumerate(plan):
@@ -124,55 +130,6 @@ def check_navigation(page, model, width, height):
             cards[i-1].getBoundingClientRect().bottom <= box.top);
     })"""), width
     check_workflow(page.locator("#cycle"), model)
-
-
-def check_film(browser, root, model, no_media):
-    for width, height in ((390, 844), (768, 1024), (1280, 800)):
-        page = new_page(browser, no_media, viewport={"width": width, "height": height})
-        requests = []
-        page.on("request", lambda request: requests.append(request.url) if request.url.split("?")[0].endswith((".mp4", ".vtt")) else None)
-        page.goto(urljoin(root, model["guidePath"]))
-        page.locator(".watch").click()
-        page.wait_for_function("document.querySelector('#film-cover img').naturalWidth > 0")
-        cover = page.locator("#film-cover")
-        player = page.locator("#film-player")
-        assert cover.is_visible() and not requests
-        assert player.evaluate("v => !v.currentSrc && v.preload === 'none' && !v.autoplay && v.controls")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        assert cover.bounding_box()["y"] >= page.locator(".toolbar").bounding_box()["height"] - 1
-        if no_media:
-            page.close()
-            continue
-        codecs = player.evaluate("""v => v.canPlayType('video/mp4; codecs="avc1.64002A, mp4a.40.2"')""")
-        assert codecs, f"{browser.version} cannot play H.264/AAC. Set CHROMIUM to a compatible browser."
-        if width == 390:
-            # Even a failed fetch must lead back to a user-initiated retry.
-            page.route("**/*.mp4*", lambda route: route.abort(), times=1)
-            cover.click()
-            page.get_by_text("動画を再生できません", exact=False).wait_for()
-            assert cover.is_visible()
-        cover.click()
-        page.wait_for_function("""() => {
-            const v = document.querySelector('video');
-            return v.currentTime > .3 || v.error || document.querySelector('#film-status').textContent;
-        }""", timeout=45000)
-        state = player.evaluate("""v => [v.currentTime, v.readyState, v.error?.message,
-                                         document.querySelector('#film-status').textContent]""")
-        assert state[0] > .3 and not state[2], (width, browser.version, state)
-        assert requests and all(u.startswith(urljoin(root, model["guidePath"] + "film/")) for u in requests)
-        assert player.is_visible() and player.evaluate("v => v.playsInline && v.videoWidth === 1920 && v.videoHeight === 1080")
-        assert abs(player.evaluate("v => v.duration") - model["film"]["seconds"]) < .12
-        player.evaluate("v => {v.pause(); v.volume = .36}")
-        assert player.evaluate("v => v.paused && Math.abs(v.volume - .36) < .01")
-        assert player.evaluate("v => v.textTracks.length === 1 && v.textTracks[0].language === 'ja'")
-        player.evaluate("v => { v.textTracks[0].mode = 'showing'; return v.play() }")
-        page.wait_for_function("""() => document.querySelector('video').textTracks[0]
-            .activeCues?.[0]?.text.includes('譜面を開く音')""")
-        page.close()
-    if no_media:
-        print("PASS film poster and preload settings, three viewports. Media blocked, playback omitted.")
-        return
-    print("PASS film: poster, deferred fetch, retry, playback, duration, pause, volume, three viewports")
 
 
 def check(browser, root, model, no_media):
@@ -243,7 +200,7 @@ def check(browser, root, model, no_media):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--no-media", action="store_true", help="Block media requests and playback, check only the poster")
+    parser.add_argument("--no-media", action="store_true", help="Block media requests and playback")
     args = parser.parse_args()
     model = json.loads(MODEL.read_text(encoding="utf-8"))
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=ROOT)) as server:
@@ -254,5 +211,4 @@ if __name__ == "__main__":
             flags = ["--autoplay-policy=user-gesture-required", "--mute-audio"] if args.no_media else []
             chromium = pw.chromium.launch(executable_path=exe, args=flags)
             check(chromium, root, model, args.no_media)
-            check_film(chromium, root, model, args.no_media)
             chromium.close()
