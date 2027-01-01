@@ -249,7 +249,8 @@ export function reviews(host,api,blocked,retry) {
     host.querySelector('.lt-clear').hidden=takes.length<2;
   }
   function card(take) {
-    const {rows,rate,blob,pitch,guide,duration}=take;
+    const {rows,rate,pitch,guide,duration}=take;
+    const recorded=!!take.blob;
     const box=take.box=document.createElement('section');
     box.className='lt-take';
     box.innerHTML=`
@@ -290,7 +291,7 @@ export function reviews(host,api,blocked,retry) {
     const [all,one]=box.querySelectorAll('.lt-sources');
     const selected=take.selected=()=>rows[select.value];
     let part, windowRange, span=0, position=0;
-    if(blob)save.href=URL.createObjectURL(blob);
+    if(recorded)save.href=URL.createObjectURL(take.blob);
     else {
       save.hidden=get('[data-mix=voice]').parentNode.hidden=get('.lt-mix small').hidden=true;
       for(const button of box.querySelectorAll('[data-play]:not([data-play=guide])'))button.disabled=true;
@@ -298,15 +299,15 @@ export function reviews(host,api,blocked,retry) {
     take.label=name=>{
       get('h4').textContent=name+' ／ '+take.summary;
       box.setAttribute('aria-label',name+'の振り返り');
-      svg.setAttribute('aria-label',name+'の'+(blob?(pitch?'音程差と':'')+'録音レベルの推移':'基準音の区間'));
+      svg.setAttribute('aria-label',name+'の'+(recorded?(pitch?'音程差と':'')+'録音レベルの推移':'基準音の区間'));
       get('.lt-delete').setAttribute('aria-label',name+'を削除');
       save.download='ULTRA-TUNE-longtone-'+name+'-'+take.hz+'Hz.wav';
     };
-    get('.lt-basis').textContent=take.basis+' ／ '+(!blob?'録音なし':!take.analyzePitch?'録音のみ':
+    get('.lt-basis').textContent=take.basis+' ／ '+(!recorded?'録音なし':!take.analyzePitch?'録音のみ':
       pitch?'単音分析（目標±150 cent内・相関0.9以上を採用）':'音程分析を保留');
     const caution=get('.lt-caution');
-    if(blob && guide==='through')caution.textContent='継続中の基準音と演奏を分離できないため、音程の分析を保留します。録音レベルも両方の音を含みます。同時再生ではさらに基準音が重なります。';
-    if(blob && guide==='rest')caution.textContent='予備拍・休息中のお手本がマイクに入り、余韻が演奏の分析に影響することがあります。';
+    if(recorded && guide==='through')caution.textContent='継続中の基準音と演奏を分離できないため、音程の分析を保留します。録音レベルも両方の音を含みます。同時再生ではさらに基準音が重なります。';
+    if(recorded && guide==='rest')caution.textContent='予備拍・休息中のお手本がマイクに入り、余韻が演奏の分析に影響することがあります。';
 
     // Keep the native picker small, including when following a long take.
     const pageSize=100;
@@ -339,7 +340,7 @@ export function reviews(host,api,blocked,retry) {
       const row=selected(), result=row.result;
       get('.lt-target').textContent='第'+(+select.value+1)+'音　記譜 '+row.note.written+' → 実音 '+row.note.concert+
         '（目標 '+targetHz(take,row).toFixed(2)+' Hz）';
-      const message=!blob?'':!result?'グラフを準備中…':
+      const message=!recorded?'':!result?'グラフを準備中…':
         pitch?result.error||report(result):
         (take.analyzePitch?'音程は判定保留':'録音のみ（音程の分析なし）')+(result.error?'\n'+result.error:'');
       if(info.textContent!==message)info.textContent=message;
@@ -426,13 +427,17 @@ export function reviews(host,api,blocked,retry) {
     get('.lt-delete').onclick=()=>remove(take);
     take.paint=()=>{
       detail();
-      progress.textContent=!blob?'':take.done<rows.length?'グラフを準備中　'+take.done+' / '+rows.length+'音':
+      progress.textContent=!recorded?'':take.done<rows.length?'グラフを準備中　'+take.done+' / '+rows.length+'音':
         take.unavailable?'録音の欠落などでグラフに表示できない音が'+take.unavailable+'音あります。':'';
       move(position,true);
     };
     take.release=()=>{
       take.disposed=true;
-      if(blob) {URL.revokeObjectURL(save.href);save.removeAttribute('href')}
+      if(recorded) {URL.revokeObjectURL(save.href);save.removeAttribute('href')}
+      // A browser can retain the last tapped button until the next gesture.
+      // Drop the recording and observations even if that DOM tree survives.
+      take.blob=null;
+      rows.length=0;
       box.remove();
     };
     scope(null);

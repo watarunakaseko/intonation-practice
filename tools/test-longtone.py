@@ -626,8 +626,17 @@ def long_review(browser):
     card.get_by_role('button',name='この音・同時再生').tap()
     p.wait_for_function("document.querySelector('.lt-controls span').textContent==='再生完了'")
     assert p.evaluate('audioLog.buffers.at(-1).length===12000')
+    # Chromium can retain a disconnected click target. Keep it explicitly
+    # and verify the original recording is still eligible for collection.
+    p.evaluate("""()=>{
+      window.lastDelete=document.querySelector('.lt-delete');
+      window.originalWav=new WeakRef(wavs[0]);
+      wavs.length=0;
+    }""")
     card.locator('.lt-delete').tap()
     assert not p.locator('.lt-take').count()
+    p.request_gc()
+    assert p.evaluate("!lastDelete.isConnected && !originalWav.deref()")
     print('PASS synthetic 10 min, 2400 notes, 48 kHz, bounded reads, clock, zoom, output change and last note')
     p.close()
 
