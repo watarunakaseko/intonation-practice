@@ -28,6 +28,7 @@ function preferSession(type){
 function endPlayback(run,text,immediate=false){
   if(playback!==run)return
   playback=null
+  globalThis.UTScreenWake?.('phrasePlayback',false)
   run.cancel?.()
   clearTimeout(run.timer)
   const {bus,sources}=run
@@ -161,6 +162,7 @@ async function play(options,report=()=>{},label){
     ctx.addEventListener('statechange',run.interrupted)
     run.bus=ctx.createGain()
     schedule(run,options)
+    globalThis.UTScreenWake?.('phrasePlayback',true)
     report(label+'を再生中')
   }catch(error){
     const reason=error?.name==='NotAllowedError'?'ブラウザが再生を許可しませんでした。':error?.message||'音声の初期化に失敗しました。'
@@ -199,6 +201,7 @@ function release(r){
   r.bus?.disconnect()
   r.restore?.()
   job=null
+  globalThis.UTScreenWake?.('phraseRecord',false)
 }
 export function cancel(){
   if(job)release(job)
@@ -214,6 +217,7 @@ export function finish(){
 export async function record(state,progress,complete){
   silence()
   const r=job={restore:preferSession('play-and-record')}
+  globalThis.UTScreenWake?.('phraseRecord',true)
   try{
     await context().resume()
     if(job!==r)return

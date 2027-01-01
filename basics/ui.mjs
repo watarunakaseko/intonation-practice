@@ -32,7 +32,6 @@ export function mount(host, score, conductor, api) {
   let animation, settingBusy = false, startSerial = 0, playError = '';
   let record, recording, recordRequest, take, recordSerial = 0, recordSections = [];
   let ranges = [], lastSeen = -Infinity, lastLocation, playState = '', metroStamp = '';
-  let wakeLock, wakePending = false;
   let pdfViewer, pdfOpen=0, pdfPage, pdfScale=1, pdfWhole=false, pdfFromMenu=false, currentPdfPage, pdfInteracting=false;
   let pdfProjection=false,pdfFullscreen=false,pdfGuideData,pdfGuideRequest,pdfVerified,guidePosition=null,pdfRegion='',drawnPage;
   let scoreStart, measuresByPage, revealMeasure;
@@ -471,19 +470,9 @@ export function mount(host, score, conductor, api) {
     get('pdfTempo').disabled=Boolean(locked);
     get('syncVoiceRow').hidden=!sync?.active();
     sync?.publish();sync?.paint();
-    if (!playing() && animation) {clearInterval(animation);animation=0;dropWake()}
+    if (!playing() && animation) {clearInterval(animation);animation=0;globalThis.UTScreenWake?.('basics',false)}
   }
 
-  async function requestWake(){
-    if (wakeLock || wakePending || !navigator.wakeLock) return;
-    wakePending=true;
-    try {
-      const lock=await navigator.wakeLock.request('screen');
-      if (!playing()) await lock.release();
-      else {wakeLock=lock;lock.addEventListener('release',()=>{if (wakeLock===lock) wakeLock=null})}
-    } catch {} finally {wakePending=false}
-  }
-  function dropWake(){wakeLock?.release().catch(()=>{});wakeLock=null}
   function update() {
     playback.tick();render();
     if (record && api.clock()-record.start >= recordLimit) finishRecord();
@@ -496,7 +485,7 @@ export function mount(host, score, conductor, api) {
     previousTempo=null;playback.start(position,options,at);
     api.metroAnimate();
     if (!animation) animation=setInterval(update,24);
-    requestWake();
+    globalThis.UTScreenWake?.('basics',true);
   }
   async function start(position) {
     if(sync?.active()){sync.command('start',{position,selected:scoreStart?.start??null});return}
@@ -553,7 +542,7 @@ export function mount(host, score, conductor, api) {
     recordRequest?.abort();recordRequest=null;
     put('recordStatus','');
     if (record){api.discardCapture(record);record=null}
-    dropWake();api.metroRestore();
+    globalThis.UTScreenWake?.('basics',false);api.metroRestore();
     get('pdfDialog').close();get('reviewDialog').close();
     get('practice').hidden=true;get('menu').hidden=false;recordStatus();
   }

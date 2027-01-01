@@ -1,5 +1,5 @@
-/* ULTRA TUNE 1.19.3 (build 226): resilient network-first navigation and score assets; rhythm training revision. */
-const CACHE_NAME = 'intonation-nav-v226';
+/* ULTRA TUNE 1.20.0 (build 227): resilient network-first navigation and score assets; rhythm training revision. */
+const CACHE_NAME = 'intonation-nav-v227';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const BASICS_HOME_ICON = 'basics/home-icon.png';
@@ -27,7 +27,7 @@ self.addEventListener('install', event => {
       const response = await fetch(SHELL, {cache:'reload'});
       if (response.ok) await saveResponse(SHELL, response);
       await Promise.all(['staff/treble.png','staff/bass.png',BASICS_HOME_ICON].map(async name=>{try{const url=new URL(name,SCOPE).href;const r=await fetch(url,{cache:'reload'});if(r.ok)await saveResponse(url,r)}catch{}}));
-      await Promise.all(['audio/engine.js','audio/metronome.js','audio/pendulum.js','audio/output-timing.mjs','audio/spoken-count.js','audio/pa-mixer.css','learning/core.js','learning/steps.js','learning/learning.css','learning/peer-session.mjs','learning/qr-camera.mjs',
+      await Promise.all(['audio/screen-wake.js','audio/engine.js','audio/metronome.js','audio/pendulum.js','audio/output-timing.mjs','audio/spoken-count.js','audio/pa-mixer.css','learning/core.js','learning/steps.js','learning/learning.css','learning/peer-session.mjs','learning/qr-camera.mjs',
         ...TECHNIQUE_ASSETS].map(async name=>{
         try { const url=new URL(name,SCOPE).href,response=await fetch(url,{cache:'reload'});if(response.ok)await saveResponse(url,response); } catch (_) {}
       }));
@@ -101,7 +101,7 @@ self.addEventListener('fetch', event => {
   const guideAsset = relative === 'guide/pitch-review-patterns.png' || relative === 'guide/color-vision-check.png';
   const staffAsset = /^staff\/(treble|bass)\.png$/.test(relative);
   const learningAsset = /^learning\/(?:core\.js|(?:peer-session|qr-camera)\.mjs|steps\.js|results\.js|learning\.css|vendor\/qrcode\.js)$/.test(relative);
-  const audioAsset = relative==='audio/output-timing.mjs' || /^audio\/(?:metronome\.js|pendulum\.js|engine\.js|spoken-count\.js|pa-mixer\.css|count-(?:ja|en)\.wav)$/.test(relative);
+  const audioAsset = relative==='audio/output-timing.mjs' || /^audio\/(?:screen-wake\.js|metronome\.js|pendulum\.js|engine\.js|spoken-count\.js|pa-mixer\.css|count-(?:ja|en)\.wav)$/.test(relative);
   const sightAsset = /^solfege\/sight-(?:ui|score|analysis|notation)\.mjs$/.test(relative) || relative === 'solfege/sight.css';
   const techniqueAsset = TECHNIQUE_ASSETS.includes(relative + url.search);
   if (!techniqueAsset && !navigation && !songAsset && !captureAsset && !guideAsset && !staffAsset && !learningAsset && !audioAsset && !sightAsset && relative !== BASICS_HOME_ICON) return;

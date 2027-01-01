@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {practice,preset,validate,pitches,cueScheduler,roots,endpoints,tonicBounds} from './practice.mjs';
+import {audioPlan} from './ui.mjs';
 import {segments,analyze} from './review.mjs';
 
 // Exercise the app's real spelling, transposition, scale engine and pitch detector.
@@ -77,7 +78,7 @@ test('whitelist, custom order, repeat, time cuts, stable random lookahead',()=>{
 
 test('count, click grid, hold/rest boundaries and cue cursor under repeated lookahead',()=>{
   for(const meter of ['2/4','3/4','4/4','6/8'])for(const bpm of [40,60,137,240])for(const countIn of [0,1,2])
-  for(const rest of [0,1,4])for(const guide of ['off','rest','through']){
+  for(const rest of [0,1,4,32])for(const guide of ['off','rest','through']){
     const s={...preset,meter,bpm,countIn,rest,guide,type:'sequence',notes:['B3','H3','C4'],hold:2};
     const p=build(s),events=[];
     const schedule=cueScheduler(p,s,cue=>events.push(cue));
@@ -85,7 +86,7 @@ test('count, click grid, hold/rest boundaries and cue cursor under repeated look
     for(let t=-.14;t<p.end;t+=.025){
       schedule?.(t,Math.max(p.begin,t+.12));schedule?.(t,Math.max(p.begin,t+.12));
     }
-    assert.equal(events.length,guide==='through'?3:guide==='rest' && rest*p.beat>=.5?2:0);
+    assert.equal(events.length,guide==='through'?3:guide==='rest'?Number(!!countIn)+(rest?2:0):0);
     for(let i=0;i<3;i++){
       assert.equal(p.read(p.start(i)).phase,'play');
       assert.equal(p.read(p.start(i)).current,p.pitch(i));
@@ -93,10 +94,13 @@ test('count, click grid, hold/rest boundaries and cue cursor under repeated look
     }
     for(const cue of events) {
       const i=p.series.indexOf(cue.note);
-      assert.ok(cue.from>=p.begin);
+      near(cue.from,i?p.stop(i-1):0);
+      assert.equal(p.read(cue.from).sounding,cue.note);
+      assert.equal(p.read(cue.to-.00001).sounding,cue.note);
+      assert.equal(p.read(cue.to).sounding??null,guide==='through'?p.pitch(i+1):null);
       assert.equal(p.read(cue.from+.001).sounding,cue.note);
       if(guide==='rest'){
-        assert.ok(cue.from>p.stop(i-1) && cue.to<p.start(i));
+        near(cue.to,p.start(i));
         assert.equal(p.read(cue.from).current,cue.note);
       } else near(cue.to,p.stop(i));
     }
@@ -249,7 +253,7 @@ test('arbitrary bounds clip each scale direction, including a non-tonic melodic 
 });
 
 test('a rest advances the displayed pair once and leaves capture and scheduling on their own time',()=>{
-  for(const type of ['sequence','random'])for(const guide of ['off','rest','through'])for(const rest of [0,1,4]){
+  for(const type of ['sequence','random'])for(const guide of ['off','rest','through'])for(const rest of [0,1,4,32]){
     const plan=build({type,guide,rest,notes:['B3','H3','C4'],rounds:2,hold:2});
     for(const t of [-1,0,plan.begin-.01])assert.equal(plan.read(t).current,plan.pitch(0));
     for(let i=0;i<6;i++){
@@ -279,4 +283,52 @@ test('a rest advances the displayed pair once and leaves capture and scheduling 
   assert.equal(timed.read(12).current,null);
   assert.equal(timed.read(12).next,null);
   assert.equal(timed.read(12).sounding,null);
+});
+
+test('cue reservations cover long rests and recover once after a stalled tick',()=>{
+  const s={...preset,countIn:0,bpm:40,rest:32,guide:'rest'};
+  const p=build(s),events=[];
+  const schedule=cueScheduler(p,s,cue=>events.push(cue));
+  schedule(-.14,0);
+  assert.equal(events.length,0);
+  schedule(11.9,12);
+  assert.deepEqual(events,[p.reference(1)]);
+  schedule(73,73.1);
+  schedule(73,73.1);
+  assert.deepEqual(events,[p.reference(1),p.reference(2)]);
+  schedule(180,180.1);
+  assert.equal(events.length,2);
+});
+
+test('one envelope for adjacent unisons, ordered gain ramps on a clipped last note',()=>{
+  function render(extra) {
+    const s={...preset,type:'sequence',notes:['B3','B3','C4'],hold:1,rest:0,guide:'through',...extra};
+    const plan=build(s),events=[];
+    const context={currentTime:0,createGain(){
+      const ramps=events.at(-1).ramps;
+      const log=(value,time)=>ramps.push([time,value]);
+      return {connect(){},disconnect(){},gain:{value:.32,setValueAtTime:log,linearRampToValueAtTime:log,
+        cancelScheduledValues(t){while(ramps.length && ramps.at(-1)[0]>=t)ramps.pop()}}};
+    }};
+    const api={oscillator(midi){
+      const event={midi,ramps:[]};events.push(event);
+      return {connect(){},start(t){event.start=t},stop(t){event.end=t}};
+    }};
+    const audio=audioPlan(api,plan,s,1,context,{});
+    audio.schedule(-1,plan.end);
+    audio.schedule(-1,plan.end);
+    for(const {ramps,start,end} of events){
+      assert.deepEqual(ramps,[[start,0],[ramps[1][0],.32],[ramps[2][0],.32],[end,0]]);
+      assert.ok(ramps.slice(1).every(([at],i)=>at>ramps[i][0]));
+    }
+    return {events,audio,context};
+  }
+  const {events,audio,context}=render({});
+  assert.deepEqual(events.map(v=>[v.midi,v.start,v.end]),[[58,1,7],[60,7,8]]);
+  context.currentTime=4;audio.cancel();
+  near(events[0].end,4.008);
+  const clipped=render({notes:['B3','C4'],bpm:61,countIn:0,limit:'time',seconds:1});
+  assert.equal(clipped.events.length,2);
+  near(clipped.events[1].end,2);
+  assert.equal(render({rest:1,guide:'rest'}).events.length,3);
 });

@@ -293,6 +293,7 @@ export function mount(host){
   new ResizeObserver(()=>arm.resize()).observe($('dial'));
   function stop(){
     player.stop();
+    globalThis.UTScreenWake?.('labMetro',false);
     $('play').disabled=false;
     cancelAnimationFrame(frame);
     if(boost)level(20);
@@ -316,6 +317,7 @@ export function mount(host){
       if(await player.start()===false)return;
       $('play').disabled=false;
       if(document.hidden)return stop();
+      globalThis.UTScreenWake?.('labMetro',true);
       $('play').textContent='■ 停止';
       $('play').classList.add('playing');
       $('stopInside').hidden=false;

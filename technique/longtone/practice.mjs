@@ -180,24 +180,19 @@ export function practice(s,music,seed=Math.floor(Math.random()*2**32)) {
     v=Math.imul(v^(v>>>15),0x735a2d97);
     return series[((v^(v>>>15))>>>0)%series.length];
   }
-  const stop=i=>Math.min(start(i)+beat*s.hold,end);
+  const stop=i=>Math.min(s.rest?start(i)+beat*s.hold:start(i+1),end);
   function reference(i) {
     const note=pitch(i);
     if (!note || s.guide==='off') return null;
-    const at=start(i), rest=i?s.rest*beat:0;
-    // A preview needs room to fade out before the next attack. A continuing
-    // cue is one envelope, never a second attack at the rest/play boundary.
-    if (s.guide==='rest') {
-      if (rest<.5) return null;
-      return {note,from:at-Math.min(rest-.1,1),to:at-.2};
-    }
-    const from=rest>=.5?at-Math.min(rest-.1,1):at;
-    return stop(i)-from<.04?null:{note,from,to:stop(i)};
+    // Reuse the score boundaries exactly, including a time-limited last note.
+    const from=i===0?0:s.rest?stop(i-1):start(i);
+    const to=s.guide==='rest'?start(i):stop(i);
+    return to>from?{note,from,to}:null;
   }
   function read(t) {
     const elapsed=Math.max(0,t-begin), remaining=Math.max(0,Math.ceil(duration-elapsed-1e-8));
     if (t>=end-1e-8) return {phase:'end',remaining:0};
-    const i=Math.floor(elapsed/slot+1e-8);
+    const i=Math.floor((elapsed+1e-8)/slot);
     const counting=t>=0 && t<begin-1e-8;
     const resting=t>=stop(i)-1e-8;
     const phase=t<0?'ready':counting?'count':resting?'rest':'play';
@@ -209,7 +204,7 @@ export function practice(s,music,seed=Math.floor(Math.random()*2**32)) {
     const shown=resting?i+1:i, cue=reference(shown);
     return {phase,i,current:pitch(shown),next:pitch(shown+1),progress,remaining,
       beats:Math.ceil((to-Math.max(from,t))/beat-1e-8), number:pulse%meter+1,
-      sounding:cue && t>=cue.from && t<cue.to?cue.note:null,
+      sounding:cue && t>=0 && t>=cue.from-1e-8 && t<cue.to-1e-8?cue.note:null,
       restAhead:Math.ceil((Math.min(start(i+1),end)-stop(i))/beat-1e-8)};
   }
   return {begin,end,beat,slot,start,stop,series,pitch,reference,read,changes:[]};
@@ -217,14 +212,21 @@ export function practice(s,music,seed=Math.floor(Math.random()*2**32)) {
 
 // Independent monotone cursor. The click scheduler can rewind on a fader edit.
 export function cueScheduler(plan,settings,play) {
-  let cursor=settings.guide==='rest'?1:0;
-  if (settings.guide==='off' || (settings.guide==='rest' && settings.rest*plan.beat<.5)) return;
+  if (settings.guide==='off') return;
+  let cursor=0;
+  function next() {
+    if (settings.guide==='rest') {
+      if (!plan.begin && !cursor) cursor=1;
+      if (cursor && !settings.rest) return null;
+    }
+    return plan.reference(cursor++);
+  }
+  let cue=next();
   return (elapsed,horizon)=>{
-    while (plan.start(cursor)<plan.end-1e-8 && plan.start(cursor)-1<=horizon) {
-      const cue=plan.reference(cursor);
-      if (cue && cue.from>horizon) break;
-      cursor++;
-      if (cue && cue.from>elapsed+.003) play(cue);
+    while (cue && cue.from<=horizon) {
+      // If rendering stalled, recover the remaining cue without shifting its end.
+      if (cue.to>elapsed) play(cue);
+      cue=next();
     }
   };
 }

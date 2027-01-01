@@ -21,7 +21,7 @@ export function calibration(adapter,{schedule,eligible,refresh}){
       closeInput(run);run=null;
     }
     for(const voice of voices)try{voice.stop()}catch{}
-    voices.clear();
+    voices.clear();globalThis.UTScreenWake?.('probe',false);
   }
   function play(at,follower){
     if(!follower&&!run)return;
@@ -34,8 +34,9 @@ export function calibration(adapter,{schedule,eligible,refresh}){
     for(const start of slots){
       const voice=ctx.createBufferSource();
       voice.buffer=buffer;voice.connect(adapter.probeOutput());
-      voice.onended=()=>{voice.disconnect();voices.delete(voice)};
+      voice.onended=()=>{voice.disconnect();voices.delete(voice);globalThis.UTScreenWake?.('probe',voices.size)};
       voices.add(voice);voice.start(at+start+offset);
+      globalThis.UTScreenWake?.('probe',true);
     }
   }
   function check(job){
