@@ -202,12 +202,24 @@ export function practice(s,music,seed=Math.floor(Math.random()*2**32)) {
     const pulse=Math.max(0,Math.floor((t-from)/beat+1e-8));
     // Advance only the score. Recording, clicks and the envelope keep their slot.
     const shown=resting?i+1:i, cue=reference(shown);
-    return {phase,i,current:pitch(shown),next:pitch(shown+1),progress,remaining,
+    return {phase,i,current:pitch(shown),next:pitch(shown+1),progress,remaining,from,to,
       beats:Math.ceil((to-Math.max(from,t))/beat-1e-8), number:pulse%meter+1,
       sounding:cue && t>=0 && t>=cue.from-1e-8 && t<cue.to-1e-8?cue.note:null,
       restAhead:Math.ceil((Math.min(start(i+1),end)-stop(i))/beat-1e-8)};
   }
   return {begin,end,beat,slot,start,stop,series,pitch,reference,read,changes:[]};
+}
+
+// Fit only the actual phase to the track. Accents follow the global click
+// grid, even when a hold or a rest starts in the middle of a 6/8 group.
+export function gaugeTicks({from,to},beat,meter) {
+  const compound=meter==='6/8', perBeat=compound?1:2;
+  const span=(to-from)/beat*perBeat, offset=Math.round(from/beat)*perBeat;
+  const ticks=[];
+  for(let i=1;i<span-1e-8;i++) {
+    ticks.push({fraction:i/span,major:(offset+i)%(compound?3:2)===0});
+  }
+  return ticks;
 }
 
 // Independent monotone cursor. The click scheduler can rewind on a fader edit.
