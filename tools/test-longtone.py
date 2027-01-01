@@ -417,8 +417,26 @@ def solo(browser):
     l('guide').select_option('off')
     l('record').select_option('record')
     l('next').tap()
+    # Lose one block within the note. A missing level must not imply a
+    # failed pitch analysis when the student chose recording only.
+    p.evaluate("""()=>{
+      window.AudioWorkletNode=class extends AudioWorkletNode {
+        constructor(...args){
+          super(...args);
+          const at=this.context.currentTime+.5;
+          this.port.addEventListener('message',e=>{
+            if(e.data.data && !window.dropped && e.data.frame>=at*this.context.sampleRate) {
+              window.dropped=true;
+              e.stopImmediatePropagation();
+            }
+          });
+        }
+      };
+    }""")
     l('start').tap()
     p.locator('.lt-take').first.get_by_text('音程の分析なし',exact=False).wait_for()
+    assert p.evaluate('window.dropped') and '録音に欠落' in p.locator('.lt-take p').first.inner_text()
+    assert not p.locator('.lt-take').first.locator('.lt-amplitude').count()
     assert not p.locator('.lt-take .lt-frames').count()
     assert p.locator('.lt-take').count()==2
     p.locator('.lt-take').first.get_by_text('全体を再生').tap()

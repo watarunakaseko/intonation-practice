@@ -165,7 +165,8 @@ async function measure(take,api,blocked) {
       const a=Math.round(row.start*rate), b=Math.round(row.end*rate);
       try {
         if(!merged.some(([lo,hi])=>lo<=a && hi>=b)) {
-          row.result={error:'録音に欠落があるため判定保留'};
+          row.result={error:take.pitch?'録音に欠落があるため判定保留':
+            '録音に欠落があるため、この音の録音レベルを表示できません。'};
         } else {
           // Amortize Blob reads for as many as 2,400 short notes. Keep at
           // most eight seconds of PCM16 or one longer hold, never the full take.
@@ -302,8 +303,9 @@ export function reviews(host,api,blocked) {
     }
     function detail() {
       const row=selected(), result=row?.result;
-      const message=!row?'演奏区間が短すぎます。':!result?'グラフを準備中…':result.error ||
-        (pitch?report(result):take.analyzePitch?'音程は判定保留':'録音のみ（音程の分析なし）');
+      const message=!row?'演奏区間が短すぎます。':!result?'グラフを準備中…':
+        pitch?result.error||report(result):
+        (take.analyzePitch?'音程は判定保留':'録音のみ（音程の分析なし）')+(result.error?'\n'+result.error:'');
       if(info.textContent!==message)info.textContent=message;
     }
     take.paint=()=>{
