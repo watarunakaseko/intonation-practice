@@ -1,6 +1,6 @@
-import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName, techniqueGroups} from './patterns.mjs?v=225';
-import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs?v=225';
-import {mountReading} from './reading.mjs?v=225';
+import {patterns, presets, meterInfo, mixedGroups, allPatterns, letters, rhythmName, techniqueGroups} from './patterns.mjs?v=226';
+import {defaults, prepare, sharedSettings, expandSettings} from './settings.mjs?v=226';
+import {mountReading} from './reading.mjs?v=226';
 
 const storageKey = 'tonguing-settings-v1';
 // Device preferences stay separate from v1 shared practice conditions.
@@ -803,7 +803,6 @@ export function mount(host,api) {
     leave, toggleRun, describe,
     ready:() => !!plan,
     recording:() => !!capture || recordingPending || finishing,
-    duplex:() => !!capture,
     reviewing:() => !audio.paused,
     capture(){ if (!plan) throw Error('設定を確認してください。'); return {s:sharedSettings(settings)}; },
     restore(data){ const s = expandSettings(data); planFor(s); leave(); shared = true; restore(s); },

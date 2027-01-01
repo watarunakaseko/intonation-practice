@@ -14,7 +14,7 @@ const span=value=>value===null?'判定不能':Math.abs(value)<.012?'ほぼ一致
 const statusLabel={correct:'✔ 合っている',near:'△ 少しずれている',different:'× 異なる音高',unknown:'? 判定不能'};
 
 export function mountSight(host,api){
-  let settings=preset(0), score, layouts, state='ready', generation=0, capture, frame, transport, attempt=0;
+  let settings=preset(0), score, layouts, state='ready', generation=0, capture, request, frame, transport, attempt=0;
   let activeTake, previousTake, selected, playing, contextTask, unlocked=false, groupRecording=false;
   const nodes=new Set();
   host.classList.add('sight-training');
@@ -175,6 +175,7 @@ export function mountSight(host,api){
   }
   function cancel(){
     generation++;stopPlayback();cancelAnimationFrame(frame);
+    request?.abort();request=null;
     if(capture)api.discard(capture);
     capture=null;transport=null;
     if(locked.includes(state))state='ready';
@@ -249,13 +250,13 @@ export function mountSight(host,api){
     const serial=++generation;
     put('status',record?'マイクと録音を準備しています…':'音声を準備しています…');
     try{
-      if(!await api.enable())throw Error('音声を開始できません。');
-      if(serial!==generation)return;
       if(record){
-        const pending=await api.prepare(()=>serial===generation);
-        if(serial!==generation){if(pending)api.discard(pending);return}
-        capture=pending;capture.cap.accept=false;
-      }
+        request=new AbortController();
+        const pending=await api.prepare(request.signal);
+        if(serial!==generation){api.discard(pending);return}
+        request=null;capture=pending;capture.cap.accept=false;
+      }else if(!await api.enable())throw Error('音声を開始できません。');
+      if(serial!==generation)return;
       if(settings.preview<0){startCount();return}
       state='preview';paint();
       const deadline=settings.preview>0?performance.now()+settings.preview*1000:null;
