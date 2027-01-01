@@ -57,6 +57,10 @@
 - [Noto CJK のライセンス](https://github.com/notofonts/noto-cjk/blob/main/Sans/LICENSE)
 - [GitHub Pages の配信上限](https://docs.github.com/ja/pages/getting-started-with-github-pages/github-pages-limits)
 
+## 練習中の画面の自動ロック
+
+- [W3C｜Screen Wake Lock API 草案](https://www.w3.org/TR/screen-wake-lock/) の表示状態、取得と解除、電池残量・省電力による制約。要求の成功だけでは実機での抑制を保証できない。
+
 ## メトロノームの出力とiPhoneでの比較
 
 - [Apple｜AVAudioSession](https://developer.apple.com/documentation/avfaudio/avaudiosession) と [defaultToSpeaker](https://developer.apple.com/documentation/avfaudio/avaudiosession/categoryoptions-swift.struct/defaulttospeaker)。ネイティブのカテゴリ・モードと、playAndRecordでのスピーカー経路の指定。

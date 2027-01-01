@@ -140,6 +140,7 @@ export function mountSight(host,api){
   }
   function paint(){
     const busy=locked.includes(state), review=state==='review';
+    globalThis.UTScreenWake?.('sight',playing || state==='count' || state==='sing' || (state==='preview' && settings.preview>0));
     host.dataset.state=state;
     el('start').hidden=busy||api.learning?.projecting();
     el('before').hidden=busy||review;
@@ -415,7 +416,7 @@ export function mountSight(host,api){
       if(duration>0)osc.start(origin,from*unit,duration);
       else {nodes.delete(node);osc.disconnect();gain.disconnect()}
     }
-    playing={token};put('status',kind==='voice'?'歌声を再生中':kind==='both'?'お手本と歌声を再生中':'お手本を再生中');
+    playing={token};paint();put('status',kind==='voice'?'歌声を再生中':kind==='both'?'お手本と歌声を再生中':'お手本を再生中');
     function draw(){
       if(playing?.token!==token)return;
       const time=from+Math.max(0,ctx.currentTime-origin)/unit;

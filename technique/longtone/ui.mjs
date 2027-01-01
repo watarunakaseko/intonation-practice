@@ -1,5 +1,5 @@
-import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler} from './practice.mjs?v=226';
-import {reviews,segments} from './review.mjs?v=226';
+import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler} from './practice.mjs?v=227';
+import {reviews,segments} from './review.mjs?v=227';
 
 const key='longtone-settings-v1';
 const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認と開始'];
@@ -10,23 +10,46 @@ const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0
 const list=values=>Object.fromEntries(values.map(v=>[v,v]));
 const mixWarning='基準音と演奏をマイクで分離できません。継続中は録音のみです。分析には「なし」をおすすめします。';
 
-function audioPlan(api,plan,s,origin,context,bus) {
+export function audioPlan(api,plan,s,origin,context,bus) {
   const nodes=new Set();
+  let last;
   const schedule=cueScheduler(plan,s,({note,from,to})=>{
-    const source=api.oscillator(note.midi,s.mode==='group'?'bbClarinet':s.instrument);
-    const gain=context.createGain(), a=origin+from,b=origin+to;
-    gain.gain.setValueAtTime(0,a);
-    gain.gain.linearRampToValueAtTime(.32,a+.012);
-    gain.gain.setValueAtTime(.32,b-.012);
-    gain.gain.linearRampToValueAtTime(0,b);
-    source.connect(gain);gain.connect(bus);
-    const node={source,gain};
-    nodes.add(node);
-    source.onended=()=>{nodes.delete(node);source.disconnect();gain.disconnect()};
-    source.start(a);source.stop(b);
+    const a=Math.max(context.currentTime,origin+from), b=origin+to;
+    if (b<=a) return;
+    // Join adjacent unisons before the previous release. The clock and score
+    // still advance independently, even for an unlimited single-note exercise.
+    let node=last;
+    if (node && node.midi===note.midi && node.end===a &&
+        context.currentTime<node.release) {
+      node.gain.gain.cancelScheduledValues(node.release);
+    } else {
+      const source=api.oscillator(note.midi,s.mode==='group'?'bbClarinet':s.instrument);
+      const gain=context.createGain();
+      gain.gain.setValueAtTime(0,a);
+      gain.gain.linearRampToValueAtTime(.32,a+Math.min(.012,(b-a)/3));
+      source.connect(gain);gain.connect(bus);
+      node=last={source,gain,midi:note.midi,start:a};
+      nodes.add(node);
+      source.onended=()=>{nodes.delete(node);source.disconnect();gain.disconnect()};
+      source.start(a);
+    }
+    node.end=b;
+    node.release=b-Math.min(.012,(b-a)/3);
+    node.gain.gain.setValueAtTime(.32,node.release);
+    node.gain.gain.linearRampToValueAtTime(0,b);
+    node.source.stop(b);
   });
   return {schedule,cancel(){
-    for(const {source,gain} of nodes){gain.disconnect();source.stop()}
+    const now=context.currentTime;
+    for(const {source,gain,start,end} of nodes){
+      if (now<=start || now>=end) {gain.disconnect();source.stop();continue}
+      const level=gain.gain.value;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(level,now);
+      const stop=Math.min(end,now+.008);
+      gain.gain.linearRampToValueAtTime(0,stop);
+      source.stop(stop);
+    }
     nodes.clear();
   }};
 }
@@ -341,8 +364,9 @@ export function mount(host,api) {
     get('solo').hidden=!solo();
     put('warning',s.guide==='through'?mixWarning:'音程は目安です。周囲の音やスピーカーの音も入る場合があります。');
     put('cueHelp',s.guide==='off'?'合図と表示を頼りに、自分で音をイメージします。':
-      (s.rest*60/s.bpm<.5?'休息がないか短いため予告音は鳴りません。':'次の実音を休息の終わり近くに示します。')+
-      (s.guide==='through'?'最初の演奏から鳴り、演奏中も続きます。':'演奏前には消音します。'));
+      (s.countIn?'予備拍の間は最初の実音を鳴らします。':'')+
+      (s.rest?'休息の間は次の実音を鳴らします。':'')+
+      (s.guide==='through'?'演奏中も途切れずに鳴ります。':s.countIn||s.rest?'演奏に入ると止まります。':'予備拍も休息もないため、基準音は鳴りません。'));
     get('volume').hidden=step<6 || s.guide==='off';
   }
   function describe(s) {

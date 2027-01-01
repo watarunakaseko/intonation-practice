@@ -2,7 +2,7 @@ import {createPeerSession,networkServers} from '../learning/peer-session.mjs?v=r
 import {createQrCamera} from '../learning/qr-camera.mjs';
 import {forwardAnswer, readSignal, receiveAnswers, signalLink} from '../learning/sync-links.mjs?v=ready198';
 
-import {calibration} from './calibration.mjs?v=199';
+import {calibration} from './calibration.mjs?v=227';
 import {probeDuration} from './output-timing.mjs?v=199';
 
 const horizon=.36, dispatchAhead=.28, maxGuests=3;

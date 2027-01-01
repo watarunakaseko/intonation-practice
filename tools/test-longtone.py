@@ -139,6 +139,7 @@ def ensemble(browser):
     l('start').tap()
     p.locator('.lt-board[data-phase=count]').wait_for()
     assert l('beats').inner_text() in ('1','2')
+    assert l('cue').inner_text()=='♪ B3'
     p.locator('.lt-board[data-phase=rest]').wait_for()
     assert l('current').inner_text()=='H3' and l('future').inner_text()==''
     assert l('staff').get_by_role('img',name='H3').count()==1 and not l('nextStaff').locator('svg').count()
@@ -148,10 +149,10 @@ def ensemble(browser):
     assert len(log['clicks'])==8 and len(log['words'])==2 and log['requests']==0,log
     at=log['clicks'][0]
     assert all(abs(t-at-i*.5)<1e-6 for times in [log['words'],log['clicks']] for i,t in enumerate(times)),log
-    assert len(log['voices'])==1,log
-    v=log['voices'][0]
-    assert abs(v['hz']-442*2**(-10/12))<.01 and abs(v['at']-at-1.6)<1e-5 and abs(v['end']-at-2.3)<1e-5,log
-    print('PASS only next concert H3 in rest, silent last rest, exact click / count times',log)
+    assert len(log['voices'])==2,log
+    for v,midi,a,b in zip(log['voices'],[58,59],[0,1.5],[1,2.5]):
+        assert abs(v['hz']-442*2**((midi-69)/12))<.01 and abs(v['at']-at-a)<1e-5 and abs(v['end']-at-b)<1e-5,log
+    print('PASS full count and rest, silent last rest, exact click / count times',log)
     link=share(p,l)
     q=open_page(browser,link)
     r=item(q)
@@ -182,7 +183,7 @@ def ensemble(browser):
     at=log['clicks'][0]
     assert len(log['voices'])==2 and len(log['clicks'])==8 and log['requests']==0,log
     for v,i in zip(log['voices'],[0,1]):
-        assert abs(v['at']-at-[1,1.6][i])<1e-5 and abs(v['end']-at-[1.5,3][i])<1e-5,log
+        assert abs(v['at']-at-[0,1.5][i])<1e-5 and abs(v['end']-at-[1.5,3][i])<1e-5,log
     l('start').tap()
     # Stop on the first painted playing frame. A Playwright round trip and
     # actionability check can take longer than the entire 500 ms note.
@@ -191,11 +192,11 @@ def ensemble(browser):
         document.querySelector('[data-l=start]').click();
         return true;
     }''')
-    assert p.evaluate('audioLog.voices.at(-1).end < audioLog.voices.at(-1).at+.5'),p.evaluate('audioLog')
+    assert p.evaluate('audioLog.voices.at(-1).end < audioLog.voices.at(-1).at+1.5'),p.evaluate('audioLog')
     l('start').tap()
     p.locator('.lt-board[data-phase=count]').wait_for()
     p.locator('#homeToggle').tap()
-    assert p.evaluate('audioLog.voices.at(-1).end < audioLog.voices.at(-1).at')
+    assert p.evaluate('audioLog.voices.at(-1).end < audioLog.voices.at(-1).at+1.5')
     print('PASS share / QR / local reuse / continuous envelopes, volume, cancel and leave',log)
     p.close()
 
@@ -233,10 +234,58 @@ def compound(browser):
     start=log['clicks'][0]
     assert all(abs(at-start-i/2)<1e-6 for times in [log['words'],log['clicks']] for i,at in enumerate(times))
     for i,v in enumerate(log['voices']):
-        assert abs(v['at']-start-3-i/2)<1e-6 and abs(v['end']-v['at']-.5)<1e-6
+        assert abs(v['at']-start-[0,3.5][i])<1e-6 and abs(v['end']-start-3.5-i/2)<1e-6
         assert abs(v['hz']-442*2**((i-11)/12))<.01
     assert p.evaluate('audioLog.requests==0')
     print('PASS 6/8 count, continuous without rest, tenor sax written C5 and C-sharp5, concert B3 and H3')
+    p.close()
+
+
+def guided_recording(browser):
+    p=open_page(browser)
+    l=item(p)
+    l('next').tap()
+    l('type').select_option('single')
+    l('octave').select_option('4')
+    l('grid').locator('button').nth(6).tap()
+    l('next').tap()
+    l('meter').select_option('2/4')
+    l('bpm').fill('240')
+    l('countIn').select_option('2')
+    l('next').tap()
+    l('hold').fill('3')
+    l('rest').fill('1')
+    l('next').tap()
+    l('rounds').fill('2')
+    l('next').tap()
+    l('guide').select_option('rest')
+    l('record').select_option('analyze')
+    l('next').tap()
+    l('start').tap()
+    p.wait_for_function('document.querySelector(".lt-take audio")?.duration>0')
+    # Full WAV includes two 250 ms rests, but not the one-second count-in.
+    assert abs(p.locator('.lt-take audio').first.evaluate('a=>a.duration')-2)<.001
+    assert p.locator('.lt-take select option').count()==2
+    log=p.evaluate('audioLog')
+    origin=log['clicks'][0]
+    assert len(log['voices'])==2,log
+    for v,a,b in zip(log['voices'],[0,1.75],[1,2]):
+        assert abs(v['at']-origin-a)<1e-5 and abs(v['end']-origin-b)<1e-5,log
+    p.locator('.lt-take button').first.tap()
+    p.wait_for_function('Math.abs(document.querySelector(".lt-take audio").duration-.75)<.001')
+    p.evaluate('fixture.close()')
+    l('summary').locator('button').nth(5).tap()
+    l('guide').select_option('through')
+    l('record').select_option('off')
+    l('next').tap()
+    p.evaluate("audioLog.voices=[];audioLog.clicks=[]")
+    l('start').tap()
+    p.locator('.lt-board[data-phase=end]').wait_for()
+    log=p.evaluate('audioLog')
+    assert len(log['voices'])==1,log
+    v=log['voices'][0]
+    assert abs(v['at']-log['clicks'][0])<1e-6 and abs(v['end']-v['at']-2.75)<1e-6,log
+    print('PASS count 2 bars, 250 ms preview, 2 s take / .75 s slice, single 2.75 s unison voice')
     p.close()
 
 
@@ -584,5 +633,6 @@ with sync_playwright() as pw:
     ensemble(browser)
     compound(browser)
     solo(browser)
+    guided_recording(browser)
     browser.close()
     assert not errors,errors
