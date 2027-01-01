@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 from io import BytesIO
 from urllib.parse import urlsplit
 
@@ -245,6 +246,20 @@ def compound(browser):
 
 def guided_recording(browser):
     p=open_page(browser)
+    # The real-time browser can drop input quanta. Observe only frame ranges
+    # independently of the app, so we can verify both gaps and complete notes.
+    p.evaluate("""()=>{
+      window.captured=[];
+      window.AudioWorkletNode=class extends AudioWorkletNode {
+        constructor(...args){
+          super(...args);
+          window.captureRate=this.context.sampleRate;
+          this.port.addEventListener('message',({data:m})=>{
+            if(m.data)captured.push([m.frame,m.frame+m.data.length]);
+          });
+        }
+      };
+    }""")
     l=item(p)
     l('next').tap()
     l('type').select_option('single')
@@ -269,13 +284,27 @@ def guided_recording(browser):
     assert abs(p.locator('.lt-take audio').first.evaluate('a=>a.duration')-2)<.001
     assert p.locator('.lt-take select option').count()==2
     box=p.locator('.lt-take')
-    box.locator('.lt-frames').wait_for(state='attached')
-    p.wait_for_function("!document.querySelector('.lt-progress').textContent")
+    p.wait_for_function("!document.querySelector('.lt-progress').textContent.includes('準備中')")
     assert box.locator('.lt-rests').count()==1 and 'お手本' in box.inner_text()
-    for cls in ['.lt-frames','.lt-amplitude']:
-        assert box.locator(cls).get_attribute('d').count('M')==2
     log=p.evaluate('audioLog')
     origin=log['clicks'][0]
+    rate,blocks=p.evaluate('[captureRate,captured]')
+    first=round((origin+1)*rate)
+    received=bytearray(rate*2)
+    for start,end in blocks:
+        lo=max(0,start-first)
+        hi=min(len(received),end-first)
+        if hi>lo:
+            received[lo:hi]=bytes([1])*(hi-lo)
+    valid=[all(received[i*rate:i*rate+round(.75*rate)]) for i in range(2)]
+    assert any(valid),blocks
+    assert ('欠落' in box.locator('.lt-progress').inner_text())==(not all(valid))
+    for cls in ['.lt-frames','.lt-amplitude']:
+        paths=box.locator(cls).get_attribute('d').split('M')[1:]
+        # No path may enter either rest or cross a note boundary.
+        spans=[list(map(float,re.findall(r'(?:^|L)([0-9.]+) ',path))) for path in paths]
+        assert all(any(39+i*156<=min(xs)<=max(xs)<=39+i*156+117 for i in range(2)) for xs in spans)
+        assert [any(39+i*156<=xs[0]<=39+i*156+117 for xs in spans) for i in range(2)]==valid
     assert len(log['voices'])==2,log
     for v,a,b in zip(log['voices'],[0,1.75],[1,2]):
         assert abs(v['at']-origin-a)<1e-5 and abs(v['end']-origin-b)<1e-5,log
@@ -302,7 +331,7 @@ def guided_recording(browser):
     # Subtracting the AudioContext origin can leave a fractional ulp in the
     # duration. Check the cursor to within one recorded sample, not as text.
     p.wait_for_function("""()=>Math.abs(Number(document.querySelector(
-        '[data-l=review] [data-play-cursor]').getAttribute('x1'))-273)<312/(2*fixture.sampleRate)""")
+        '[data-l=review] [data-play-cursor]').getAttribute('x1'))-273)<312/(2*captureRate)""")
     assert box.locator('select').input_value()=='1' and '第2音' in box.locator('.lt-position strong').inner_text()
     assert box.locator('.lt-rests').count()==1
     print('PASS whole and selected time, bidirectional cursor and rest gaps')
