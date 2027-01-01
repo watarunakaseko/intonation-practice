@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {practice,preset,validate,pitches,cueScheduler,roots,endpoints,tonicBounds} from './practice.mjs';
+import {practice,preset,validate,pitches,cueScheduler,roots,endpoints,tonicBounds,gaugeTicks} from './practice.mjs';
 import {audioPlan} from './ui.mjs';
-import {segments,analyze} from './review.mjs';
+import {segments,analyze,trace} from './review.mjs';
 
 // Exercise the app's real spelling, transposition, scale engine and pitch detector.
 const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
@@ -331,4 +331,71 @@ test('one envelope for adjacent unisons, ordered gain ramps on a clipped last no
   assert.equal(clipped.events.length,2);
   near(clipped.events[1].end,2);
   assert.equal(render({rest:1,guide:'rest'}).events.length,3);
+});
+
+test('eighth ticks and progress follow the absolute meter, including clipped holds and rests',()=>{
+  for(const meter of ['2/4','3/4','4/4','6/8'])for(const bpm of [40,60,137,240])
+  for(const countIn of [0,1,2])for(const hold of [1,4,32])for(const rest of [0,2,32]){
+    const plan=build({meter,bpm,countIn,hold,rest,limit:'time',seconds:37});
+    const eighth=plan.beat/(meter==='6/8'?1:2);
+    for(let from=0;from<plan.end-1e-7;) {
+      const state=plan.read(from), {to}=state;
+      near(state.from,from);
+      assert.ok(to>from);
+      near(state.progress,0);
+      near(plan.read(from+(to-from)*.37).progress,.37);
+      const marks=gaugeTicks(state,plan.beat,meter);
+      assert.equal(marks.length,Math.ceil((to-from)/eighth-1e-8)-1);
+      marks.forEach(({fraction,major},i)=>{
+        const at=from+fraction*(to-from);
+        near(at,from+(i+1)*eighth);
+        assert.equal(major,Math.round(at/eighth)%(meter==='6/8'?3:2)===0);
+        near(plan.read(at).progress,fraction);
+      });
+      from=to;
+    }
+  }
+  // 137 BPM for 1 second is 4 + 17/30 eighths. No stretched last tick.
+  for(const hold of [1,3]) {
+    const plan=build({hold,rest:3,bpm:137,limit:'time',seconds:1});
+    const state=plan.read(plan.end-.01);
+    assert.equal(state.phase,hold===1?'rest':'play');
+    near(gaugeTicks(state,plan.beat,'4/4').at(-1).fraction,hold===1?60/77:120/137);
+  }
+});
+
+test('pitch and RMS traces break on unreliable windows, silence, missing intervals and note boundaries',()=>{
+  const rate=48000,target=442;
+  const pcm=Float32Array.from({length:rate*2},(_,i)=>{
+    const t=i/rate;
+    const amplitude=t<.8?.25:t<1?0:.5;
+    return amplitude*Math.sin(2*Math.PI*target*2**(-22/1200)*t);
+  });
+  const result=analyze(pcm,rate,target,music);
+  near(result.attack.center,-22,1);near(result.sustain.center,-22,1);
+  near(result.amplitude[1].db,20*Math.log10(.25/Math.SQRT2),.1);
+  near(result.amplitude.at(-1).db-result.amplitude[1].db,6.02,.1);
+  assert.ok(result.frames.some(f=>f.t>.85 && f.t<.95 && !Number.isFinite(f.cents)));
+  const series=[{start:0,result},{start:2,result:{error:'missing'}},{start:4,result}];
+  for(const [name,key] of [['frames','cents'],['amplitude','db']]){
+    const path=trace(series,name,key,t=>t,v=>v);
+    assert.equal(path.match(/M/g).length,4);
+    assert.doesNotMatch(path,/NaN|Infinity/);
+  }
+  const mock=confidence=>({...music,pitch:(_p,_r,t)=>({hz:target,confidence:confidence(t)})});
+  const gap=analyze(pcm,rate,target,mock(t=>t>.6 && t<.7?.899:.9));
+  assert.equal(trace([{start:0,result:gap}],'frames','cents',t=>t,v=>v).match(/M/g).length,2);
+  for(const r of [analyze(pcm,rate,target,mock(t=>t>1.1?1:.5)),
+    analyze(pcm,rate,target,mock(t=>t<.9?1:.5)),analyze(pcm.fill(0),rate,target,music)]){
+    assert.equal(r.attack,null);assert.equal(r.sustain,null);
+    assert.ok(r.frames.every(f=>!Number.isFinite(f.cents)));
+  }
+  const fragment=segments(build({hold:1,rest:0,limit:'time',seconds:3}),1.04);
+  near(fragment[1].end-fragment[1].start,.04);
+  assert.equal(analyze(pcm.subarray(0,rate*.04),rate,target,music).frames.length,0);
+  let called=0;
+  const disabled=analyze(pcm,rate,null,{pitch:()=>called++,sampleTimes:()=>called++});
+  assert.equal(called,0);
+  assert.equal(disabled.frames.length,0);
+  assert.ok(disabled.amplitude.every(f=>!Number.isFinite(f.db)));
 });

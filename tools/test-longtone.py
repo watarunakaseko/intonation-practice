@@ -139,8 +139,10 @@ def ensemble(browser):
     l('start').tap()
     p.locator('.lt-board[data-phase=count]').wait_for()
     assert l('beats').inner_text() in ('1','2')
+    assert l('ticks').locator('i').count()==3 and l('ticks').locator('.lt-major').count()==1
     assert l('cue').inner_text()=='♪ B3'
     p.locator('.lt-board[data-phase=rest]').wait_for()
+    assert l('ticks').locator('i').count()==3 and l('ticks').locator('.lt-major').count()==1
     assert l('current').inner_text()=='H3' and l('future').inner_text()==''
     assert l('staff').get_by_role('img',name='H3').count()==1 and not l('nextStaff').locator('svg').count()
     p.locator('.lt-board[data-phase=end]').wait_for()
@@ -266,13 +268,40 @@ def guided_recording(browser):
     # Full WAV includes two 250 ms rests, but not the one-second count-in.
     assert abs(p.locator('.lt-take audio').first.evaluate('a=>a.duration')-2)<.001
     assert p.locator('.lt-take select option').count()==2
+    box=p.locator('.lt-take')
+    box.locator('.lt-frames').wait_for(state='attached')
+    p.wait_for_function("!document.querySelector('.lt-progress').textContent")
+    assert box.locator('.lt-rests').count()==1 and 'お手本' in box.inner_text()
+    for cls in ['.lt-frames','.lt-amplitude']:
+        assert box.locator(cls).get_attribute('d').count('M')==2
     log=p.evaluate('audioLog')
     origin=log['clicks'][0]
     assert len(log['voices'])==2,log
     for v,a,b in zip(log['voices'],[0,1.75],[1,2]):
         assert abs(v['at']-origin-a)<1e-5 and abs(v['end']-origin-b)<1e-5,log
-    p.locator('.lt-take button').first.tap()
+    def seek(fraction, duration):
+        svg=box.locator('svg')
+        rect=svg.bounding_box()
+        svg.tap(position={'x':(39+312*fraction)*rect['width']/360,'y':rect['height']/2})
+        assert abs(box.locator('audio').evaluate('a=>a.currentTime')-fraction*duration)<.02
+        assert abs(float(box.locator('[data-play-cursor]').get_attribute('x1'))-39-312*fraction)<3
+    seek(.45,2)  # Rest.
+    box.locator('select').select_option('1')
+    assert abs(box.locator('audio').evaluate('a=>a.currentTime')-1)<.01
+    box.get_by_text('この音を聴く').tap()
     p.wait_for_function('Math.abs(document.querySelector(".lt-take audio").duration-.75)<.001')
+    p.wait_for_function("document.querySelector('.lt-take audio').currentTime>.05")
+    assert box.locator('.lt-rests').count()==0
+    assert box.locator('.lt-position strong').inner_text()=='第2音'
+    box.locator('audio').evaluate('a=>a.pause()')
+    seek(.5,.75)
+    assert '0:01.3' in box.locator('.lt-position span').inner_text()
+    box.get_by_text('全体を再生').tap()
+    p.wait_for_function("document.querySelector('.lt-take audio').duration===2 && !document.querySelector('.lt-take audio').paused")
+    box.locator('audio').evaluate('a=>{a.pause();a.currentTime=1.5}')
+    p.wait_for_function("document.querySelector('[data-l=review] [data-play-cursor]').getAttribute('x1')==='273'")
+    assert box.locator('.lt-rests').count()==1
+    print('PASS whole and selected time, bidirectional cursor and rest gaps')
     p.evaluate('fixture.close()')
     l('summary').locator('button').nth(5).tap()
     l('guide').select_option('through')
@@ -321,6 +350,23 @@ def solo(browser):
         p.wait_for_function('!document.querySelector(".lt-take audio").paused')
         p.locator('.lt-take button').first.tap()
         p.evaluate('fixture.close()')
+    for w,h in SIZES:
+        p.set_viewport_size({'width':w,'height':h})
+        assert p.evaluate("""()=>[...document.querySelectorAll('.lt-take')].every(b=>{
+          const r=b.getBoundingClientRect();
+          return r.left>=0 && r.right<=innerWidth+1 && b.scrollWidth<=b.clientWidth+1 &&
+            b.querySelector('svg').getBoundingClientRect().width>200;
+        })"""),(w,h)
+    for i,label in [(1,'前回'),(0,'今回')]:
+        card=p.locator('.lt-take').nth(i)
+        assert label in card.locator('h4').inner_text()
+        card.get_by_text('全体を再生').tap()
+        p.wait_for_function("""i=>[...document.querySelectorAll('.lt-take audio')].every(
+            (a,j)=>i===j?!a.paused && a.currentTime>.04:a.paused)""",arg=i)
+    l('zoom').tap()
+    assert p.evaluate("[...document.querySelectorAll('.lt-take audio')].every(a=>a.paused)")
+    l('zoom').tap()
+    print('PASS two takes, exclusive playback, zoom pause and eight review viewports')
     link=share(p,l)
     q=open_page(browser,link)
     q.locator('.learning-session').wait_for()
@@ -330,10 +376,23 @@ def solo(browser):
     l('guide').select_option('through')
     l('next').tap()
     l('start').tap()
-    p.get_by_text('分析を保留します。',exact=False).filter(visible=True).wait_for()
+    p.locator('.lt-take').first.get_by_text('分析を保留します。',exact=False).wait_for()
+    p.locator('.lt-take').first.locator('.lt-amplitude').wait_for(state='attached')
+    assert not p.locator('.lt-take').first.locator('.lt-frames').count()
+    p.evaluate('fixture.close()')
+    l('summary').locator('button').nth(5).tap()
+    l('guide').select_option('off')
+    l('record').select_option('record')
+    l('next').tap()
+    l('start').tap()
+    p.locator('.lt-take').first.get_by_text('音程の分析なし',exact=False).wait_for()
+    assert not p.locator('.lt-take .lt-frames').count()
     assert p.locator('.lt-take').count()==2
+    p.locator('.lt-take').first.get_by_text('全体を再生').tap()
+    p.evaluate("window.lastPlayer=document.querySelector('.lt-take audio')")
+    p.wait_for_function('!lastPlayer.paused')
     p.locator('#homeToggle').tap()
-    assert not p.locator('.lt-take').count() and p.evaluate("track.readyState==='ended'")
+    assert not p.locator('.lt-take').count() and p.evaluate("track.readyState==='ended' && lastPlayer.paused && !lastPlayer.src")
     print('PASS recording comparison, no mic from URL, hold analysis with continuous tone, discard on exit')
     p.close()
 

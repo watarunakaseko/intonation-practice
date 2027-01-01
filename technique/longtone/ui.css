@@ -57,7 +57,7 @@
 [data-phase=count] .lt-signal strong {font-size:min(16cqw,20cqh)}
 [data-phase=rest] .lt-signal {background:#815100}
 [data-phase=rest] .lt-now {color:#0049d5}
-.lt-pitches {height:57%; background:white; color:#132e4c; grid-template-columns:50% 50%; font-size:min(4.5cqw,6.5cqh)}
+.lt-pitches {height:54%; background:white; color:#132e4c; grid-template-columns:50% 50%; font-size:min(4.5cqw,6.5cqh)}
 .lt-pitches>div {display:grid; height:100%; min-height:0; align-items:center; grid-template-rows:15% 51% 21% 13%}
 .lt-next {border-left:2px solid #dbe6ef; color:#365473}
 .lt-pitches strong,.lt-pitches b {display:block; white-space:nowrap; line-height:1.05}
@@ -74,9 +74,12 @@
   .lt-pitches b {font-size:min(2.4cqw,7cqh)}
   .lt-pitches span {font-size:min(3.4cqw,8cqh)}
 }
-.lt-track {height:4%; background:#d8e5f5}
-.lt-track div {background:#0049d5; height:100%; transform-origin:left}
-[data-phase=rest] .lt-track div {background:#995600}
+.lt-track {position:relative; height:7%; background:#d8e5f5; overflow:hidden}
+.lt-track [data-l=bar] {background:#0049d5; height:100%; transform-origin:left}
+[data-phase=rest] .lt-track [data-l=bar] {background:#995600}
+.lt-track i {position:absolute; bottom:0; width:max(1px,.13cqw); height:52%; background:#142c49;
+  transform:translateX(-50%); box-shadow:1px 0 white}
+.lt-track .lt-major {height:100%; width:clamp(1.5px,.32cqw,5px); box-shadow:max(1px,.15cqw) 0 white}
 .lt-meta {height:15%; font-size:min(3.5cqw,6.6cqh); color:#19395b; background:#eef5ff; grid-template-columns:34% 34% 32%}
 .lt-run {margin:8px 0}
 @media(max-width:480px) {
@@ -147,3 +150,16 @@ body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) 
   #longtonePanel .lt-range>label {margin:5px 0}
   #longtonePanel [data-l=ends] {font-size:clamp(.79rem,3.7vw,.91rem); text-wrap:balance}
 }
+
+.lt-comparison {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); gap:10px}
+.lt-take {min-width:0; padding:clamp(8px,2vw,14px); font-variant-numeric:tabular-nums}
+.lt-take h4 {color:#143f83; overflow-wrap:anywhere}
+.lt-position {display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px}
+.lt-position span {font-size:.9rem}
+.lt-chart {background:#f4f8fc; border-radius:9px; margin:4px auto; max-width:540px}
+.lt-chart svg {display:block; width:100%; cursor:crosshair; fill:#223b58; font-size:13px; font-weight:600}
+.lt-chart [data-play-cursor] {stroke:#b54400}
+.lt-take .lt-row button {flex:1 1 auto}
+#longtonePanel .lt-take select {flex:1 1 13em; min-width:0; width:100%}
+#longtonePanel .lt-take button:last-child {background:#143f83; color:white}
+.lt-caution,.lt-progress {font-size:.9rem; color:#714108}

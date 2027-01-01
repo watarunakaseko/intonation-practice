@@ -1,5 +1,5 @@
-import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler} from './practice.mjs?v=227';
-import {reviews,segments} from './review.mjs?v=227';
+import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler, gaugeTicks} from './practice.mjs?v=228';
+import {reviews,segments} from './review.mjs?v=228';
 
 const key='longtone-settings-v1';
 const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認と開始'];
@@ -8,7 +8,7 @@ const number=(id,label,min,max)=>`<label>${label}<input data-l="${id}" type="num
 const button=(id,label)=>`<button type="button" data-l="${id}">${label}</button>`;
 const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 const list=values=>Object.fromEntries(values.map(v=>[v,v]));
-const mixWarning='基準音と演奏をマイクで分離できません。継続中は録音のみです。分析には「なし」をおすすめします。';
+const mixWarning='基準音と演奏をマイクで分離できません。継続中は音程の分析を保留します。音程の確認には「なし」をおすすめします。';
 
 export function audioPlan(api,plan,s,origin,context,bus) {
   const nodes=new Set();
@@ -139,7 +139,7 @@ export function mount(host,api) {
             <strong data-l="future"></strong><b data-l="actual"></b>
           </div>
         </div>
-        <div class="lt-track"><div data-l="bar"></div></div>
+        <div class="lt-track" aria-hidden="true"><div data-l="bar"></div><div data-l="ticks"></div></div>
         <div class="lt-meta"><span data-l="pulse"></span><span data-l="cue"></span><span data-l="remain"></span></div>
       </div>
       <div class="lt-row lt-run">${button('start','▶ 開始')}${button('zoom','拡大表示')}${button('metro','メトロノーム')}${button('edit','設定に戻る')}</div>
@@ -173,7 +173,6 @@ export function mount(host,api) {
   options('limit',{rounds:'反復回数',time:'時間を指定',free:'無制限'});
   options('guide',guides);
   options('record',{off:'録音しない',record:'録音のみ',analyze:'録音して音程を分析'});
-  const review=reviews(get('review'),api);
   const solo=()=>field('mode')==='solo';
   const rests=()=>field('restOn')==='yes';
   let notes=[],step,settings,plan,previous,shared=false,dirty=false;
@@ -182,6 +181,7 @@ export function mount(host,api) {
   let running=false,finishing=false,request,take,completed,generation=0;
   let record='off',hz;
   const locked=()=>running || finishing || !!request;
+  const review=reviews(get('review'),api,locked);
   const volume=()=>{
     get('level').value=api.volume.value;
     put('percent',api.volume.value+'%');
@@ -497,8 +497,23 @@ export function mount(host,api) {
     const name=settings.mode==='group'?pitch.concert:pitch.written;
     el.replaceChildren(music.staffPitchArt(pitch.note,settings.clef,renderRange,name));
   }
+  let gaugeKey;
+  function drawGauge(state) {
+    const {from,to}=state.phase==='end'?plan.read(plan.end-1e-6):state;
+    const key=[settings.meter,plan.beat,from,to].join('/');
+    if(key!==gaugeKey) {
+      gaugeKey=key;
+      get('ticks').replaceChildren(...gaugeTicks({from,to},plan.beat,settings.meter).map(({fraction,major})=>{
+        const tick=document.createElement('i');
+        tick.style.left=fraction*100+'%';
+        if(major)tick.className='lt-major';
+        return tick;
+      }));
+    }
+    get('bar').style.transform='scaleX('+(state.progress??1)+')';
+  }
   function draw(t,countNote='') {
-    const state=plan.read(t),{phase,current,next,progress,beats,remaining,sounding}=state;
+    const state=plan.read(t),{phase,current,next,beats,remaining,sounding}=state;
     const group=settings.mode==='group', count=phase==='count', rest=phase==='rest';
     const board=get('board');
     if(board.dataset.phase!==phase)board.dataset.phase=phase;
@@ -515,7 +530,7 @@ export function mount(host,api) {
     put('future',big(next));put('actual',small(next));
     drawStaff('staff',current);
     drawStaff('nextStaff',next);
-    get('bar').style.transform='scaleX('+(progress??1)+')';
+    drawGauge(state);
     const meter=Number(settings.meter[0]);
     const pulse=1+Math.floor(Math.max(0,t)/plan.beat+1e-8)%meter;
     put('pulse',phase!=='end'?(phase==='ready'?settings.meter:pulse+' / '+meter+'拍'):'');
@@ -537,6 +552,7 @@ export function mount(host,api) {
     get('start').disabled=finishing && !running;
     get('edit').disabled=locked();
     get('title').closest('.lt-setup').inert=locked();
+    if(!locked())review.resume();
     if(!locked() && document.activeElement===get('start'))get('start').scrollIntoView({block:'nearest'});
     put('start',request?'準備を中止':running?(take?'■ 停止・録音中':'■ 停止'):record==='off'?'▶ もう一度':'● 再挑戦');
     api.updateMetroLevel();
