@@ -1,6 +1,7 @@
 """Play the home entry. Supply a known 442 Hz tone instead of any real microphone."""
 import base64
 import json
+import wave
 import os
 import re
 from io import BytesIO
@@ -13,7 +14,14 @@ from playwright.sync_api import sync_playwright
 URL = os.getenv('UT_TEST_URL', 'http://127.0.0.1:8765/')
 SIZES = [(320,568), (390,844), (568,320), (844,390), (768,1024), (1024,768), (1280,800), (1920,1080)]
 FIXTURE = """
-window.audioLog={voices:[],clicks:[],words:[],requests:0};
+window.audioLog={voices:[],clicks:[],words:[],requests:0,buffers:[]};
+window.nodes=[];
+window.wavs=[];
+const createURL=URL.createObjectURL;
+URL.createObjectURL=function(blob){
+  if(blob.type==='audio/wav')wavs.push(blob);
+  return createURL.call(URL,blob);
+};
 navigator.mediaDevices.getUserMedia=async ()=>{
   audioLog.requests++;
   if(window.deny)throw new DOMException('denied','NotAllowedError');
@@ -24,13 +32,14 @@ navigator.mediaDevices.getUserMedia=async ()=>{
   return mic.stream;
 };
 const connect=AudioNode.prototype.connect;
-const targets=new WeakMap();
+const targets=window.targets=new WeakMap();
 AudioNode.prototype.connect=function(out){targets.set(this,out);return connect.apply(this,arguments)};
 const start=OscillatorNode.prototype.start,stop=OscillatorNode.prototype.stop;
 const records=new WeakMap();
 OscillatorNode.prototype.start=function(at) {
   if(at && this.context instanceof AudioContext){
-    const event={at,hz:this.frequency.value};records.set(this,event);audioLog.voices.push(event);
+    const event={at,hz:this.frequency.value};
+    nodes.push(this);records.set(this,event);audioLog.voices.push(event);
     window.reference=targets.get(targets.get(targets.get(this)));
   }
   return start.apply(this,arguments);
@@ -42,6 +51,10 @@ OscillatorNode.prototype.stop=function(at) {
 const click=AudioBufferSourceNode.prototype.start;
 AudioBufferSourceNode.prototype.start=function(at){
   if(at && this.context instanceof AudioContext)(this.buffer.duration>5?audioLog.words:audioLog.clicks).push(at);
+  if(at && this.buffer?.duration>=.1 && this.context instanceof AudioContext){
+    audioLog.buffers.push({at,length:this.buffer.length,rate:this.buffer.sampleRate});
+    nodes.push(this);
+  }
   return click.apply(this,arguments);
 };
 """
@@ -244,8 +257,68 @@ def compound(browser):
     p.close()
 
 
-def guided_recording(browser):
-    p=open_page(browser)
+def compare_playback(p,box):
+    # AudioContext reservations, not a mock media clock. Start each scope at
+    # its head and check both the count-in exclusion and the silent rests.
+    for scope in ['この音','全体']:
+        for kind in ['自分の演奏','基準音','同時再生']:
+            box.locator('.lt-begin').tap()
+            p.evaluate("audioLog.voices=[];audioLog.buffers=[];nodes=[]")
+            box.get_by_role('button',name=scope+'・'+kind).tap()
+            p.wait_for_function("document.querySelector('.lt-seek').value>.025")
+            log=p.evaluate('audioLog')
+            voices,buffers=log['voices'],log['buffers']
+            assert len(buffers)==int(kind!='基準音'),log
+            assert len(voices)==(0 if kind=='自分の演奏' else 2 if scope=='全体' else 1),log
+            if buffers:
+                assert buffers[0]['length']/buffers[0]['rate']==(2 if scope=='全体' else .75)
+            for i,v in enumerate(voices):
+                assert abs(v['end']-v['at']-.75)<1e-6 and v['hz']==442,log
+                assert abs(v['at']-voices[0]['at']-i)<1e-6
+            if kind=='同時再生':
+                assert voices[0]['at']==buffers[0]['at']
+                assert p.evaluate('nodes[0].context===nodes[1].context')
+            if kind=='同時再生' and scope=='全体':
+                box.locator('.lt-mix summary').tap()
+                for key,level in [('voice',.44),('guide',.18)]:
+                    fader=box.locator('[data-mix='+key+']')
+                    for val in [0,100,25]:
+                        fader.evaluate("(el,v)=>{el.value=v;el.dispatchEvent(new Event('input'))}",val)
+                        p.wait_for_function("""([k,v])=>Math.abs(targets.get(targets.get(nodes[k])).gain.value-v)<.002""",
+                                            arg=[0 if key=='voice' else 1,val*level/100])
+                box.locator('.lt-mix summary').tap()
+            if scope=='全体' and kind=='同時再生':
+                p.wait_for_function("document.querySelector('.lt-stop').disabled")
+                assert box.locator('.lt-controls span').inner_text()=='再生完了'
+            else:
+                box.locator('.lt-stop').tap()
+    # A rapid mode switch while reading the Blob must not revive stale sources.
+    p.evaluate("""()=>{
+      audioLog.buffers=[];audioLog.voices=[];
+      const group=document.querySelector('.lt-sources');
+      for(let i=0;i<12;i++)group.children[i%3].click();
+      group.children[1].click();
+    }""")
+    p.wait_for_function("document.querySelector('.lt-seek').value>.03")
+    assert not p.evaluate("audioLog.buffers.length")
+    box.locator('select').select_option('1')
+    assert box.locator('.lt-stop').is_disabled()
+    # Compare the downloaded file byte-for-byte with the capture Blob created
+    # before any replay or mixer operation.
+    with p.expect_download() as event:
+        box.locator('a').tap()
+    raw=event.value.path().read_bytes()
+    with wave.open(BytesIO(raw)) as wav:
+        assert wav.getnchannels()==1 and wav.getsampwidth()==2
+        assert wav.getnframes()==2*wav.getframerate()
+    assert p.evaluate("""async s=>{
+      const original=new Uint8Array(await wavs[0].arrayBuffer()), downloaded=atob(s);
+      return downloaded.length===original.length && original.every((n,i)=>n===downloaded.charCodeAt(i));
+    }""",base64.b64encode(raw).decode())
+    print('PASS six playback paths, one clock, live gains, rapid switches, natural end and original WAV')
+
+
+def observe_capture(p):
     # The real-time browser can drop input quanta. Observe only frame ranges
     # independently of the app, so we can verify both gaps and complete notes.
     p.evaluate("""()=>{
@@ -253,6 +326,7 @@ def guided_recording(browser):
       window.AudioWorkletNode=class extends AudioWorkletNode {
         constructor(...args){
           super(...args);
+          window.captured=[];
           window.captureRate=this.context.sampleRate;
           this.port.addEventListener('message',({data:m})=>{
             if(m.data)captured.push([m.frame,m.frame+m.data.length]);
@@ -260,6 +334,23 @@ def guided_recording(browser):
         }
       };
     }""")
+
+
+def capture_coverage(p, count_in=0):
+    rate,blocks,origin=p.evaluate('[captureRate,captured,audioLog.clicks[0]]')
+    first=round((origin+count_in)*rate)
+    received=bytearray(rate*2)
+    for start,end in blocks:
+        lo=max(0,start-first)
+        hi=min(len(received),end-first)
+        if hi>lo:
+            received[lo:hi]=bytes([1])*(hi-lo)
+    return rate,received
+
+
+def guided_recording(browser):
+    p=open_page(browser)
+    observe_capture(p)
     l=item(p)
     l('next').tap()
     l('type').select_option('single')
@@ -279,25 +370,18 @@ def guided_recording(browser):
     l('record').select_option('analyze')
     l('next').tap()
     l('start').tap()
-    p.wait_for_function('document.querySelector(".lt-take audio")?.duration>0')
+    p.wait_for_function('document.querySelector(".lt-seek")?.max>0')
     # Full WAV includes two 250 ms rests, but not the one-second count-in.
-    assert abs(p.locator('.lt-take audio').first.evaluate('a=>a.duration')-2)<.001
+    assert abs(float(p.locator('.lt-seek').first.get_attribute('max'))-2)<.001
     assert p.locator('.lt-take select option').count()==2
     box=p.locator('.lt-take')
     p.wait_for_function("!document.querySelector('.lt-progress').textContent.includes('準備中')")
     assert box.locator('.lt-rests').count()==1 and 'お手本' in box.inner_text()
     log=p.evaluate('audioLog')
     origin=log['clicks'][0]
-    rate,blocks=p.evaluate('[captureRate,captured]')
-    first=round((origin+1)*rate)
-    received=bytearray(rate*2)
-    for start,end in blocks:
-        lo=max(0,start-first)
-        hi=min(len(received),end-first)
-        if hi>lo:
-            received[lo:hi]=bytes([1])*(hi-lo)
+    rate,received=capture_coverage(p,1)
     valid=[all(received[i*rate:i*rate+round(.75*rate)]) for i in range(2)]
-    assert any(valid),blocks
+    assert any(valid),p.evaluate('captured')
     assert ('欠落' in box.locator('.lt-progress').inner_text())==(not all(valid))
     for cls in ['.lt-frames','.lt-amplitude']:
         paths=box.locator(cls).get_attribute('d').split('M')[1:]
@@ -312,28 +396,30 @@ def guided_recording(browser):
         svg=box.locator('svg')
         rect=svg.bounding_box()
         svg.tap(position={'x':(39+312*fraction)*rect['width']/360,'y':rect['height']/2})
-        assert abs(box.locator('audio').evaluate('a=>a.currentTime')-fraction*duration)<.02
+        assert abs(float(box.locator('.lt-seek').input_value())-fraction*duration)<.02
         assert abs(float(box.locator('[data-play-cursor]').get_attribute('x1'))-39-312*fraction)<3
     seek(.45,2)  # Rest.
     box.locator('select').select_option('1')
-    assert abs(box.locator('audio').evaluate('a=>a.currentTime')-1)<.01
-    box.get_by_text('この音を聴く').tap()
-    p.wait_for_function('Math.abs(document.querySelector(".lt-take audio").duration-.75)<.001')
-    p.wait_for_function("document.querySelector('.lt-take audio').currentTime>.05")
+    assert abs(float(box.locator('.lt-seek').input_value())-1)<.01
+    box.get_by_role('button',name='この音・自分の演奏').tap()
+    assert float(box.locator('.lt-seek').get_attribute('max'))==.75
+    p.wait_for_function("document.querySelector('.lt-seek').value>.05")
     assert box.locator('.lt-rests').count()==0
     assert box.locator('.lt-position strong').inner_text()=='第2音'
-    box.locator('audio').evaluate('a=>a.pause()')
+    box.locator('.lt-stop').tap()
     seek(.5,.75)
     assert '0:01.3' in box.locator('.lt-position span').inner_text()
-    box.get_by_text('全体を再生').tap()
-    p.wait_for_function("document.querySelector('.lt-take audio').duration===2 && !document.querySelector('.lt-take audio').paused")
-    box.locator('audio').evaluate('a=>{a.pause();a.currentTime=1.5}')
+    box.get_by_role('button',name='全体・自分の演奏').tap()
+    assert float(box.locator('.lt-seek').get_attribute('max'))==2
+    box.locator('.lt-seek').evaluate("a=>{a.value=1.5;a.dispatchEvent(new Event('input'))}")
+    assert box.locator('.lt-stop').is_disabled()
     # Subtracting the AudioContext origin can leave a fractional ulp in the
     # duration. Check the cursor to within one recorded sample, not as text.
     p.wait_for_function("""()=>Math.abs(Number(document.querySelector(
         '[data-l=review] [data-play-cursor]').getAttribute('x1'))-273)<312/(2*captureRate)""")
     assert box.locator('select').input_value()=='1' and '第2音' in box.locator('.lt-position strong').inner_text()
     assert box.locator('.lt-rests').count()==1
+    compare_playback(p,box)
     print('PASS whole and selected time, bidirectional cursor and rest gaps')
     p.evaluate('fixture.close()')
     l('summary').locator('button').nth(5).tap()
@@ -347,12 +433,217 @@ def guided_recording(browser):
     assert len(log['voices'])==1,log
     v=log['voices'][0]
     assert abs(v['at']-log['clicks'][0])<1e-6 and abs(v['end']-v['at']-2.75)<1e-6,log
+    model=p.locator('.lt-take').first
+    assert model.locator('a').is_hidden() and model.locator('[data-play=both]').first.is_disabled()
+    model.get_by_role('button',name='全体・基準音').tap()
+    p.wait_for_function('audioLog.voices.length===3')
+    assert p.evaluate('audioLog.requests===1') and p.locator('.lt-take').count()==2
     print('PASS count 2 bars, 250 ms preview, 2 s take / .75 s slice, single 2.75 s unison voice')
+    p.close()
+
+
+def retake(browser):
+    p=open_page(browser)
+    bad=[]
+    p.on('request',lambda r:bad.append((r.method,r.url)) if
+         r.method!='GET' or urlsplit(r.url).netloc not in ('',urlsplit(URL).netloc) else None)
+    l=item(p)
+    l('next').tap()
+    l('type').select_option('single')
+    l('octave').select_option('4')
+    l('grid').locator('button').nth(6).tap()
+    l('next').tap()
+    l('countIn').select_option('0')
+    l('bpm').fill('137')
+    l('next').tap()
+    l('hold').fill('2')
+    l('restOn').select_option('no')
+    l('next').tap()
+    l('limit').select_option('time')
+    l('minutes').fill('0')
+    l('seconds').fill('1')
+    l('next').tap()
+    l('record').select_option('record')
+    for hz in ('440','442'):
+        l('pitch').select_option(hz)
+        l('next').tap()
+        l('start').tap()
+        p.locator('.lt-take h4').first.filter(has_text='A='+hz).wait_for()
+        p.evaluate('fixture.close()')
+        if hz=='440':
+            l('summary').locator('button').nth(5).tap()
+    before=p.evaluate('JSON.stringify(localStorage)')
+    assert 'tone-reference-hz' not in before and '"pitch"' not in before
+    for i,hz in enumerate((442,440)):
+        card=p.locator('.lt-take').nth(i)
+        assert '記譜 シ4 → 実音 A4' in card.locator('.lt-target').inner_text()
+        assert str(hz)+'.00 Hz' in card.locator('.lt-target').inner_text()
+        p.evaluate('audioLog.voices=[]; audioLog.buffers=[]')
+        card.get_by_role('button',name='全体・同時再生').tap()
+        p.wait_for_function("audioLog.voices.length===2")
+        v1,v2=p.evaluate('audioLog.voices')
+        rate=p.evaluate('audioLog.buffers[0].rate')
+        assert v1['hz']==v2['hz']==hz and v1['end']==v2['at']
+        assert abs(v2['at']-v1['at']-120/137)<1/rate
+        assert abs(v2['end']-v1['at']-1)<1e-6
+        assert p.locator('.lt-take').nth(1-i).locator('.lt-stop').is_disabled()
+    assert p.evaluate('JSON.stringify(localStorage)')==before and not bad,bad
+    card.locator('.lt-retry').tap()
+    p.locator('.lt-board[data-phase=play]').wait_for()
+    assert l('pitch').input_value()=='440' and l('record').input_value()=='record'
+    assert p.evaluate("[...document.querySelectorAll('.lt-stop')].every(x=>x.disabled)")
+    p.wait_for_timeout(270)
+    l('start').tap()
+    p.wait_for_function("wavs.length===3 && document.querySelector('.lt-take h4').innerText.includes('440')")
+    card=p.locator('.lt-take').first
+    length=float(card.locator('.lt-seek').get_attribute('max'))
+    assert .1<length<1 and p.locator('.lt-take').count()==2,length
+    p.evaluate('audioLog.voices=[];audioLog.buffers=[]')
+    card.get_by_role('button',name='全体・同時再生').tap()
+    p.wait_for_function('audioLog.voices.length>0')
+    v=p.evaluate('audioLog.voices[0]')
+    assert v['hz']==440 and abs(v['end']-v['at']-length)<1e-6
+    card.locator('.lt-delete').tap()
+    assert p.locator('.lt-take').count()==1 and '442' in card.locator('h4').inner_text()
+    p.evaluate('fixture.close()')
+    # In this mode the metronome's main button starts the exercise. It
+    # must cancel the review before requesting the microphone again.
+    card.get_by_role('button',name='全体・同時再生').tap()
+    p.wait_for_function("document.querySelector('.lt-seek').value>.02")
+    l('metro').tap()
+    p.locator('#metroToggle').tap()
+    assert card.locator('.lt-stop').is_disabled()
+    p.wait_for_function("wavs.length===4 && document.querySelectorAll('.lt-take').length===2")
+    p.once('dialog',lambda d:d.accept())
+    p.locator('.lt-clear').tap()
+    assert not p.locator('.lt-take').count() and not bad,bad
+    print('PASS B-flat instrument, 440/442, 137 BPM timed clipping, retry, early stop, no writes/uploads and deletion')
+    p.close()
+
+
+def render_mix(p):
+    # Render the production transport with isolated original tones and a
+    # fixed audio clock. Record and guide should sum sample by sample.
+    for rate in [44100,48000]:
+        result=p.evaluate("""async rate=>{
+          const {transport}=await import('./technique/longtone/playback.mjs?v='+document.querySelector('meta[name=app-version]').content);
+          const data=Int16Array.from({length:rate*2},(_,i)=>Math.round(15000*Math.sin(2*Math.PI*315*i/rate)));
+          data.fill(0,rate*.35,rate*.38);
+          const blob=new Blob([new Uint8Array(44),data]);
+          const rows=[{start:0,end:.5,note:{midi:69}},{start:1,end:1.75,note:{midi:69}}];
+          const take={rate,blob,rows,hz:440,settings:{instrument:'C'},mix:{voice:100,guide:100},box:document.body};
+          async function render(kind,from=0,to=2){
+            const off=new OfflineAudioContext(1,Math.round(2.2*rate),rate);
+            const ctx={state:'running',currentTime:0,addEventListener(){},removeEventListener(){},
+              createGain:()=>off.createGain(),createBuffer:(...a)=>off.createBuffer(...a),createBufferSource:()=>off.createBufferSource()};
+            const api={reviewActive(){},audibleTime:()=>0,reviewAudio:()=>({ctx,output:off.destination,levels:UTAudio.levels}),
+              oscillator:(m,i,hz)=>{const osc=off.createOscillator();osc.frequency.value=hz;return osc}};
+            const player=transport(api,()=>false);
+            await new Promise((res,rej)=>player.start(take,kind,from,to,()=>{},msg=>{if(msg==='再生中')res();if(msg.startsWith('再生が'))rej(Error(msg))}));
+            const samples=(await off.startRendering()).getChannelData(0);player.stop();return samples;
+          }
+          const [d,g,m,s]=await Promise.all([render('voice'),render('guide'),render('both'),render('guide',.8,1.4)]);
+          function peak(x,a,b){let max=0;for(let i=Math.round((a+.065)*rate);i<Math.round((b+.065)*rate);i++)max=Math.max(max,Math.abs(x[i]));return max}
+          const err=peak(m.map((v,i)=>v-d[i]-g[i]),0,2);
+          const silent=Math.max(peak(g,.51,.99),peak(g,1.76,2),peak(s,0,.19),peak(s,.61,.9),peak(d,.351,.379));
+          const audible=Math.min(peak(g,.35,.38),peak(s,.21,.5),peak(d,.51,.99));
+          return {rate,err,silent,audible,max:peak(m,0,2)};
+        }""",rate)
+        assert result['err']<.000001 and result['silent']==0 and result['audible']>.15,result
+        print('PASS offline PCM mix, gap, rest and seek',result)
+
+
+def long_review(browser):
+    # Replace the capture result only. The normal UI, analysis code, synth,
+    # Web Audio routing and four-second playback reads all remain in use.
+    if urlsplit(URL).hostname not in ('localhost','127.0.0.1'):
+        return
+    p=browser.new_page(viewport={'width':320,'height':568},has_touch=True,service_workers='block')
+    p.on('pageerror',lambda error: errors.append(str(error)))
+    p.add_init_script(FIXTURE)
+    fixture="""
+      window.reads=[];
+      const read=Blob.prototype.arrayBuffer;
+      Blob.prototype.arrayBuffer=function(){reads.push(this.size);return read.call(this)};
+      practiceCapture.finishCapture=async input=>{
+        input.release();
+        const rate=48000, n=600*rate;
+        const block=Int16Array.from({length:rate},(_,i)=>8000*Math.sin(2*Math.PI*440*i/rate));
+        const blob=new Blob([pcm16Header(n,rate),...Array(600).fill(block)],{type:'audio/wav'});
+        return {blob,rate,duration:600,merged:[[0,rate],[rate+128,n]]};
+      };
+    """
+    def inject(route):
+        res=route.fetch()
+        marker='function configureExercise('
+        assert res.text().count(marker)==1
+        route.fulfill(response=res,body=res.text().replace(marker,fixture+marker))
+    p.route(URL,inject)
+    p.goto(URL)
+    render_mix(p)
+    p.locator('#utSplash').wait_for(state='hidden')
+    p.locator('#homePanel [data-screen=technique]').tap()
+    p.locator('#techniquePanel [data-screen=longtone]').tap()
+    l=item(p)
+    advance(l,1,3)
+    l('bpm').fill('240')
+    l('countIn').select_option('0')
+    l('next').tap()
+    l('hold').fill('1')
+    l('restOn').select_option('no')
+    l('next').tap()
+    l('limit').select_option('free')
+    l('next').tap()
+    l('record').select_option('record')
+    l('next').tap()
+    l('start').tap()
+    p.locator('.lt-board[data-phase=play]').wait_for()
+    l('start').tap()
+    card=p.locator('.lt-take')
+    card.locator('.lt-amplitude').wait_for(state='attached')
+    p.wait_for_function("document.querySelector('.lt-progress').textContent.includes('1音あります')")
+    assert p.evaluate("Math.max(...reads)<=48000*8*2")
+    assert card.locator('select').first.locator('option').count()==24
+    card.locator('[data-span="30"]').tap()
+    assert '0:30.00' in card.locator('svg').text_content()
+    card.locator('[data-span="10"]').tap()
+    seek=card.locator('.lt-seek')
+    seek.evaluate("a=>{a.value=9.55;a.dispatchEvent(new Event('input'))}")
+    p.evaluate('reads=[];audioLog.buffers=[];audioLog.voices=[]')
+    card.get_by_role('button',name='全体・同時再生').tap()
+    p.wait_for_function("document.querySelector('.lt-chart svg').textContent.includes('0:20.00')")
+    p.wait_for_function("audioLog.buffers.length>=2")
+    chunks=p.evaluate('audioLog.buffers')
+    assert abs(chunks[1]['at']-chunks[0]['at']-4)<1e-6
+    assert p.evaluate("Math.max(...reads)<=48000*4*2")
+    assert p.evaluate("audioLog.voices.length<=34")
+    p.evaluate("nodes.at(-1).context.dispatchEvent(new Event('sinkchange'))")
+    assert card.locator('.lt-stop').is_disabled()
+    card.locator('select').first.select_option('2300')
+    card.locator('.lt-notes').select_option('2399')
+    assert float(seek.input_value())==599.75
+    assert '10:00.00' in card.locator('svg').text_content()
+    card.get_by_role('button',name='この音・同時再生').tap()
+    p.wait_for_function("document.querySelector('.lt-controls span').textContent==='再生完了'")
+    assert p.evaluate('audioLog.buffers.at(-1).length===12000')
+    # Chromium can retain a disconnected click target. Keep it explicitly
+    # and verify the original recording is still eligible for collection.
+    p.evaluate("""()=>{
+      window.lastDelete=document.querySelector('.lt-delete');
+      window.originalWav=new WeakRef(wavs[0]);
+      wavs.length=0;
+    }""")
+    card.locator('.lt-delete').tap()
+    assert not p.locator('.lt-take').count()
+    p.request_gc()
+    assert p.evaluate("!lastDelete.isConnected && !originalWav.deref()")
+    print('PASS synthetic 10 min, 2400 notes, 48 kHz, bounded reads, clock, zoom, output change and last note')
     p.close()
 
 
 def solo(browser):
     p=open_page(browser)
+    observe_capture(p)
     l=item(p)
     l('next').tap()
     l('type').select_option('single')
@@ -373,15 +664,20 @@ def solo(browser):
     p.get_by_text('マイクが許可されていません。',exact=False).filter(visible=True).wait_for()
     p.evaluate('window.deny=false')
     for i in range(2):
+        p.evaluate('audioLog.clicks=[]')
         l('start').tap()
         p.locator('.lt-board[data-phase=play]').wait_for()
         p.wait_for_function('(n)=>document.querySelectorAll(".lt-take").length===n',arg=i+1)
-        p.wait_for_function('document.querySelector(".lt-take p").innerText.includes("セント")')
+        p.wait_for_function("!document.querySelector('.lt-progress').textContent.includes('準備中')")
+        complete=all(capture_coverage(p)[1])
+        result=p.locator('.lt-take p').first.inner_text()
+        assert ('セント' if complete else '録音に欠落') in result,result
+        assert p.locator('.lt-take').first.locator('.lt-frames').count()==int(complete)
         assert p.evaluate("track.readyState==='ended' && !audioLog.voices.length")
         print('PASS AudioWorklet synthetic A4 take',i+1,p.locator('.lt-take p').first.inner_text())
         p.locator('.lt-take button').first.tap()
-        p.wait_for_function('!document.querySelector(".lt-take audio").paused')
-        p.locator('.lt-take button').first.tap()
+        p.wait_for_function('document.querySelector(".lt-seek").value>.03')
+        p.locator('.lt-stop').first.tap()
         p.evaluate('fixture.close()')
     for w,h in SIZES:
         p.set_viewport_size({'width':w,'height':h})
@@ -393,11 +689,12 @@ def solo(browser):
     for i,label in [(1,'前回'),(0,'今回')]:
         card=p.locator('.lt-take').nth(i)
         assert label in card.locator('h4').inner_text()
-        card.get_by_text('全体を再生').tap()
-        p.wait_for_function("""i=>[...document.querySelectorAll('.lt-take audio')].every(
-            (a,j)=>i===j?!a.paused && a.currentTime>.04:a.paused)""",arg=i)
+        card.get_by_role('button',name='全体・同時再生').tap()
+        p.wait_for_function("""i=>[...document.querySelectorAll('.lt-take')].every(
+            (a,j)=>i===j?!a.querySelector('.lt-stop').disabled && a.querySelector('.lt-seek').value>.04:
+            a.querySelector('.lt-stop').disabled)""",arg=i)
     l('zoom').tap()
-    assert p.evaluate("[...document.querySelectorAll('.lt-take audio')].every(a=>a.paused)")
+    assert p.evaluate("[...document.querySelectorAll('.lt-stop')].every(a=>a.disabled)")
     l('zoom').tap()
     print('PASS two takes, exclusive playback, zoom pause and eight review viewports')
     link=share(p,l)
@@ -408,9 +705,16 @@ def solo(browser):
     l('summary').locator('button').nth(5).tap()
     l('guide').select_option('through')
     l('next').tap()
+    p.evaluate('audioLog.clicks=[]')
     l('start').tap()
     p.locator('.lt-take').first.get_by_text('分析を保留します。',exact=False).wait_for()
-    p.locator('.lt-take').first.locator('.lt-amplitude').wait_for(state='attached')
+    p.locator('.lt-take').first.get_by_role('button',name='この音・同時再生').tap()
+    p.wait_for_function("document.querySelector('.lt-seek').value>.02")
+    p.locator('.lt-stop').first.tap()
+    p.wait_for_function("!document.querySelector('.lt-progress').textContent.includes('準備中')")
+    complete=all(capture_coverage(p)[1])
+    assert p.locator('.lt-take').first.locator('.lt-amplitude').count()==int(complete)
+    assert ('録音に欠落' in p.locator('.lt-take p').first.inner_text())!=complete
     assert not p.locator('.lt-take').first.locator('.lt-frames').count()
     p.evaluate('fixture.close()')
     l('summary').locator('button').nth(5).tap()
@@ -439,11 +743,11 @@ def solo(browser):
     assert not p.locator('.lt-take').first.locator('.lt-amplitude').count()
     assert not p.locator('.lt-take .lt-frames').count()
     assert p.locator('.lt-take').count()==2
-    p.locator('.lt-take').first.get_by_text('全体を再生').tap()
-    p.evaluate("window.lastPlayer=document.querySelector('.lt-take audio')")
-    p.wait_for_function('!lastPlayer.paused')
+    p.locator('.lt-take').first.get_by_role('button',name='全体・同時再生').tap()
+    p.wait_for_function("document.querySelector('.lt-seek').value>.04")
+    p.evaluate("window.lastPlayer=document.querySelector('.lt-stop')")
     p.locator('#homeToggle').tap()
-    assert not p.locator('.lt-take').count() and p.evaluate("track.readyState==='ended' && lastPlayer.paused && !lastPlayer.src")
+    assert not p.locator('.lt-take').count() and p.evaluate("track.readyState==='ended' && lastPlayer.disabled && !lastPlayer.isConnected")
     print('PASS recording comparison, no mic from URL, hold analysis with continuous tone, discard on exit')
     p.close()
 
@@ -744,5 +1048,7 @@ with sync_playwright() as pw:
     compound(browser)
     solo(browser)
     guided_recording(browser)
+    retake(browser)
+    long_review(browser)
     browser.close()
     assert not errors,errors

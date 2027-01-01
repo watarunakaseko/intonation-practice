@@ -399,3 +399,35 @@ test('pitch and RMS traces break on unreliable windows, silence, missing interva
   assert.equal(disabled.frames.length,0);
   assert.ok(disabled.amplitude.every(f=>!Number.isFinite(f.db)));
 });
+
+test('review boundaries use take samples, not subsequent reference or exercise settings',async()=>{
+  const {targetHz,envelope}=await import('./playback.mjs');
+  const {graphWindow}=await import('./review.mjs');
+  for(const rate of [44100,48000]) {
+    const plan=build({bpm:137,hold:2,rest:1,countIn:2,limit:'time',seconds:10});
+    const length=Math.round((5*plan.slot+.003)*rate);
+    const rows=segments(plan,length/rate,rate);
+    assert.equal(rows.length,6);
+    assert.equal(rows[0].start,0);
+    for(const [i,row] of rows.entries()) {
+      near(row.start*rate,Math.round(i*plan.slot*rate));
+      near(row.end*rate,Math.min(length,Math.round((plan.stop(i)-plan.begin)*rate)));
+      for(const hz of [440,442])near(targetHz({hz},row),hz*2**((row.note.midi-69)/12));
+    }
+    const times=[];
+    const push=(_,t)=>times.push(t);
+    const {start,end}=rows.at(-1);
+    envelope({setValueAtTime:push,linearRampToValueAtTime:push},start,end);
+    assert.equal(times[0],start);
+    assert.equal(times.at(-1),end);
+    assert.ok(times.every((t,i)=>!i||t>times[i-1]));
+    const silentTail=segments(plan,1,rate);
+    assert.equal(silentTail.length,1);
+    assert.ok(silentTail[0].end<1);
+  }
+  assert.deepEqual(graphWindow(0,600,10,100),{start:100,end:110});
+  assert.deepEqual(graphWindow(0,599.25,30,599.25),{start:569.25,end:599.25});
+  assert.deepEqual(graphWindow(100,128,10,127),{start:118,end:128});
+  assert.deepEqual(graphWindow(100,128,30,127),{start:100,end:128});
+  assert.deepEqual(graphWindow(100,128,0,122),{start:100,end:128});
+});
