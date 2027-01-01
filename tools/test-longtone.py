@@ -299,7 +299,11 @@ def guided_recording(browser):
     box.get_by_text('全体を再生').tap()
     p.wait_for_function("document.querySelector('.lt-take audio').duration===2 && !document.querySelector('.lt-take audio').paused")
     box.locator('audio').evaluate('a=>{a.pause();a.currentTime=1.5}')
-    p.wait_for_function("document.querySelector('[data-l=review] [data-play-cursor]').getAttribute('x1')==='273'")
+    # Subtracting the AudioContext origin can leave a fractional ulp in the
+    # duration. Check the cursor to within one recorded sample, not as text.
+    p.wait_for_function("""()=>Math.abs(Number(document.querySelector(
+        '[data-l=review] [data-play-cursor]').getAttribute('x1'))-273)<312/(2*fixture.sampleRate)""")
+    assert box.locator('select').input_value()=='1' and '第2音' in box.locator('.lt-position strong').inner_text()
     assert box.locator('.lt-rests').count()==1
     print('PASS whole and selected time, bidirectional cursor and rest gaps')
     p.evaluate('fixture.close()')
