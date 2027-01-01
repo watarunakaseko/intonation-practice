@@ -1,5 +1,5 @@
-/* ULTRA TUNE 1.21.0 (build 228): resilient network-first navigation and score assets; rhythm training revision. */
-const CACHE_NAME = 'intonation-nav-v228';
+/* ULTRA TUNE 1.22.0 (build 229): resilient network-first navigation and score assets; rhythm training revision. */
+const CACHE_NAME = 'intonation-nav-v229';
 const SCOPE = new URL(self.registration.scope);
 const SHELL = new URL('index.html', SCOPE).href;
 const BASICS_HOME_ICON = 'basics/home-icon.png';
@@ -9,7 +9,7 @@ const isAppCache = name => /^intonation-nav-v\d+$/.test(name);
 // Keep the complete module and stylesheet graph available for this build.
 const TECHNIQUE_ASSETS = ['ui.mjs','patterns.mjs','settings.mjs','practice.mjs','reading.mjs','ui.css','reading.css']
   .map(file => 'technique/tonguing/' + file)
-  .concat(['ui.mjs','ui.css','practice.mjs','review.mjs'].map(file => 'technique/longtone/' + file))
+  .concat(['ui.mjs','ui.css','practice.mjs','review.mjs','playback.mjs'].map(file => 'technique/longtone/' + file))
   .map(path => path + '?v=' + cacheVersion(CACHE_NAME));
 
 async function saveResponse(key, response) {

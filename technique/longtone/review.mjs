@@ -1,9 +1,12 @@
+import {transport,targetHz} from './playback.mjs?v=229';
+
 // Capture starts on the first playing beat. Keep rests in the recording, but
 // never let the centred pitch window straddle either edge of a playing note.
-export function segments(plan,duration) {
+export function segments(plan,duration,rate) {
+  const snap=t=>rate?Math.round(t*rate)/rate:t;
   const rows=[];
   for (let i=0;plan.pitch(i) && i*plan.slot<duration;i++) {
-    const start=i*plan.slot, end=Math.min(duration,plan.stop(i)-plan.begin);
+    const start=snap(i*plan.slot), end=snap(Math.min(duration,plan.stop(i)-plan.begin));
     if (end-start>1e-8) rows.push({start,end,note:plan.pitch(i)});
   }
   return rows;
@@ -92,12 +95,12 @@ const clock=t=>{
 
 // A new move starts each note and each uninterrupted run of observations.
 // Tiny horizontal segments also show isolated valid points with round caps.
-export function trace(rows,series,key,x,y) {
+export function trace(rows,series,key,x,y,from=0,to=Infinity) {
   let path='';
   for(const row of rows) {
     let join=false;
     for(const frame of row.result?.[series]??[]) {
-      if(!Number.isFinite(frame[key])) { join=false; continue }
+      if(row.start+frame.t<from || row.start+frame.t>to || !Number.isFinite(frame[key])) { join=false; continue }
       path+=(join?'L':'M')+x(row.start+frame.t).toFixed(2)+' '+y(frame[key]).toFixed(2);
       if(!join)path+='h0';
       join=true;
@@ -107,10 +110,15 @@ export function trace(rows,series,key,x,y) {
 }
 
 const left=39, right=351, width=right-left;
-function graph(svg,api,take,part) {
+export function graphWindow(start,end,span,at) {
+  if(!span || span>=end-start)return {start,end};
+  const from=Math.max(start,Math.min(end-span,start+Math.floor((at-start)/span)*span));
+  return {start:from,end:from+span};
+}
+
+function graph(svg,api,take,part,{start,end}) {
   const {sx}=api, {rows,duration,pitch}=take;
-  const start=part?.start??0, end=part?.end??duration;
-  const visible=part?[part]:rows;
+  const visible=part?[part]:rows.filter(r=>r.start<end && r.end>start);
   const x=t=>left+width*(t-start)/(end-start);
   const top=pitch?25:0, level=pitch?158:26, bottom=level+60;
   svg.setAttribute('viewBox','0 0 360 '+(bottom+25));
@@ -121,15 +129,15 @@ function graph(svg,api,take,part) {
     svg.append(sx('line',{x1:left,x2:right,y1:y(v),y2:y(v),stroke:'#9eafc1','stroke-dasharray':v?'3 3':'none'}));
   });
   const line=(series,key,y,color)=>{
-    const d=trace(visible,series,key,x,y);
+    const d=trace(visible,series,key,x,y,start,end);
     if(d)svg.append(sx('path',{class:'lt-'+series,d,stroke:color,fill:'none','stroke-width':2,'stroke-linecap':'round','stroke-linejoin':'round'}));
   };
   // Shade rests independently of detection. A blank playing interval may be
   // silent, missing, still being processed or below the confidence threshold.
   let rests='';
   if(!part)rows.forEach((r,i)=>{
-    const next=rows[i+1]?.start??duration;
-    if(next>r.end+1e-7)rests+='M'+x(r.end)+' '+(top||level)+'H'+x(next)+'V'+bottom+'H'+x(r.end)+'Z';
+    const a=Math.max(start,r.end), b=Math.min(end,rows[i+1]?.start??duration);
+    if(b>a+1e-7)rests+='M'+x(a)+' '+(top||level)+'H'+x(b)+'V'+bottom+'H'+x(a)+'Z';
   });
   if(rests)svg.append(sx('path',{class:'lt-rests',d:rests,fill:'#dce3ec'}));
   if(pitch) {
@@ -138,10 +146,17 @@ function graph(svg,api,take,part) {
     grid([150,75,0,-75,-150],y);
     line('frames','cents',y,'#0049b9');
   }
-  label(left,level-10,'録音レベル（dBFS）');
-  const dbY=db=>level-db*60/72;
-  grid([0,-36,-72],dbY);
-  line('amplitude','db',dbY,'#006951');
+  if(take.blob) {
+    label(left,level-10,'録音レベル（dBFS）');
+    const dbY=db=>level-db*60/72;
+    grid([0,-36,-72],dbY);
+    line('amplitude','db',dbY,'#006951');
+  } else label(left,level-10,'基準音の区間（録音なし）');
+  if(!part && visible.length<=50)for(const row of visible) {
+    const a=x(Math.max(start,row.start)), b=x(Math.min(end,row.end));
+    svg.append(sx('line',{x1:a,x2:a,y1:top||level,y2:bottom,stroke:'#8198ae','stroke-dasharray':'2 4'}));
+    if(b-a>=40)label((a+b)/2,pitch?top+12:level+14,row.note.concert,'middle');
+  }
   for(const fraction of [0,.5,1])label(left+width*fraction,bottom+18,clock(start+(end-start)*fraction),
     fraction===0?'start':fraction===1?'end':'middle');
   api.graphCursor(svg,left,left,right);
@@ -176,7 +191,7 @@ async function measure(take,api,blocked) {
             if(take.disposed || blocked())return;
           }
           const data=block.subarray(a-origin,b-origin);
-          const target=take.pitch?take.hz*2**((row.note.midi-69)/12):null;
+          const target=take.pitch?targetHz(take,row):null;
           const pcm=new Float32Array(data.length);
           for(let j=0;j<data.length;j++)pcm[j]=data[j]/32768;
           const analysis=analyzeWindows(pcm,rate,target,api.music);
@@ -205,46 +220,95 @@ async function measure(take,api,blocked) {
   } finally { take.busy=false }
 }
 
-export function reviews(host,api,blocked) {
-  const takes=[];
-  function pause(except) {
-    for(const {audio} of takes)if(audio!==except)audio.pause();
-  }
+const kinds={voice:'自分の演奏',guide:'基準音',both:'同時再生'};
+const actions=scope=>'<div class="lt-sources" role="group" aria-label="'+scope+'">'+
+  Object.entries(kinds).map(([id,text])=>'<button type="button" data-play="'+id+'" aria-label="'+scope+'・'+text+'" aria-pressed="false">'+text+'</button>').join('')+'</div>';
+
+export function reviews(host,api,blocked,retry) {
+  const takes=[], player=transport(api,blocked);
+  const pause=()=>player.stop();
   function clear() {
+    pause();
     for(const take of takes)take.release();
     takes.length=0;
     host.replaceChildren();
-    api.updateMetroLevel();
   }
   function resume() {
-    for(const take of takes)measure(take,api,blocked);
+    for(const take of takes)if(take.blob)measure(take,api,blocked);
+  }
+  function remove(take) {
+    pause();
+    take.release();
+    takes.splice(takes.indexOf(take),1);
+    if(!takes.length)clear();
+    else labels();
+  }
+  function labels() {
+    let count=0;
+    for(const take of takes)take.label(!take.blob?'録音なし':count++?'前回':'今回');
+    host.querySelector('.lt-clear').hidden=takes.length<2;
   }
   function card(take) {
-    const {rows,rate,blob,pitch,guide}=take;
+    const {rows,rate,blob,pitch,guide,duration}=take;
     const box=take.box=document.createElement('section');
     box.className='lt-take';
     box.innerHTML=`
       <h4></h4>
+      <div class="lt-basis"></div><div class="lt-caution"></div>
+      <strong>全体</strong>${actions('全体')}
+      <label>演奏した音（1音を選択）<select class="lt-notes"></select></label>
+      <div class="lt-target"></div>
+      ${actions('この音')}
+      <div class="lt-controls">
+        <button type="button" class="lt-begin">先頭へ</button>
+        <button type="button" class="lt-stop" disabled>■ 停止</button>
+        <span role="status">停止</span>
+      </div>
       <div class="lt-position"><strong></strong><span></span></div>
-      <audio controls controlslist="nodownload" preload="metadata"></audio>
+      <input class="lt-seek" type="range" min="0" step="any" aria-label="再生位置">
+      <div class="lt-scale" role="group" aria-label="グラフの表示範囲">
+        <span>表示範囲</span><button type="button" data-span="0">全体</button>
+        <button type="button" data-span="30">30秒</button><button type="button" data-span="10">10秒</button>
+      </div>
       <div class="lt-chart"><svg role="img"></svg></div>
+      <details class="lt-mix"><summary>再生音量ミキサー</summary>
+        <label>自分の演奏<input type="range" data-mix="voice" max="100" value="80"><output></output></label>
+        <label>基準音<input type="range" data-mix="guide" max="100" value="35"><output></output></label>
+        <small>振り返りだけに適用します。保存する録音の音量は変わりません。</small>
+      </details>
       <div class="lt-progress"></div>
-      <label>演奏した音<select></select></label>
-      <div class="lt-row"><button type="button">この音を聴く</button><button type="button">全体を再生</button></div>
-      <p role="status"></p><div class="lt-caution"></div>`;
+      <p role="status"></p>
+      <div class="lt-row">
+        <a download="ULTRA-TUNE-longtone.wav">WAV保存</a>
+        <button type="button" class="lt-delete">削除</button>
+        <button type="button" class="lt-retry">同じ設定で再挑戦</button>
+      </div>`;
     const get=s=>box.querySelector(s);
-    const audio=take.audio=get('audio'), select=get('select'), svg=get('svg'), info=get('p');
+    const select=get('.lt-notes'), svg=get('svg'), info=get('p'), seek=get('.lt-seek');
     const range=get('.lt-position strong'), time=get('.lt-position span'), progress=get('.lt-progress');
-    const [listen,all]=box.querySelectorAll('button');
-    const wholeURL=URL.createObjectURL(blob);
+    const stop=get('.lt-stop'), status=get('.lt-controls span'), save=get('a');
+    const [all,one]=box.querySelectorAll('.lt-sources');
     const selected=take.selected=()=>rows[select.value];
-    let part, partURL, frame;
+    let part, windowRange, span=0, position=0;
+    if(blob)save.href=URL.createObjectURL(blob);
+    else {
+      save.hidden=get('[data-mix=voice]').parentNode.hidden=get('.lt-mix small').hidden=true;
+      for(const button of box.querySelectorAll('[data-play]:not([data-play=guide])'))button.disabled=true;
+    }
     take.label=name=>{
       get('h4').textContent=name+' ／ '+take.summary;
-      audio.setAttribute('aria-label',name+'の録音');
-      svg.setAttribute('aria-label',name+'の'+(pitch?'音程差と':'')+'録音レベルの推移');
+      box.setAttribute('aria-label',name+'の振り返り');
+      svg.setAttribute('aria-label',name+'の'+(blob?(pitch?'音程差と':'')+'録音レベルの推移':'基準音の区間'));
+      get('.lt-delete').setAttribute('aria-label',name+'を削除');
+      save.download='ULTRA-TUNE-longtone-'+name+'-'+take.hz+'Hz.wav';
     };
-    // Avoid a 2,400-option native picker and its initial layout on phones.
+    get('.lt-basis').textContent=take.basis+' ／ '+(!blob?'録音なし':!take.analyzePitch?'録音のみ':
+      pitch?'単音分析（目標±150 cent内・相関0.9以上を採用）':'音程分析を保留');
+    const caution=get('.lt-caution');
+    if(blob && guide==='through')caution.textContent='継続中の基準音と演奏を分離できないため、音程の分析を保留します。録音レベルも両方の音を含みます。同時再生ではさらに基準音が重なります。';
+    if(blob && guide==='rest')caution.textContent='予備拍・休息中のお手本がマイクに入り、余韻が演奏の分析に影響することがあります。';
+
+    // Keep the native picker small, including when following a long take.
     const pageSize=100;
     let page;
     function choose(index) {
@@ -270,129 +334,137 @@ export function reviews(host,api,blocked) {
       };
     }
     choose(0);
-    listen.disabled=select.disabled=!rows.length;
-    const caution=get('.lt-caution');
-    if(guide==='through')caution.textContent='継続中の基準音と演奏を分離できないため、音程の分析を保留します。録音レベルも両方の音を含みます。';
-    if(guide==='rest')caution.textContent='予備拍・休息中のお手本がマイクに入り、余韻が演奏の分析に影響することがあります。';
-    function position() {
-      const from=part?.start??0, end=part?.end??take.duration;
-      const elapsed=Math.min(end-from,audio.currentTime);
-      api.graphCursor(svg,left+width*elapsed/(end-from),left,right);
-      // All starts are spaced one slot apart, including a clipped last note.
-      const index=Math.floor((elapsed+1e-8)/(rows[1]?.start??take.duration));
-      const label=part?'第'+(+select.value+1)+'音':elapsed>=end?'録音全体':
-        '全体 ・ '+(elapsed<rows[index]?.end?'第'+(index+1)+'音':'休息');
-      if(range.textContent!==label)range.textContent=label;
-      const text=clock(from+elapsed)+' / '+clock(end);
-      if(time.textContent!==text)time.textContent=text;
-    }
-    function followSeek() {
-      if(!part) {
-        const index=rows.findIndex(r=>audio.currentTime>=r.start-1e-8 && audio.currentTime<r.end);
-        if(index>=0 && index!==+select.value) {
-          choose(index);
-          detail();
-        }
-      }
-      position();
-    }
-    function tick() {
-      cancelAnimationFrame(frame);
-      position();
-      if(!audio.paused)frame=requestAnimationFrame(tick);
-    }
+
     function detail() {
-      const row=selected(), result=row?.result;
-      const message=!row?'演奏区間が短すぎます。':!result?'グラフを準備中…':
+      const row=selected(), result=row.result;
+      get('.lt-target').textContent='第'+(+select.value+1)+'音　記譜 '+row.note.written+' → 実音 '+row.note.concert+
+        '（目標 '+targetHz(take,row).toFixed(2)+' Hz）';
+      const message=!blob?'':!result?'グラフを準備中…':
         pitch?result.error||report(result):
         (take.analyzePitch?'音程は判定保留':'録音のみ（音程の分析なし）')+(result.error?'\n'+result.error:'');
       if(info.textContent!==message)info.textContent=message;
     }
-    take.paint=()=>{
-      detail();
-      progress.textContent=take.done<rows.length?'グラフを準備中　'+take.done+' / '+rows.length+'音':
-        take.unavailable?'録音の欠落などでグラフに表示できない音が'+take.unavailable+'音あります。':'';
-      graph(svg,api,take,part);
-      position();
-    };
-    function source(row) {
-      audio.pause();
-      if(partURL)URL.revokeObjectURL(partURL);
-      partURL=null;
-      part=row;
-      if(row) {
-        // Slice on sample boundaries without decoding or re-quantizing. The
-        // play call stays in the tap handler, including on mobile Safari.
-        const a=Math.round(row.start*rate), b=Math.round(row.end*rate);
-        partURL=URL.createObjectURL(new Blob([api.pcm16Header(b-a,rate),blob.slice(44+2*a,44+2*b)],{type:'audio/wav'}));
+    const start=()=>part?.start??0, end=()=>part?.end??duration;
+    function move(at,redraw=false) {
+      position=Math.min(end(),Math.max(start(),at));
+      const view=graphWindow(start(),end(),span,position);
+      if(redraw || windowRange?.start!==view.start || windowRange.end!==view.end) {
+        windowRange=view;
+        graph(svg,api,take,part,view);
       }
-      audio.src=partURL||wholeURL;
-      listen.textContent=part?'全体に戻す':'この音を聴く';
-      take.paint();
+      api.graphCursor(svg,left+width*(position-view.start)/(view.end-view.start),left,right);
+      seek.value=position-start();
+      // Rounded note boundaries need not be exact multiples of the first slot.
+      let i=0, hi=rows.length;
+      while(hi-i>1) {
+        const mid=(hi+i)>>1;
+        if(rows[mid].start<=position)i=mid;
+        else hi=mid;
+      }
+      const playing=position<rows[i]?.end;
+      if(!part && playing && i!==+select.value) {choose(i);detail()}
+      const title=part?'第'+(+select.value+1)+'音':position>=duration?'全体':
+        '全体 ・ '+(playing?'第'+(i+1)+'音':'休息');
+      if(range.textContent!==title)range.textContent=title;
+      const text=clock(position)+' / '+clock(end());
+      if(time.textContent!==text)time.textContent=text;
     }
-    function play(row) {
+    function scope(row) {
+      part=row;
+      seek.max=end()-start();
+      for(const group of [all,one])group.classList.toggle('lt-current',group===(part?one:all));
+    }
+    function play(group,kind) {
+      if(blocked())return;
       pause();
-      source(row);
-      audio.play().catch(e=>{
-        if(!take.disposed && e.name!=='AbortError')progress.textContent='再生ボタンで聴いてください。';
+      const row=group===one?selected():null;
+      const reset=part!==row || position>=end()-.5/rate;
+      scope(row);
+      move(reset?start():position,reset);
+      player.start(take,kind,position,end(),move,(message,active)=>{
+        stop.disabled=!active;
+        status.textContent=active?kinds[kind]+'・'+message:message;
+        for(const b of group.children)b.setAttribute('aria-pressed',String(b.dataset.play===active));
       });
     }
-    listen.onclick=()=>part?source(null):play(selected());
-    all.onclick=()=>play(null);
+    for(const group of [all,one])for(const b of group.children)b.onclick=()=>play(group,b.dataset.play);
+    stop.onclick=pause;
+    get('.lt-begin').onclick=()=>{pause();move(start())};
+    for(const b of box.querySelectorAll('[data-span]')) {
+      b.setAttribute('aria-pressed',String(+b.dataset.span===span));
+      b.onclick=()=>{
+        span=+b.dataset.span;
+        for(const other of box.querySelectorAll('[data-span]'))other.setAttribute('aria-pressed',String(b===other));
+        move(position,true);
+      };
+    }
+    for(const fader of box.querySelectorAll('[data-mix]')) {
+      fader.oninput=()=>{
+        fader.nextElementSibling.textContent=fader.value+'%';
+        take.mix[fader.dataset.mix]=+fader.value;
+        player.mix(take);
+      };
+      fader.oninput();
+    }
     select.onchange=()=>{
-      if(part)source(null);
-      audio.currentTime=selected().start;
+      pause();
+      const row=selected();
+      scope(part?row:null);
       detail();
-      position();
+      move(row.start,true);
     };
+    seek.oninput=()=>{pause();move(start()+Number(seek.value))};
     svg.onclick=e=>{
       const pt=svg.createSVGPoint();
       pt.x=e.clientX;pt.y=e.clientY;
       const x=pt.matrixTransform(svg.getScreenCTM().inverse()).x;
       if(x<left || x>right)return;
-      const span=part?part.end-part.start:take.duration;
-      audio.currentTime=(x-left)/width*span;
-      position();
+      pause();
+      move(windowRange.start+(x-left)/width*(windowRange.end-windowRange.start));
     };
-    audio.onplay=()=>{
-      if(take.disposed || blocked() || document.hidden || !box.getClientRects().length)return audio.pause();
-      if(audio.paused)return;
-      pause(audio);api.updateMetroLevel();tick();
+    get('.lt-retry').onclick=()=>{pause();retry(take)};
+    get('.lt-delete').onclick=()=>remove(take);
+    take.paint=()=>{
+      detail();
+      progress.textContent=!blob?'':take.done<rows.length?'グラフを準備中　'+take.done+' / '+rows.length+'音':
+        take.unavailable?'録音の欠落などでグラフに表示できない音が'+take.unavailable+'音あります。':'';
+      move(position,true);
     };
-    audio.onpause=()=>{cancelAnimationFrame(frame);position();api.updateMetroLevel()};
-    audio.ontimeupdate=audio.onseeking=audio.onended=position;
-    audio.onseeked=followSeek;
     take.release=()=>{
       take.disposed=true;
-      cancelAnimationFrame(frame);
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-      URL.revokeObjectURL(wholeURL);
-      if(partURL)URL.revokeObjectURL(partURL);
+      if(blob) {URL.revokeObjectURL(save.href);save.removeAttribute('href')}
       box.remove();
     };
-    source(null);
+    scope(null);
+    take.paint();
   }
+
   function add(data) {
     pause();
+    // A model-only exercise never displaces either of the two recordings.
+    const model=takes.find(t=>!t.blob);
+    if(model)remove(model);
     if(!takes.length) {
       host.innerHTML=`
-        <h3>録音を聴き比べる</h3>
-        <p>予備拍を除き、休息を含みます。グラフをタップするとその位置へ移動します。「この音を聴く」で選んだ音を拡大して再生します。</p>
+        <h3>振り返り・聴き比べ</h3>
+        <p>予備拍を除き、休息を含みます。基準音は演奏区間だけに鳴ります。グラフまたはバーで移動すると停止し、同じ範囲の再生ボタンでその位置から聴けます。</p>
         <div class="lt-comparison"></div>
         <details><summary>グラフと数値の読み方</summary>
           <p>上の音程は目標より高いと＋、低いと−です。検出から約0.25秒とそれ以降の平均を分け、持続部の揺れを標準偏差で示します。灰色は休息、線の空白は無音・欠測・判定保留などです。</p>
           <p>録音レベルはマイク入力のデジタル振幅の実効値（dBFS）です。相対音量は各音の前・中・後で最も大きい区間を0 dBとします。端末や距離、クリック、周囲の音や遅延の影響を受け、実際の音圧・音色・息の質は測れません。</p>
-        </details>`;
-      api.learning.button(host,'録音を消す',clear);
+        </details>
+        <button type="button" class="lt-clear">すべて削除</button>`;
+      host.querySelector('.lt-clear').onclick=()=>{
+        pause();
+        if(confirm('この画面の振り返りをすべて削除しますか？'))clear();
+      };
     }
-    if(takes.length===2)takes.pop().release();
-    const take={...data,pitch:data.analyzePitch && data.guide!=='through',done:0,unavailable:0};
+    if(data.blob && takes.length===2)takes.pop().release();
+    const take={...data,pitch:data.analyzePitch && data.guide!=='through',done:0,unavailable:0,mix:{}};
     card(take);
     takes.unshift(take);
     host.querySelector('.lt-comparison').prepend(take.box);
-    takes.forEach((t,i)=>t.label(i?'前回':'今回'));
+    labels();
   }
-  return {pause,add,clear,resume,playing:()=>takes.some(t=>!t.audio.paused)};
+  return {pause,add,clear,resume,playing:player.playing};
 }

@@ -141,7 +141,7 @@ def check_longtone(p):
     p.locator(".lt-take").wait_for()
     released(p)
     p.locator(".lt-take button").first.tap()
-    p.wait_for_function("!document.querySelector('.lt-take audio').paused")
+    p.wait_for_function("document.querySelector('.lt-seek').value>.01")
     assert p.evaluate("probe.type==='playback'")
     retry(p, "missing")
     expect(p.locator("[data-l=start]")).to_contain_text("録音中")

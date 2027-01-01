@@ -1,5 +1,5 @@
-import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler, gaugeTicks} from './practice.mjs?v=228';
-import {reviews,segments} from './review.mjs?v=228';
+import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler, gaugeTicks} from './practice.mjs?v=229';
+import {reviews,segments} from './review.mjs?v=229';
 
 const key='longtone-settings-v1';
 const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認と開始'];
@@ -10,7 +10,7 @@ const clock=seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0
 const list=values=>Object.fromEntries(values.map(v=>[v,v]));
 const mixWarning='基準音と演奏をマイクで分離できません。継続中は音程の分析を保留します。音程の確認には「なし」をおすすめします。';
 
-export function audioPlan(api,plan,s,origin,context,bus) {
+export function audioPlan(api,plan,s,origin,context,bus,hz) {
   const nodes=new Set();
   let last;
   const schedule=cueScheduler(plan,s,({note,from,to})=>{
@@ -23,7 +23,7 @@ export function audioPlan(api,plan,s,origin,context,bus) {
         context.currentTime<node.release) {
       node.gain.gain.cancelScheduledValues(node.release);
     } else {
-      const source=api.oscillator(note.midi,s.mode==='group'?'bbClarinet':s.instrument);
+      const source=api.oscillator(note.midi,s.mode==='group'?'bbClarinet':s.instrument,hz);
       const gain=context.createGain();
       gain.gain.setValueAtTime(0,a);
       gain.gain.linearRampToValueAtTime(.32,a+Math.min(.012,(b-a)/3));
@@ -113,6 +113,7 @@ export function mount(host,api) {
         ${choose('guide','基準音')}
         <p data-l="cueHelp"></p>
         <div data-l="solo">
+          ${choose('pitch','基準ピッチ（今回のみ）')}
           ${choose('record','マイクを使う練習')}
           <p data-l="warning"></p>
           <details><summary>録音と分析について</summary><p>録音は予備拍の後から最長10分。休息も録音し、演奏部分だけを分析します。最新2回をこの画面だけに保持します。周囲の許可を確かめ、分析時はイヤホンなどで回り込みを減らしてください。</p></details>
@@ -181,7 +182,15 @@ export function mount(host,api) {
   let running=false,finishing=false,request,take,completed,generation=0;
   let record='off',hz;
   const locked=()=>running || finishing || !!request;
-  const review=reviews(get('review'),api,locked);
+  const review=reviews(get('review'),api,locked,retry);
+  function retry(item) {
+    if(locked())return;
+    fill(item.settings);
+    get('record').value=item.record;
+    get('pitch').value=item.hz;
+    navigate(7,item);
+    toggleRun();
+  }
   const volume=()=>{
     get('level').value=api.volume.value;
     put('percent',api.volume.value+'%');
@@ -199,6 +208,7 @@ export function mount(host,api) {
     get('minutes').value=Math.floor(s.seconds/60);get('seconds').value=s.seconds%60;
     get('restOn').value=s.rest?'yes':'no';get('rest').value=s.rest||4;
     get('record').value='off';
+    options('pitch',api.pitchChoices(),api.hz());
     notes=s.notes.slice();
     inst=instrument();
     bounds=endpoints(s,music).map(p=>p.note);
@@ -378,21 +388,22 @@ export function mount(host,api) {
       s.limit==='time'?clock(s.seconds):s.limit==='free'?'無制限':s.rounds+'回',
       '基準音 '+guides[s.guide]].join(' ／ ');
   }
-  function navigate(n) {
+  function navigate(n,retryItem) {
     if(locked())return;
     put('error','');
     if(n===7) {
       try {
         settings=validate(read(),music);
-        plan=practice(settings,music);
+        plan=retryItem?.plan??practice(settings,music);
+        hz=solo()?Number(field('pitch')):api.hz();
       } catch(e) { put('error',e.message);return }
       record=solo()?field('record'):'off';
-      if(!shared && !api.learning.active()) {
+      if(!retryItem && !shared && !api.learning.active()) {
         try{ localStorage.setItem(key,JSON.stringify(settings)); previous=settings;dirty=false }catch{}
       }
       api.configure(settings);
       const details=describe(settings).split(' ／ ');
-      details[5]+=' ・ A='+api.hz()+' Hz'+(solo()?' ・ '+get('record').selectedOptions[0].text:'');
+      details[5]+=' ・ A='+hz+' Hz'+(solo()?' ・ '+get('record').selectedOptions[0].text:'');
       get('summary').replaceChildren();
       details.forEach((text,i)=>api.learning.button(get('summary'),text,()=>navigate(i+1)).title=titles[i]+'を変更');
       put('all',preview(settings,plan.series));
@@ -552,36 +563,51 @@ export function mount(host,api) {
     get('start').disabled=finishing && !running;
     get('edit').disabled=locked();
     get('title').closest('.lt-setup').inert=locked();
+    get('review').inert=locked();
     if(!locked())review.resume();
     if(!locked() && document.activeElement===get('start'))get('start').scrollIntoView({block:'nearest'});
     put('start',request?'準備を中止':running?(take?'■ 停止・録音中':'■ 停止'):record==='off'?'▶ もう一度':'● 再挑戦');
     api.updateMetroLevel();
   }
-  async function finishTake() {
+  async function finishTake(duration) {
     const id=generation, input=take||completed, session=plan;
     take=completed=null;finishing=true;controls();
     try {
       const data=await api.finishCapture(input,input.start+session.end-session.begin);
       if(id!==generation)return;
-      review.add({...data,rows:segments(session,data.duration),hz,summary:settingsSummary(),
-        guide:settings.guide,analyzePitch:record==='analyze'});
+      addReview(data);
       put('error','');
     } catch(e) {
-      if(id===generation) put('error',e.message);
+      if(id===generation) {
+        put('error',e.message);
+        if(duration>0)addReview({duration,rate:api.sampleRate()});
+      }
     } finally {
       if(id===generation){finishing=false;controls()}
     }
   }
-  function settingsSummary() {
-    return types[settings.type]+'　BPM '+settings.bpm+'　A='+hz+' Hz';
+  function addReview(data) {
+    const rate=data.rate;
+    const duration=(data.blob?(data.blob.size-44)/2:Math.round(data.duration*rate))/rate;
+    const rows=segments(plan,duration,rate);
+    if(!rows.length)return;
+    const inst=music.instruments[settings.instrument];
+    const summary=types[settings.type]+'　BPM '+settings.bpm+'　A='+hz+' Hz';
+    const shift=inst.shift>0?'+'+inst.shift:String(inst.shift);
+    review.add({...data,duration,rows,hz,summary,settings,record,plan,
+      basis:inst.name+'（記譜→実音 '+shift+'半音）・平均律 ・ 練習中の基準音 '+guides[settings.guide],
+      guide:settings.guide,analyzePitch:!!data.blob && record==='analyze'});
   }
-  function stop(ended=false) {
+  function stop(ended=false,discard=false) {
     if(request){generation++;request.abort();request=null;put('error','録音の準備を中止しました。')}
     if(running){
       running=false;
+      const duration=Math.min(600,plan.end-plan.begin,api.exerciseElapsed());
       api.stop();
       draw(ended?plan.end:-1);
-      if(take || completed) finishTake();
+      if(take || completed) finishTake(duration);
+      else if(!discard && record==='off' && settings.mode==='solo' && duration>0)
+        addReview({duration,rate:api.sampleRate()});
     }
     controls();
   }
@@ -604,10 +630,10 @@ export function mount(host,api) {
         return;
       }
     }
-    running=true;hz=api.hz();controls();draw(-1);
+    running=true;controls();draw(-1);
     if(!api.start(plan,settings,draw,stop,(origin,context,bus)=>{
       if(take)take.start=origin+plan.begin;
-      return audioPlan(api,plan,settings,origin,context,bus);
+      return audioPlan(api,plan,settings,origin,context,bus,hz);
     })) {
       if(take)api.discardCapture(take);
       take=null;stop();put('error','開始できません。ほかの録音や音声設定を確認してください。');return;
@@ -617,8 +643,9 @@ export function mount(host,api) {
   function leave() {
     generation++;
     if(take)api.discardCapture(take);
-    take=completed=null;finishing=false;stop();review.clear();
+    take=completed=null;finishing=false;stop(false,true);review.clear();
     get('record').value='off';
+    get('pitch').value=api.hz();
     host.classList.remove('lt-zoom');put('zoom','拡大表示');
   }
   get('start').onclick=toggleRun;
@@ -628,7 +655,7 @@ export function mount(host,api) {
     if(on)review.pause();
     document.querySelector('.app').scrollTop=0;
   };
-  get('help').onclick=api.help;
+  get('help').onclick=()=>{review.pause();api.help()};
   get('back').onclick=api.back;
   get('edit').onclick=()=>navigate(1);
   get('mixer').onclick=get('metro').onclick=api.openMetro;
@@ -638,7 +665,7 @@ export function mount(host,api) {
   api.indicator(get('arm'));
   local();
   return {
-    enter(){volume();navigate(1)},
+    enter(){get('pitch').value=api.hz();volume();navigate(1)},
     ready:()=>!!plan && (!finishing || running),toggleRun,leave,
     recording:()=>!!take || !!request || finishing,reviewing:review.playing,
     suspend(){review.pause();stop()},

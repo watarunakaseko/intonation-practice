@@ -40,7 +40,6 @@
 #longtonePanel .lt-playing :is(header,.lt-setup,[data-l=edit],[data-l=review],[data-l=tools] .learning-entry button:first-child) {display:none}
 #longtonePanel .lt-playing [data-l=start] {background:#183b65}
 #longtonePanel [data-l=start] {min-width:7em; font-size:1.06em}
-.lt-take audio {width:100%}
 .lt-take p {white-space:pre-line}
 .lt-board {
   width:100%; height:clamp(200px,48dvh,370px); container-type:size;
@@ -153,7 +152,7 @@ body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) 
 
 .lt-comparison {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr)); gap:10px}
 .lt-take {min-width:0; padding:clamp(8px,2vw,14px); font-variant-numeric:tabular-nums}
-.lt-take h4 {color:#143f83; overflow-wrap:anywhere}
+.lt-take h4 {color:#143f83; overflow-wrap:anywhere; text-wrap:balance}
 .lt-position {display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:4px}
 .lt-position span {font-size:.9rem}
 .lt-chart {background:#f4f8fc; border-radius:9px; margin:4px auto; max-width:540px}
@@ -161,5 +160,24 @@ body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) 
 .lt-chart [data-play-cursor] {stroke:#b54400}
 .lt-take .lt-row button {flex:1 1 auto}
 #longtonePanel .lt-take select {flex:1 1 13em; min-width:0; width:100%}
-#longtonePanel .lt-take button:last-child {background:#143f83; color:white}
+#longtonePanel .lt-take .lt-retry,
+#longtonePanel .lt-take button[aria-pressed=true] {background:#143f83; color:#fff; box-shadow:inset 0 -4px #80c9ff}
+.lt-sources {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:4px 0 8px}
+#longtonePanel .lt-sources button,#longtonePanel .lt-scale button,#longtonePanel .lt-controls button {
+  font-size:clamp(.82rem,3.7vw,.94rem); padding:5px 2px; line-height:1.25
+}
+#longtonePanel .lt-current button {border:2px solid #245e9d; font-weight:700}
+.lt-target,.lt-basis {font-size:.91rem; color:#365473; overflow-wrap:anywhere; margin-bottom:7px}
+.lt-target {font-weight:650; color:#133e78}
+.lt-controls,.lt-scale {display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:.9rem; margin:6px 0}
+.lt-controls button,.lt-scale button {flex:1 0 3.5em}
+.lt-controls span {flex:2 1 7em; color:#143f83; font-weight:700; text-align:center}
+#longtonePanel .lt-take input[type=range] {min-width:0; padding:0; margin:0; width:100%; display:block; accent-color:#174f9b}
+#longtonePanel .lt-mix label {display:grid; grid-template-columns:5em minmax(0,1fr) 3em; font-size:.9rem; margin:0}
+.lt-mix output {text-align:right}
+.lt-take a {display:inline-flex; align-items:center; min-height:44px; padding:0 7px; color:#143f83; font-weight:650}
+.lt-caution:not(:empty) {padding:6px; background:#fff6df; border-left:3px solid #9c590b; margin:5px 0}
+#longtonePanel .lt-take label:has(.lt-notes) {margin:6px 0; gap:3px}
+#longtonePanel .lt-take .lt-notes {flex-basis:100%}
+.lt-clear {display:block; margin:0 auto}
 .lt-caution,.lt-progress {font-size:.9rem; color:#714108}
