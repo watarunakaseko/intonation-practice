@@ -41,6 +41,7 @@ for(const Node of [AudioBufferSourceNode,OscillatorNode]){
   }
 }
 navigator.mediaDevices.getUserMedia=async()=>{
+  if(Object.hasOwn(navigator,'audioSession')&&type!=='play-and-record')throw Error('capture session required')
   const ctx=window.mic=new AudioContext(),osc=ctx.createOscillator(),out=ctx.createMediaStreamDestination()
   osc.frequency.value=window.silentTake?0:442
   osc.connect(out)
@@ -147,6 +148,7 @@ def check_entry(browser):
     page.wait_for_timeout(1250)
     tap("■ 録音停止")
     page.wait_for_selector("#takeButtons")
+    assert page.evaluate("navigator.audioSession.type==='ambient'")
     page.evaluate("mic.close()")
     requests.clear()
     mix = page.get_by_role("button",name="録音＋お手本",exact=True)

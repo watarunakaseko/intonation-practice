@@ -30,7 +30,7 @@ export function mount(host, score, conductor, api) {
   let sync, openSync, syncedLocal, remoteSoloMeter;
   let settings = defaults(), showing = false, taskSettings, playback, plan, keyboardBus;
   let animation, settingBusy = false, startSerial = 0, playError = '';
-  let record, recording, take, recordSerial = 0, recordSections = [];
+  let record, recording, recordRequest, take, recordSerial = 0, recordSections = [];
   let ranges = [], lastSeen = -Infinity, lastLocation, playState = '', metroStamp = '';
   let wakeLock, wakePending = false;
   let pdfViewer, pdfOpen=0, pdfPage, pdfScale=1, pdfWhole=false, pdfFromMenu=false, currentPdfPage, pdfInteracting=false;
@@ -505,7 +505,7 @@ export function mount(host, score, conductor, api) {
     api.metroSoloStop();metroStamp='';
     settingBusy=true;playError='';render();
     try {
-      await api.enable(Boolean(record));
+      await api.enable();
       if (token!==startSerial || !showing) return;
       beginPlayback(position);
     } catch (error){if(token===startSerial) playError=error.message}
@@ -550,6 +550,8 @@ export function mount(host, score, conductor, api) {
     if (animation) {clearInterval(animation);animation=0}
     if (recordTimer) {clearTimeout(recordTimer);recordTimer=0}
     recordSerial++;recording=false;
+    recordRequest?.abort();recordRequest=null;
+    put('recordStatus','');
     if (record){api.discardCapture(record);record=null}
     dropWake();api.metroRestore();
     get('pdfDialog').close();get('reviewDialog').close();
@@ -600,7 +602,16 @@ export function mount(host, score, conductor, api) {
     const {mode,categories,reference}=settings;
     settings={...defaults(),mode,categories,reference};saveControls();updateKeyboard();changePlan(true);
   });
+  function interruptRecording(){
+    if(recordRequest){
+      recordSerial++;recordRequest.abort();recordRequest=null;
+      recording=false;recordStatus();put('recordStatus','録音の準備を中止しました。');
+    }
+    if(record)finishRecord();
+  }
+  window.addEventListener('pagehide',interruptRecording);
   document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)interruptRecording();
     if (document.hidden && showing && playing()&&!sync?.active()) halt('paused',false);
   });
   api.learning?.controls('basics',get('tools'),{presentation:false});
@@ -999,7 +1010,8 @@ export function mount(host, score, conductor, api) {
     const token=++recordSerial;
     recording=true;recordStatus();put('recordStatus','マイクを準備しています…');
     try {
-      const current=await api.capture();
+      recordRequest=new AbortController();
+      const current=await api.capture(recordRequest.signal);
       if (token!==recordSerial||!showing) {api.discardCapture(current);return}
       record=current;recordSections=[];
       if (playing() && playback.current()>=playback.playFrom) {
@@ -1011,7 +1023,7 @@ export function mount(host, score, conductor, api) {
     } catch (error) {
       if (token===recordSerial) put('recordStatus',error.name==='NotAllowedError'?'マイクの使用が許可されていません。練習は続けられます。':error.message);
     } finally {
-      if (token===recordSerial) {recording=false;recordStatus()}
+      if (token===recordSerial) {recordRequest=null;recording=false;recordStatus()}
     }
   }
   async function finishRecord(){
@@ -1148,7 +1160,7 @@ export function mount(host, score, conductor, api) {
       paint:render, audioContext:api.audioContext,audioClock:api.clock,audioRunning:api.audioRunning,
       capture:api.capture,captureWindow:api.captureWindow,discardCapture:api.discardCapture,
       probeOutput:api.probeOutput,
-      async enable(){await api.enable(false);prepareOutput()},
+      async enable(){await api.enable();prepareOutput()},
       connect(){
         if(record||recording||get('reviewDialog').open)throw Error('録音・振り返りを終了してから接続してください。');
         if(!showing)choose('all');

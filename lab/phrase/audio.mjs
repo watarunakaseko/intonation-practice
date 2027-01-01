@@ -12,14 +12,15 @@ function context(){
   return ctx
 }
 
-// Same tap-time intent as the LAB metronome. Never change a recording session.
-function preferPlayback(){
+// Restore only the session type we set. Playback must leave recording alone.
+function preferSession(type){
   try{
     const session=navigator.audioSession,previous=session?.type
-    if(previous!=='auto'&&previous!=='ambient')return
-    session.type='playback'
+    if(!previous||previous===type)return
+    if(type==='playback'&&previous!=='auto'&&previous!=='ambient')return
+    session.type=type
     return ()=>{
-      try{if(session.type==='playback')session.type=previous}catch{}
+      try{if(session.type===type)session.type=previous}catch{}
     }
   }catch{/* Web Audio can work without Audio Session support. */}
 }
@@ -141,7 +142,7 @@ function schedule(run,{take,start,end,tones,state,levels}){
 
 async function play(options,report=()=>{},label){
   silence()
-  const run=playback={sources:new Set(),levels:{},report,restore:preferPlayback()}
+  const run=playback={sources:new Set(),levels:{},report,restore:preferSession('playback')}
   report('再生を準備中…')
   try{
     // Call resume synchronously in the user's gesture, including after capture.
@@ -196,6 +197,7 @@ function release(r){
   r.node?.disconnect()
   if(r.node)r.node.port.onmessage=null
   r.bus?.disconnect()
+  r.restore?.()
   job=null
 }
 export function cancel(){
@@ -211,7 +213,7 @@ export function finish(){
 }
 export async function record(state,progress,complete){
   silence()
-  const r=job={}
+  const r=job={restore:preferSession('play-and-record')}
   try{
     await context().resume()
     if(job!==r)return

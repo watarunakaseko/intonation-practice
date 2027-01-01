@@ -1,5 +1,5 @@
-import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler} from './practice.mjs?v=225';
-import {reviews,segments} from './review.mjs?v=225';
+import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler} from './practice.mjs?v=226';
+import {reviews,segments} from './review.mjs?v=226';
 
 const key='longtone-settings-v1';
 const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認と開始'];
@@ -600,7 +600,7 @@ export function mount(host,api) {
   return {
     enter(){volume();navigate(1)},
     ready:()=>!!plan && (!finishing || running),toggleRun,leave,
-    recording:()=>!!take || !!request || finishing,duplex:()=>!!take,reviewing:review.playing,
+    recording:()=>!!take || !!request || finishing,reviewing:review.playing,
     suspend(){review.pause();stop()},
     capture(){return {s:settings}},describe,
     restore(data){pitches(data,music);leave();shared=true;fill(data);navigate(7)},
