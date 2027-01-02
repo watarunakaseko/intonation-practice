@@ -1,8 +1,8 @@
-import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler, gaugeTicks} from './practice.mjs?v=229';
-import {reviews,segments} from './review.mjs?v=229';
+import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler, gaugeTicks} from './practice.mjs?v=230';
+import {reviews,segments} from './review.mjs?v=230';
 
 const key='longtone-settings-v1';
-const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認と開始'];
+const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認'];
 const choose=(id,label)=>`<label>${label}<select data-l="${id}"></select></label>`;
 const number=(id,label,min,max)=>`<label>${label}<input data-l="${id}" type="number" inputmode="numeric" required min="${min}" max="${max}"></label>`;
 const button=(id,label)=>`<button type="button" data-l="${id}">${label}</button>`;
@@ -58,7 +58,7 @@ export function mount(host,api) {
   const music=api.music;
   host.innerHTML=`
     <header class="lt-row">${button('back','練習を選び直す')}<h1>ロングトーン</h1>${button('help','使い方')}</header>
-    <div class="lt-setup">
+    <div class="lt-setup" data-l="setup">
       <h2 tabindex="-1" data-l="title"></h2>
       <div class="lt-steps" aria-hidden="true">${titles.map(()=>'<i></i>').join('')}</div>
       <section>
@@ -119,16 +119,15 @@ export function mount(host,api) {
           <details><summary>録音と分析について</summary><p>録音は予備拍の後から最長10分。休息も録音し、演奏部分だけを分析します。最新2回をこの画面だけに保持します。周囲の許可を確かめ、分析時はイヤホンなどで回り込みを減らしてください。</p></details>
         </div>
       </section>
-      <section>
+      <section class="lt-confirm">
         <div data-l="summary"></div>
         <p data-l="playedEnds" hidden></p>
         <details><summary>音列と表示を確かめる</summary><p data-l="all"></p></details>
       </section>
       <div class="lt-row lt-actions">${button('prev','戻る')}${button('next','次へ')}</div>
     </div>
-    <div data-l="volume"><label>基準音量 <input type="range" min="0" max="100" data-l="level"><output data-l="percent"></output></label></div>
-    <div data-l="stage">
-      <div class="lt-board" data-l="board">
+    <div data-l="stage" hidden>
+      <div class="lt-board" data-l="board" tabindex="-1" role="group" aria-label="ロングトーンの練習">
         <div class="lt-signal"><b data-l="phase"></b><strong data-l="beats"></strong><span><span data-l="ahead"></span><small data-l="shape"></small></span></div>
         <div class="lt-pitches">
           <div class="lt-now">
@@ -143,10 +142,12 @@ export function mount(host,api) {
         <div class="lt-track" aria-hidden="true"><div data-l="bar"></div><div data-l="ticks"></div></div>
         <div class="lt-meta"><span data-l="pulse"></span><span data-l="cue"></span><span data-l="remain"></span></div>
       </div>
-      <div class="lt-row lt-run">${button('start','▶ 開始')}${button('zoom','拡大表示')}${button('metro','メトロノーム')}${button('edit','設定に戻る')}</div>
-      <div data-l="tools"></div><div data-l="arm" hidden></div>
+      <div class="lt-row lt-run">${button('start','▶ 開始')}${button('zoom','拡大表示')}${button('metro','メトロノーム')}${button('edit','⑦ 確認へ')}</div>
+      <div data-l="arm" hidden></div>
     </div>
     <p role="alert" data-l="error"></p>
+    <div data-l="volume"><label>基準音量 <input type="range" min="0" max="100" data-l="level"><output data-l="percent"></output></label></div>
+    <div data-l="tools" hidden></div>
     <div data-l="review"></div>`;
   const get=id=>host.querySelector('[data-l="'+id+'"]');
   const pages=[...host.querySelectorAll('.lt-setup > section')];
@@ -189,7 +190,6 @@ export function mount(host,api) {
     get('record').value=item.record;
     get('pitch').value=item.hz;
     navigate(7,item);
-    toggleRun();
   }
   const volume=()=>{
     get('level').value=api.volume.value;
@@ -377,16 +377,41 @@ export function mount(host,api) {
       (s.countIn?'予備拍の間は最初の実音を鳴らします。':'')+
       (s.rest?'休息の間は次の実音を鳴らします。':'')+
       (s.guide==='through'?'演奏中も途切れずに鳴ります。':s.countIn||s.rest?'演奏に入ると止まります。':'予備拍も休息もないため、基準音は鳴りません。'));
-    get('volume').hidden=step<6 || s.guide==='off';
+    get('volume').hidden=(step!==6 && get('stage').hidden) || s.guide==='off';
   }
-  function describe(s) {
+  function detailsOf(s) {
     const range=endpoints(s,music).map(p=>p.actual.label).join('〜');
     return [(s.mode==='solo'?music.instruments[s.instrument].name:'基礎合奏')+' ・ '+(s.clef==='bass'?'ヘ音':'ト音'),
       custom(s.type)?types[s.type]+' '+s.notes.length+'音':'実音 '+range+' '+(s.root??'')+types[s.type]+(pitchedScale(s.type)?' '+directions[s.direction]:''),
       s.meter+'　BPM '+s.bpm+'　予備拍 '+s.countIn+'小節',
       '持続 '+s.hold+'拍 ・ 休息 '+s.rest+'拍 ・ '+dynamics[s.dynamic],
       s.limit==='time'?clock(s.seconds):s.limit==='free'?'無制限':s.rounds+'回',
-      '基準音 '+guides[s.guide]].join(' ／ ');
+      '基準音 '+guides[s.guide]];
+  }
+  const describe=s=>detailsOf(s).join(' ／ ');
+  // Confirmation owns the validated plan. Moving back and forth must not
+  // save a retry over the last settings or draw another random sequence.
+  function showPractice(on) {
+    if(locked())return;
+    review.pause();
+    put('error','');
+    get('setup').hidden=on;
+    get('stage').hidden=!on;
+    get('review').hidden=!on || !solo();
+    get('tools').hidden=step!==7;
+    if(on) {
+      put('start',record==='off'?'▶ 開始':'● 録音して開始');
+      if(record!=='off' && settings.guide==='through') put('error',mixWarning);
+      const width=Math.max(...plan.series.map(n=>settings.mode==='group'?n.concert.length*.74:Math.max(n.written.length,n.concert.length*.52)));
+      get('board').style.setProperty('--lt-scale',Math.min(1,3.42/width));
+      renderRange=plan.series.map(p=>p.note);
+      displayed.clear();draw(-1);
+    } else {
+      get('all').closest('details').open=false;
+    }
+    refresh();
+    get(on?'board':'title').focus({preventScroll:true});
+    document.querySelector('.app').scrollTop=0;
   }
   function navigate(n,retryItem) {
     if(locked())return;
@@ -402,10 +427,15 @@ export function mount(host,api) {
         try{ localStorage.setItem(key,JSON.stringify(settings)); previous=settings;dirty=false }catch{}
       }
       api.configure(settings);
-      const details=describe(settings).split(' ／ ');
-      details[5]+=' ・ A='+hz+' Hz'+(solo()?' ・ '+get('record').selectedOptions[0].text:'');
+      const details=detailsOf(settings);
+      details[4]=(settings.limit==='rounds'?'反復　':'練習時間　')+details[4];
+      details[5]+='　A='+hz+' Hz'+(solo()?'　'+({off:'録音なし',record:'録音のみ',analyze:'録音と分析'})[record]:'');
       get('summary').replaceChildren();
-      details.forEach((text,i)=>api.learning.button(get('summary'),text,()=>navigate(i+1)).title=titles[i]+'を変更');
+      details.forEach((text,i)=>{
+        const edit=api.learning.button(get('summary'),text,()=>navigate(i+1));
+        edit.title=(i===5&&!solo()?'基準音':titles[i])+'を変更';
+        edit.setAttribute('aria-label',edit.title+'、'+text);
+      });
       put('all',preview(settings,plan.series));
       get('playedEnds').hidden=!keyed(settings.type);
       if(keyed(settings.type)){
@@ -413,26 +443,17 @@ export function mount(host,api) {
         const last=timed?plan.read(plan.end-1e-6).i:plan.series.length-1;
         put('playedEnds',(timed?'指定時間内':'1回分')+'　'+endsOf(settings,plan.pitch(0),plan.pitch(last)));
       }
-      put('start',record==='off'?'▶ 開始':'● 録音して開始');
-      if(record!=='off' && settings.guide==='through') put('error',mixWarning);
-      const width=Math.max(...plan.series.map(n=>settings.mode==='group'?n.concert.length*.74:Math.max(n.written.length,n.concert.length*.52)));
-      get('board').style.setProperty('--lt-scale',Math.min(1,3.42/width));
-      renderRange=plan.series.map(p=>p.note);
-      displayed.clear();draw(-1);
-    } else {
-      plan=null;
-      review.pause();
-    }
+    } else plan=null;
     step=n;
     if(n===2 && !custom(field('type')))focusBound(keyed(field('type'))?null:0);
     pages.forEach((p,i)=>p.hidden=i+1!==n);
     put('title','①②③④⑤⑥⑦'[n-1]+' '+(n===6&&!solo()?'基準音':titles[n-1]));
     host.querySelectorAll('.lt-steps i').forEach((el,i)=>el.classList.toggle('lt-past',i<n));
-    get('prev').hidden=n===1; get('next').hidden=n===7;
-    get('stage').hidden=n!==7;get('review').hidden=n!==7 || !solo();
-    refresh();
-    get('title').focus({preventScroll:true});
-    document.querySelector('.app').scrollTop=0;
+    host.classList.toggle('lt-final',n===7);
+    get('prev').hidden=n===1;
+    put('next',n===7?'練習画面へ →':'次へ');
+    showPractice(!!retryItem);
+    if(retryItem)toggleRun();
   }
   function local(){
     previous=null;
@@ -493,6 +514,7 @@ export function mount(host,api) {
   get('reuse').onclick=()=>{fill(previous);navigate(7)};
   get('prev').onclick=()=>navigate(step-1);
   get('next').onclick=()=>{
+    if(step===7)return showPractice(true);
     for(const el of pages[step-1].querySelectorAll('input')) if(!el.closest('[hidden]') && !el.reportValidity())return;
     const s=read();
     if(step===2 && get('rangeError').textContent)return get('rangeError').scrollIntoView({block:'nearest'});
@@ -528,7 +550,7 @@ export function mount(host,api) {
     const group=settings.mode==='group', count=phase==='count', rest=phase==='rest';
     const board=get('board');
     if(board.dataset.phase!==phase)board.dataset.phase=phase;
-    put('phase',({ready:'準備',count:'予備拍',play:'伸ばす',rest:'休息',end:'終了'})[phase]);
+    put('phase',({ready:'準備完了',count:'予備拍',play:'伸ばす',rest:'休息',end:'終了'})[phase]);
     put('beats',count?String(state.number):phase!=='end'?'あと'+beats+'拍':'');
     const after=state.restAhead?'休息 '+state.restAhead+'拍':next?'続けて':'終了へ';
     put('ahead',count?countNote:rest?(current?'次へ':'終了へ'):current?after:'');
@@ -560,9 +582,9 @@ export function mount(host,api) {
   }
   function controls() {
     host.classList.toggle('lt-playing',running || !!request);
+    if(get('board').dataset.phase==='ready')put('phase',request?'マイク待ち':'準備完了');
     get('start').disabled=finishing && !running;
     get('edit').disabled=locked();
-    get('title').closest('.lt-setup').inert=locked();
     get('review').inert=locked();
     if(!locked())review.resume();
     if(!locked() && document.activeElement===get('start'))get('start').scrollIntoView({block:'nearest'});
@@ -611,9 +633,10 @@ export function mount(host,api) {
     }
     controls();
   }
+  const ready=()=>!!plan && !get('stage').hidden && !finishing;
   async function toggleRun() {
     if(request || running) return stop();
-    if(!plan || finishing) return;
+    if(!ready()) return;
     review.pause();
     put('error','');
     const id=++generation;
@@ -638,12 +661,13 @@ export function mount(host,api) {
       if(take)api.discardCapture(take);
       take=null;stop();put('error','開始できません。ほかの録音や音声設定を確認してください。');return;
     }
-    get('board').scrollIntoView({block:'start'});
+    document.querySelector('.app').scrollTop=0;
   }
   function leave() {
     generation++;
     if(take)api.discardCapture(take);
     take=completed=null;finishing=false;stop(false,true);review.clear();
+    plan=null;
     get('record').value='off';
     get('pitch').value=api.hz();
     host.classList.remove('lt-zoom');put('zoom','拡大表示');
@@ -657,18 +681,22 @@ export function mount(host,api) {
   };
   get('help').onclick=()=>{review.pause();api.help()};
   get('back').onclick=api.back;
-  get('edit').onclick=()=>navigate(1);
+  get('edit').onclick=()=>showPractice(false);
   get('mixer').onclick=get('metro').onclick=api.openMetro;
   api.learning.controls('longtone',get('tools'));
-  new MutationObserver(()=>{if(host.classList.contains('learning-projection'))review.pause()})
+  new MutationObserver(()=>{
+    if(!host.classList.contains('learning-projection'))return;
+    if(step===7 && get('stage').hidden)showPractice(true);
+    else review.pause();
+  })
     .observe(host,{attributes:true,attributeFilter:['class']});
   api.indicator(get('arm'));
   local();
   return {
     enter(){get('pitch').value=api.hz();volume();navigate(1)},
-    ready:()=>!!plan && (!finishing || running),toggleRun,leave,
+    ready,toggleRun,leave,
     recording:()=>!!take || !!request || finishing,reviewing:review.playing,
-    suspend(){review.pause();stop()},
+    suspend(){review.pause();if(request || running)stop()},
     capture(){return {s:settings}},describe,
     restore(data){pitches(data,music);leave();shared=true;fill(data);navigate(7)},
     reset(){leave();local();navigate(1)}

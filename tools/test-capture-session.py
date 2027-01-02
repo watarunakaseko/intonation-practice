@@ -89,6 +89,10 @@ def longtone(p):
     p.select_option("[data-l=guide]", "rest")
     p.select_option("[data-l=record]", "record")
     step()
+    expect(p.locator("[data-l=start]")).to_be_hidden()
+    assert p.evaluate("!probe.calls.length")
+    step()
+    assert p.evaluate("!probe.calls.length")
     for field, value in dict(current="ファ♯3", concert="実音 E3", future="ソ3", actual="実音 F3",
                              beats="あと6拍", ahead="休息 2拍", remain="残り 9:28", cue="休息中のみ").items():
         expect(p.locator(f"[data-l={field}]")).to_have_text(value)
