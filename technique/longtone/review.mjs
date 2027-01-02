@@ -1,4 +1,4 @@
-import {transport,targetHz} from './playback.mjs?v=229';
+import {transport,targetHz} from './playback.mjs?v=230';
 
 // Capture starts on the first playing beat. Keep rests in the recording, but
 // never let the centred pitch window straddle either edge of a playing note.

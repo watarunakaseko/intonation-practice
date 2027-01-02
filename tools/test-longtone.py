@@ -84,6 +84,65 @@ def advance(l, n, end):
     assert l('title').inner_text().startswith('①②③④⑤⑥⑦'[end-1])
 
 
+def practice_screen(l):
+    assert l('title').inner_text()=='⑦ 確認'
+    assert l('summary').is_visible() and l('summary').locator('button').count()==6
+    assert l('stage').is_hidden() and l('review').is_hidden() and l('volume').is_hidden()
+    assert '練習画面へ' in l('next').inner_text()
+    l('next').tap()
+    assert l('setup').is_hidden() and l('board').is_visible()
+    assert l('phase').inner_text()=='準備完了' and l('edit').is_enabled()
+    assert l('start').inner_text()==('▶ 開始' if l('record').input_value()=='off' else '● 録音して開始')
+
+
+def navigation(browser):
+    p=open_page(browser)
+    l=item(p)
+    advance(l,1,6)
+    l('guide').select_option('rest')
+    l('record').select_option('analyze')
+    l('next').tap()
+    p.locator('#metroOpen').tap()
+    assert p.locator('#metroToggle').is_disabled()
+    p.locator('#metroClose').tap()
+
+    def measure(name):
+        return l(name).evaluate("""el=>{
+          const app=document.querySelector('.app'), r=el.getBoundingClientRect();
+          const top=document.querySelector('.topbar').getBoundingClientRect().bottom;
+          return [Math.round(r.top),Math.round(r.bottom),Math.round(innerHeight-r.bottom),
+            app.scrollTop,app.scrollHeight-app.clientHeight,
+            r.top>=top && r.height>=44 && r.right<=innerWidth && r.left>=0 &&
+            app.scrollWidth<=app.clientWidth && document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el];
+        }""")
+
+    for w,h in SIZES+[(360,640),(375,667)]:
+        p.set_viewport_size({'width':w,'height':h})
+        p.wait_for_timeout(60)
+        confirm=measure('next')
+        practice_screen(l)
+        start=measure('start')
+        print('layout',w,h,'top / bottom / space / scroll / overflow / hit',confirm,start)
+        for metrics in [confirm,start]:
+            assert metrics[2]>=0 and metrics[3:]==[0,0,True],(w,h,metrics)
+        assert not l('summary').is_visible() and l('staff').locator('svg').count()==1
+        l('edit').tap()
+    assert p.evaluate('!audioLog.requests && !audioLog.voices.length && !audioLog.clicks.length && !wavs.length')
+    l('tools').get_by_text('授業提示').tap()
+    l('start').wait_for()
+    assert l('phase').inner_text()=='準備完了' and p.evaluate('!audioLog.requests && !audioLog.clicks.length')
+    p.get_by_text('通常表示にもどる',exact=True).filter(visible=True).tap()
+    l('edit').tap()
+    # The setting chosen in each of the six rows survives the round trip.
+    for step in range(1,7):
+        l('summary').locator('button').nth(step-1).tap()
+        advance(l,step,7)
+    practice_screen(l)
+    assert l('record').input_value()=='analyze' and p.evaluate('!audioLog.requests && !audioLog.voices.length')
+    p.close()
+    print('PASS separate confirmation, six edits, ready without mic or audio, class and metronome')
+
+
 def layouts(p,l):
     for mode in ['zoom','class']:
         if mode=='zoom':
@@ -147,6 +206,7 @@ def ensemble(browser):
     assert l('record').is_hidden()
     l('guide').select_option('rest')
     advance(l,6,7)
+    practice_screen(l)
     assert l('current').inner_text()=='B3' and l('future').inner_text()=='H3'
     layouts(p,l)
     p.wait_for_function("UTSpokenCount.ready('ja')")
@@ -175,6 +235,9 @@ def ensemble(browser):
     assert r('title').inner_text().startswith('⑦')
     assert r('record').is_hidden() and r('guide').input_value()=='rest'
     assert q.evaluate('!audioLog.requests && !audioLog.voices.length && !localStorage.getItem("longtone-settings-v1")')
+    practice_screen(r)
+    r('edit').tap()
+    assert q.evaluate('!audioLog.requests && !audioLog.clicks.length && !localStorage.getItem("longtone-settings-v1")')
     q.get_by_text('自由練習にもどる',exact=True).tap()
     assert r('mode').input_value()=='solo'
     q.close()
@@ -188,6 +251,7 @@ def ensemble(browser):
     l('summary').locator('button').nth(5).tap()
     l('guide').select_option('through')
     l('next').tap()
+    practice_screen(l)
     p.evaluate('audioLog.voices=[];audioLog.clicks=[]')
     l('start').tap()
     p.wait_for_function("audioLog.voices.length===2")
@@ -236,6 +300,7 @@ def compound(browser):
     advance(l,4,6)
     l('guide').select_option('through')
     l('next').tap()
+    practice_screen(l)
     assert l('current').inner_text()=='ド5' and l('future').inner_text()=='ド♯5'
     assert l('board').get_by_role('img').count()==2
     l('metro').tap()
@@ -369,6 +434,7 @@ def guided_recording(browser):
     l('guide').select_option('rest')
     l('record').select_option('analyze')
     l('next').tap()
+    practice_screen(l)
     l('start').tap()
     p.wait_for_function('document.querySelector(".lt-seek")?.max>0')
     # Full WAV includes two 250 ms rests, but not the one-second count-in.
@@ -422,10 +488,12 @@ def guided_recording(browser):
     compare_playback(p,box)
     print('PASS whole and selected time, bidirectional cursor and rest gaps')
     p.evaluate('fixture.close()')
+    l('edit').tap()
     l('summary').locator('button').nth(5).tap()
     l('guide').select_option('through')
     l('record').select_option('off')
     l('next').tap()
+    practice_screen(l)
     p.evaluate("audioLog.voices=[];audioLog.clicks=[]")
     l('start').tap()
     p.locator('.lt-board[data-phase=end]').wait_for()
@@ -438,6 +506,10 @@ def guided_recording(browser):
     model.get_by_role('button',name='全体・基準音').tap()
     p.wait_for_function('audioLog.voices.length===3')
     assert p.evaluate('audioLog.requests===1') and p.locator('.lt-take').count()==2
+    l('edit').tap()
+    assert model.locator('.lt-stop').is_disabled() and l('review').is_hidden()
+    practice_screen(l)
+    assert p.locator('.lt-take:visible').count()==2 and p.evaluate('audioLog.requests===1')
     print('PASS count 2 bars, 250 ms preview, 2 s take / .75 s slice, single 2.75 s unison voice')
     p.close()
 
@@ -467,10 +539,12 @@ def retake(browser):
     for hz in ('440','442'):
         l('pitch').select_option(hz)
         l('next').tap()
+        practice_screen(l)
         l('start').tap()
         p.locator('.lt-take h4').first.filter(has_text='A='+hz).wait_for()
         p.evaluate('fixture.close()')
         if hz=='440':
+            l('edit').tap()
             l('summary').locator('button').nth(5).tap()
     before=p.evaluate('JSON.stringify(localStorage)')
     assert 'tone-reference-hz' not in before and '"pitch"' not in before
@@ -596,6 +670,7 @@ def long_review(browser):
     l('next').tap()
     l('record').select_option('record')
     l('next').tap()
+    practice_screen(l)
     l('start').tap()
     p.locator('.lt-board[data-phase=play]').wait_for()
     l('start').tap()
@@ -658,6 +733,7 @@ def solo(browser):
     advance(l,4,6)
     l('record').select_option('analyze')
     l('next').tap()
+    practice_screen(l)
     assert l('current').inner_text()=='シ4' and l('concert').inner_text()=='実音 A4'
     p.evaluate('window.deny=true')
     l('start').tap()
@@ -702,9 +778,11 @@ def solo(browser):
     q.locator('.learning-session').wait_for()
     assert item(q)('record').input_value()=='off' and q.evaluate('audioLog.requests===0')
     q.close()
+    l('edit').tap()
     l('summary').locator('button').nth(5).tap()
     l('guide').select_option('through')
     l('next').tap()
+    practice_screen(l)
     p.evaluate('audioLog.clicks=[]')
     l('start').tap()
     p.locator('.lt-take').first.get_by_text('分析を保留します。',exact=False).wait_for()
@@ -717,10 +795,12 @@ def solo(browser):
     assert ('録音に欠落' in p.locator('.lt-take p').first.inner_text())!=complete
     assert not p.locator('.lt-take').first.locator('.lt-frames').count()
     p.evaluate('fixture.close()')
+    l('edit').tap()
     l('summary').locator('button').nth(5).tap()
     l('guide').select_option('off')
     l('record').select_option('record')
     l('next').tap()
+    practice_screen(l)
     # Lose one block within the note. A missing level must not imply a
     # failed pitch analysis when the student chose recording only.
     p.evaluate("""()=>{
@@ -800,6 +880,7 @@ def staff_range(browser):
     assert item(q)('all').text_content()==l('all').text_content()
     assert q.evaluate("!localStorage.getItem('longtone-settings-v1')")
     q.close()
+    practice_screen(l)
     l('zoom').tap()
     p.evaluate("""()=>{
       window.frames=[];
@@ -931,6 +1012,7 @@ def es_major(browser,group):
     l('next').tap()
     assert l('all').text_content()==expected
     link=share(p,l)
+    practice_screen(l)
     p.evaluate('''()=>{
       window.played=[];
       const current=document.querySelector('[data-l=current]');
@@ -985,6 +1067,7 @@ def legacy_and_staff(browser):
     token=base64.urlsafe_b64encode(json.dumps(payload,separators=(',',':')).encode()).decode().rstrip('=')
     q=open_page(browser,'#task='+token)
     r=item(q)
+    practice_screen(r)
     assert r('current').inner_text()=='Es4' and r('all').text_content().endswith('Es2')
     expected=r('all').text_content()
     assert expected.count('→')==14
@@ -995,7 +1078,7 @@ def legacy_and_staff(browser):
     q.locator('#techniquePanel [data-screen=longtone]').tap()
     r('reuse').tap()
     assert r('all').text_content()==expected
-    r('edit').tap()
+    r('summary').locator('button').first.tap()
     r('clef').select_option('bass')
     r('next').tap()
     assert r('preview').text_content()==expected and r('acc').is_hidden()
@@ -1039,6 +1122,7 @@ def legacy_and_staff(browser):
 errors=[]
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM','/usr/bin/chromium'),args=['--no-sandbox'])
+    navigation(browser)
     scales(browser)
     es_major(browser,False)
     es_major(browser,True)

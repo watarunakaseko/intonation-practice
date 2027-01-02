@@ -29,9 +29,9 @@
 #longtonePanel [data-l=preset] {width:100%; background:#e9f3ff; color:#143d7e}
 .lt-actions {margin-top:16px}
 #longtonePanel :is([data-l=next],[data-l=start]) {flex:1; background:#0049d5; color:white; border-color:#003daf}
-#longtonePanel [data-l=summary] {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:6px}
-#longtonePanel [data-l=summary] button {font-size:.91rem; text-align:left}
-#longtonePanel [data-l=summary] button::after {content:"変更"; color:#0049d5; float:right; padding-left:8px}
+#longtonePanel [data-l=summary] {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,244px),1fr)); gap:6px}
+#longtonePanel [data-l=summary] button {display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:.91rem; text-align:left; line-height:1.3; word-break:keep-all; overflow-wrap:anywhere}
+#longtonePanel [data-l=summary] button::after {content:"変更"; color:#0049d5; flex:none; font-size:.86rem}
 #longtonePanel [data-l=arm] {max-width:235px; margin:auto}
 #longtonePanel :is([data-l=error],[data-l=rangeError]) {color:#982b0e; font-weight:bold}
 #longtonePanel [data-l=volume] label {margin:5px 0; font-size:.95rem; white-space:nowrap}
@@ -85,6 +85,70 @@
   #longtonePanel header h1 {order:-1; width:100%}
   #longtonePanel .lt-run button {font-size:.9rem; padding-inline:5px}
   #longtonePanel :is(input,select) {flex:1 1 10em}
+}
+/* Keep the primary action in reach without shrinking the music in projection. */
+body.tonguing-view .app:has(#longtonePanel:not([hidden]) .lt-final) {height:100dvh}
+#longtonePanel:has(.lt-final) {padding-block:4px}
+#longtonePanel .lt-final header h1 {order:0; width:auto; margin:0; font-size:clamp(1rem,4vw,1.5rem)}
+#longtonePanel .lt-final header {margin-bottom:6px; gap:4px}
+#longtonePanel .lt-final .lt-setup {margin:0; padding:clamp(6px,1.6vw,12px)}
+#longtonePanel .lt-final h2 {margin:0}
+#longtonePanel .lt-final .lt-steps {margin:5px 0 9px}
+#longtonePanel .lt-confirm details,.lt-final .lt-actions {margin:8px 0 0}
+#longtonePanel .lt-final [data-l=next] {font-size:1.08rem}
+#longtonePanel .lt-final [data-l=error]:empty {display:none}
+#longtonePanel .lt-final .learning-entry {margin:6px 0 0; justify-content:center}
+#longtonePanel .lt-final:not(.lt-zoom,.learning-projection) .lt-run {
+  display:grid; grid-template-columns:auto auto auto; gap:5px; margin:6px 0 0
+}
+#longtonePanel .lt-final:not(.lt-zoom,.learning-projection) [data-l=start] {
+  grid-column:1/-1; min-height:54px; font-size:1.3rem; font-weight:750
+}
+#longtonePanel .lt-playing .lt-run [data-l=zoom] {grid-column:span 2}
+#longtonePanel .learning-session {display:flex; align-items:center; flex-wrap:wrap; gap:5px; margin:0 0 4px; padding:4px 6px}
+#longtonePanel .learning-session p {flex:1 1 14em; font-size:.83rem; margin:0}
+#longtonePanel .learning-session button {margin-left:auto; font-size:.85rem}
+@media(max-width:480px) {
+  #longtonePanel .lt-final .lt-run button {font-size:.86rem; padding-inline:3px}
+  #longtonePanel [data-l=summary] button {font-size:.87rem; padding:4px 6px}
+}
+@media(max-height:700px) {
+  #longtonePanel:has(.lt-final) {padding-block:0}
+  #longtonePanel .lt-final header {margin-bottom:4px}
+  #longtonePanel .lt-final .learning-entry {margin-top:4px}
+  /* Put the navigation next to the title when the summary may wrap. */
+  #longtonePanel .lt-final .lt-setup {display:grid; grid-template-columns:auto 1fr; gap:6px; align-items:center}
+  #longtonePanel .lt-final .lt-steps {display:none}
+  #longtonePanel .lt-final .lt-actions {grid-area:1/2; margin:0; gap:4px}
+  #longtonePanel .lt-final .lt-actions button {font-size:.93rem; padding-inline:6px; white-space:nowrap}
+  #longtonePanel .lt-confirm {grid-column:1/-1}
+  #longtonePanel [data-l=summary] {gap:3px}
+  #longtonePanel .lt-confirm details {margin-top:4px}
+  /* Leave room for the two toolbars, run controls, level and classroom buttons. */
+  #longtonePanel .lt-final .lt-board {height:clamp(200px,calc(100dvh - 372px),320px)}
+  #longtonePanel:has(.learning-session) .lt-final header {display:none}
+  #longtonePanel .learning-session {display:grid; grid-template-columns:1fr auto}
+  #longtonePanel .learning-session p {grid-column:1/-1; grid-row:2}
+}
+@media(orientation:landscape) and (max-height:510px) {
+  #longtonePanel .learning-session {display:flex}
+  #longtonePanel .lt-final:not(.lt-zoom,.learning-projection) {display:flex; flex-wrap:wrap; column-gap:8px}
+  #longtonePanel .lt-final :is([data-l=stage],.lt-setup,[data-l=error],[data-l=review]) {width:100%}
+  #longtonePanel .lt-final [data-l=volume] {flex:1 1 16rem}
+  #longtonePanel .lt-final [data-l=tools] {margin:auto}
+  #longtonePanel .lt-final:not(.lt-zoom,.learning-projection) [data-l=stage] {
+    display:grid; grid-template-columns:minmax(0,1fr) 11.5rem; gap:6px
+  }
+  #longtonePanel .lt-final:not(.lt-zoom,.learning-projection) .lt-run {grid-template-columns:1fr; margin:0}
+  #longtonePanel .lt-playing .lt-run [data-l=zoom] {grid-column:auto}
+  #longtonePanel .lt-final .lt-run [data-l=start] {padding-inline:4px}
+  #longtonePanel .lt-final .lt-board {height:clamp(201px,calc(100dvh - 120px),320px)}
+  #longtonePanel .lt-final [data-l=arm] {grid-column:1/-1; width:100%}
+  #longtonePanel .lt-final header {display:none}
+  #longtonePanel [data-l=summary] {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #longtonePanel [data-l=summary] button {font-size:.86rem; padding:3px 5px}
+  #longtonePanel .lt-final .lt-setup {padding:5px; gap:4px}
+  #longtonePanel .lt-final h2 {font-size:1rem}
 }
 body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) {max-width:none}
 body.tonguing-view .app:has(#longtoneContent:is(.lt-zoom,.learning-projection)) > .topbar,
