@@ -1,4 +1,4 @@
-import {transport,targetHz} from './playback.mjs?v=230';
+import {transport,targetHz} from './playback.mjs?v=231';
 
 // Capture starts on the first playing beat. Keep rests in the recording, but
 // never let the centred pitch window straddle either edge of a playing note.
@@ -256,19 +256,23 @@ export function reviews(host,api,blocked,retry) {
     box.innerHTML=`
       <h4></h4>
       <div class="lt-basis"></div><div class="lt-caution"></div>
-      <strong>全体</strong>${actions('全体')}
+      <strong>全体を再生</strong>${actions('全体')}
       <label>演奏した音（1音を選択）<select class="lt-notes"></select></label>
       <div class="lt-target"></div>
-      ${actions('この音')}
+      <strong>この音を再生</strong>${actions('この音')}
       <div class="lt-controls">
         <button type="button" class="lt-begin">先頭へ</button>
         <button type="button" class="lt-stop" disabled>■ 停止</button>
         <span role="status">停止</span>
       </div>
+      <div class="lt-controls">
+        <button type="button" class="lt-focus">この音を表示</button>
+        <button type="button" class="lt-full">全体に戻る</button>
+      </div>
       <div class="lt-position"><strong></strong><span></span></div>
       <input class="lt-seek" type="range" min="0" step="any" aria-label="再生位置">
       <div class="lt-scale" role="group" aria-label="グラフの表示範囲">
-        <span>表示範囲</span><button type="button" data-span="0">全体</button>
+        <span>グラフ</span><button type="button" data-span="0">拡大なし</button>
         <button type="button" data-span="30">30秒</button><button type="button" data-span="10">10秒</button>
       </div>
       <div class="lt-chart"><svg role="img"></svg></div>
@@ -364,16 +368,38 @@ export function reviews(host,api,blocked,retry) {
       }
       const playing=position<rows[i]?.end;
       if(!part && playing && i!==+select.value) {choose(i);detail()}
-      const title=part?'第'+(+select.value+1)+'音':position>=duration?'全体':
+      const title=part?'第'+(+select.value+1)+'音のみ':position>=duration?'全体':
         '全体 ・ '+(playing?'第'+(i+1)+'音':'休息');
       if(range.textContent!==title)range.textContent=title;
       const text=clock(position)+' / '+clock(end());
       if(time.textContent!==text)time.textContent=text;
     }
+    const zoom=box.querySelectorAll('[data-span]');
+    function setZoom(seconds) {
+      span=seconds;
+      for(const b of zoom)b.setAttribute('aria-pressed',String(+b.dataset.span===span));
+      get('.lt-full').disabled=!part && !span;
+    }
     function scope(row) {
+      if(part===row)return;
       part=row;
+      setZoom(0);
       seek.max=end()-start();
+      get('.lt-focus').disabled=!!part;
       for(const group of [all,one])group.classList.toggle('lt-current',group===(part?one:all));
+    }
+    function chooseRange(row) {
+      pause();
+      status.textContent='停止';
+      if(part===row)setZoom(0);
+      else scope(row);
+      move(start(),true);
+      detail();
+    }
+    function seekTo(at) {
+      pause();
+      status.textContent='停止';
+      move(at);
     }
     function play(group,kind) {
       if(blocked())return;
@@ -390,15 +416,10 @@ export function reviews(host,api,blocked,retry) {
     }
     for(const group of [all,one])for(const b of group.children)b.onclick=()=>play(group,b.dataset.play);
     stop.onclick=pause;
-    get('.lt-begin').onclick=()=>{pause();move(start())};
-    for(const b of box.querySelectorAll('[data-span]')) {
-      b.setAttribute('aria-pressed',String(+b.dataset.span===span));
-      b.onclick=()=>{
-        span=+b.dataset.span;
-        for(const other of box.querySelectorAll('[data-span]'))other.setAttribute('aria-pressed',String(b===other));
-        move(position,true);
-      };
-    }
+    get('.lt-begin').onclick=()=>seekTo(start());
+    get('.lt-full').onclick=()=>chooseRange(null);
+    get('.lt-focus').onclick=select.onchange=()=>chooseRange(selected());
+    for(const b of zoom)b.onclick=()=>{setZoom(+b.dataset.span);move(position,true)};
     for(const fader of box.querySelectorAll('[data-mix]')) {
       fader.oninput=()=>{
         fader.nextElementSibling.textContent=fader.value+'%';
@@ -407,21 +428,13 @@ export function reviews(host,api,blocked,retry) {
       };
       fader.oninput();
     }
-    select.onchange=()=>{
-      pause();
-      const row=selected();
-      scope(part?row:null);
-      detail();
-      move(row.start,true);
-    };
-    seek.oninput=()=>{pause();move(start()+Number(seek.value))};
+    seek.oninput=()=>seekTo(start()+Number(seek.value));
     svg.onclick=e=>{
       const pt=svg.createSVGPoint();
       pt.x=e.clientX;pt.y=e.clientY;
       const x=pt.matrixTransform(svg.getScreenCTM().inverse()).x;
       if(x<left || x>right)return;
-      pause();
-      move(windowRange.start+(x-left)/width*(windowRange.end-windowRange.start));
+      seekTo(windowRange.start+(x-left)/width*(windowRange.end-windowRange.start));
     };
     get('.lt-retry').onclick=()=>{pause();retry(take)};
     get('.lt-delete').onclick=()=>remove(take);
@@ -452,7 +465,7 @@ export function reviews(host,api,blocked,retry) {
     if(!takes.length) {
       host.innerHTML=`
         <h3>振り返り・聴き比べ</h3>
-        <p>予備拍を除き、休息を含みます。基準音は演奏区間だけに鳴ります。グラフまたはバーで移動すると停止し、同じ範囲の再生ボタンでその位置から聴けます。</p>
+        <p>予備拍を除き、休息を含みます。基準音は演奏区間だけに鳴ります。音を選ぶとその音だけを表示します。「全体に戻る」で全体の先頭に戻ります。グラフやバーで移動すると停止し、同じ範囲の再生ボタンでその位置から聴けます。</p>
         <div class="lt-comparison"></div>
         <details><summary>グラフと数値の読み方</summary>
           <p>上の音程は目標より高いと＋、低いと−です。検出から約0.25秒とそれ以降の平均を分け、持続部の揺れを標準偏差で示します。灰色は休息、線の空白は無音・欠測・判定保留などです。</p>

@@ -1,5 +1,5 @@
-import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler, gaugeTicks} from './practice.mjs?v=230';
-import {reviews,segments} from './review.mjs?v=230';
+import {preset, types, directions, guides, dynamics, roots, custom, pitchedScale, keyed, endpoints, tonicBounds, writtenFor, pitches, validate, practice, cueScheduler, gaugeTicks} from './practice.mjs?v=231';
+import {reviews,segments} from './review.mjs?v=231';
 
 const key='longtone-settings-v1';
 const titles=['練習の種類と楽器','音域と進み方','テンポと拍子','持続と休息','練習時間','基準音と録音','確認'];

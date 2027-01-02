@@ -31,6 +31,9 @@ section{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
 #time{text-align:center;font-size:1.5rem;font-variant-numeric:tabular-nums}
 #time:empty{display:none}
 #review canvas{width:100%;height:175px;display:block;border-radius:9px;background:#f1f6fc}
+.playback-chart{position:relative;cursor:crosshair}
+.playback-chart span,.playback-chart i{position:absolute;top:0;bottom:16px;pointer-events:none;border-left:2px solid #b54400;transform:translateX(-1px)}
+.playback-chart i{border-left:2px dashed #172642}
 #review details{border-top:1px solid #d4dfec}
 #review dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:4px;font-size:.92rem}
 dd{margin:0}
