@@ -156,10 +156,21 @@ def check_entry(browser):
     assert mix.is_disabled(),page.inner_text("#review")
     page.select_option("#review select",index=1)
     assert "不確か" in page.inner_text("#mixInfo")
+    seek=page.get_by_label("録音の再生位置")
+    graph=page.locator("#review canvas")
+    graph.tap()
+    pos=float(seek.input_value())
+    assert pos>.4 and "停止" in status.inner_text()
     tap("区間・対応を修正")
+    page.get_by_label("分割 秒").focus()
+    graph.tap(position={"x":45,"y":35})
+    assert 0<float(page.get_by_label("分割 秒").input_value())<pos
+    assert float(seek.input_value())==pos
     page.get_by_label("分割 秒").fill("0.5")
     tap("再発音で分割")
-    tap("全体")
+    tap("全体に戻る")
+    length=float(seek.get_attribute("max"))
+    assert length>1 and seek.input_value()=="0" and not page.evaluate("nodes.length")
     assert mix.is_enabled(),page.inner_text("#review")
     for width,height in [(320,568),(812,375),(768,1024),(375,812)]:
         page.set_viewport_size({"width":width,"height":height})
@@ -258,6 +269,21 @@ def check_entry(browser):
     wait("nodes.every(n=>n.ended)")
     assert mix.is_disabled()
     tap("録音 1")
+    for index in [1,2]:
+        page.select_option("#review select",index=index)
+        graph.tap()
+        start=float(seek.input_value())
+        end=float(seek.get_attribute("max"))
+        assert float(seek.get_attribute("min"))<start<end
+        mix.tap()
+        wait("nodes.at(-1).source.buffer && !nodes.at(-1).ended")
+        duration=page.evaluate("nodes.at(-1).source.buffer.duration")
+        assert abs(duration-(end-start))<.001
+        assert page.evaluate("nodes.at(-1).at===nodes.at(-2).at")
+        tap("全体に戻る")
+        wait("nodes.every(n=>n.ended)")
+        assert seek.input_value()=="0" and float(seek.get_attribute("max"))==length
+        assert page.get_by_label("録音の音量").input_value()=="100"
     mix.tap()
     page.evaluate("window.dispatchEvent(new PageTransitionEvent('pagehide'))")
     wait("nodes.every(n=>n.ended)")

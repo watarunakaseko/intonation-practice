@@ -465,16 +465,39 @@ def guided_recording(browser):
         assert abs(float(box.locator('.lt-seek').input_value())-fraction*duration)<.02
         assert abs(float(box.locator('[data-play-cursor]').get_attribute('x1'))-39-312*fraction)<3
     seek(.45,2)  # Rest.
+    assert '休息' in box.locator('.lt-position strong').inner_text()
+    full=box.get_by_role('button',name='全体に戻る')
+    def restored():
+        assert box.locator('.lt-stop').is_disabled() and full.is_disabled()
+        assert box.locator('.lt-controls span').inner_text()=='停止'
+        assert box.locator('.lt-seek').input_value()=='0'
+        assert float(box.locator('.lt-seek').get_attribute('max'))==2
+        assert box.locator('.lt-rests').count()==1
+        assert box.locator('svg').text_content().endswith('0:00.000:01.000:02.00')
+        assert box.locator('[data-span="0"]').get_attribute('aria-pressed')=='true'
+    before=p.evaluate('nodes.length')
+    box.locator('.lt-focus').tap()
+    assert box.locator('svg').text_content().endswith('0:00.75')
+    full.tap()
+    restored()
+    assert p.evaluate('nodes.length')==before
     box.locator('select').select_option('1')
-    assert abs(float(box.locator('.lt-seek').input_value())-1)<.01
+    assert box.locator('.lt-seek').input_value()=='0'
+    assert float(box.locator('.lt-seek').get_attribute('max'))==.75
+    assert box.locator('.lt-stop').is_disabled()
     box.get_by_role('button',name='この音・自分の演奏').tap()
     assert float(box.locator('.lt-seek').get_attribute('max'))==.75
     p.wait_for_function("document.querySelector('.lt-seek').value>.05")
     assert box.locator('.lt-rests').count()==0
-    assert box.locator('.lt-position strong').inner_text()=='第2音'
+    assert box.locator('.lt-position strong').inner_text()=='第2音のみ'
     box.locator('.lt-stop').tap()
     seek(.5,.75)
     assert '0:01.3' in box.locator('.lt-position span').inner_text()
+    box.locator('[data-span="10"]').tap()
+    box.get_by_role('button',name='この音・同時再生').tap()
+    full.tap()
+    restored()
+    box.locator('select').select_option('1')
     box.get_by_role('button',name='全体・自分の演奏').tap()
     assert float(box.locator('.lt-seek').get_attribute('max'))==2
     box.locator('.lt-seek').evaluate("a=>{a.value=1.5;a.dispatchEvent(new Event('input'))}")
@@ -595,6 +618,79 @@ def retake(browser):
     p.close()
 
 
+def late_note(browser):
+    # Record for 36 seconds through the normal controls. A 12-second note can
+    # actually be magnified to 10 seconds even after selecting just that note.
+    p=open_page(browser)
+    l=item(p)
+    l('next').tap()
+    l('type').select_option('single')
+    l('octave').select_option('4')
+    l('grid').locator('button').nth(6).tap()
+    l('next').tap()
+    l('bpm').fill('120')
+    l('countIn').select_option('0')
+    l('next').tap()
+    l('hold').fill('24')
+    l('rest').fill('12')
+    l('next').tap()
+    l('rounds').fill('2')
+    l('next').tap()
+    l('guide').select_option('off')
+    l('record').select_option('analyze')
+    l('next').tap()
+    practice_screen(l)
+    l('start').tap()
+    cards=p.locator('.lt-take')
+    cards.first.locator('.lt-seek').wait_for(timeout=65000)
+    p.evaluate('fixture.close()')
+    cards.first.locator('.lt-retry').tap()
+    p.locator('.lt-board[data-phase=play]').wait_for()
+    p.wait_for_timeout(2200)
+    l('start').tap()
+    cards.nth(1).wait_for()
+    p.evaluate('fixture.close()')
+    p.wait_for_function("""()=>[...document.querySelectorAll('.lt-progress')].every(
+      el=>!el.textContent.includes('準備中'))""",timeout=15000)
+    other,card=cards.first,cards.nth(1)
+    other.locator('.lt-focus').tap()
+    other.locator('.lt-seek').press('End')
+    for box,voice,guide in [(other,'23','32'),(card,'61','41')]:
+        box.locator('.lt-mix summary').tap()
+        box.locator('[data-mix=voice]').fill(voice)
+        box.locator('[data-mix=guide]').fill(guide)
+    def state(box):
+        return box.evaluate("""box=>[box.querySelector('a').href,
+          box.querySelector('svg').innerHTML,box.querySelector('.lt-position').innerText,
+          box.querySelector('.lt-stop').disabled,box.querySelector('.lt-controls span').innerText,
+          ...[...box.querySelectorAll('input,select')].map(e=>[e.value,e.max])]""")
+    before,original=state(other),state(card)
+    assert original[3] and '0:36.00' in original[2]
+    assert card.locator('.lt-rests').count()==1
+    for index in (1,0,1):
+        if index:
+            card.locator('.lt-notes').select_option('1')
+        else:
+            card.locator('.lt-focus').tap()
+        card.locator('[data-span="10"]').tap()
+        if index:
+            assert card.locator('svg').text_content().endswith('0:18.000:23.000:28.00')
+        assert float(card.locator('.lt-seek').get_attribute('max'))==12
+        card.get_by_role('button',name='この音・同時再生').tap()
+        p.wait_for_function("document.querySelectorAll('.lt-seek')[1].value>.05")
+        starts=p.evaluate('nodes.length')
+        card.locator('.lt-full').tap()
+        p.wait_for_timeout(180)
+        assert p.evaluate('nodes.length')==starts
+        assert state(other)==before
+        assert state(card)==original
+        assert card.locator('svg').text_content().endswith('0:00.000:18.000:36.00')
+        assert float(card.locator('.lt-seek').get_attribute('max'))==36
+        assert card.locator('.lt-seek').input_value()=='0'
+    print('PASS 36 s actual capture, 18–30 s note, 10 s zoom, silent return, two independent mixes and takes')
+    p.close()
+
+
 def render_mix(p):
     # Render the production transport with isolated original tones and a
     # fixed audio clock. Record and guide should sum sample by sample.
@@ -696,11 +792,16 @@ def long_review(browser):
     assert card.locator('.lt-stop').is_disabled()
     card.locator('select').first.select_option('2300')
     card.locator('.lt-notes').select_option('2399')
-    assert float(seek.input_value())==599.75
+    assert float(seek.input_value())==0 and float(seek.get_attribute('max'))==.25
+    assert '9:59.75' in card.locator('svg').text_content()
     assert '10:00.00' in card.locator('svg').text_content()
     card.get_by_role('button',name='この音・同時再生').tap()
     p.wait_for_function("document.querySelector('.lt-controls span').textContent==='再生完了'")
     assert p.evaluate('audioLog.buffers.at(-1).length===12000')
+    card.locator('.lt-full').tap()
+    assert float(seek.input_value())==0 and float(seek.get_attribute('max'))==600
+    assert card.locator('svg').text_content().endswith('0:00.005:00.0010:00.00')
+    assert card.locator('.lt-stop').is_disabled()
     # Chromium can retain a disconnected click target. Keep it explicitly
     # and verify the original recording is still eligible for collection.
     p.evaluate("""()=>{
@@ -1133,6 +1234,7 @@ with sync_playwright() as pw:
     solo(browser)
     guided_recording(browser)
     retake(browser)
+    late_note(browser)
     long_review(browser)
     browser.close()
     assert not errors,errors

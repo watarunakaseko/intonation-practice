@@ -167,6 +167,7 @@ export function review(host,state,takes,view,realign,message){
   const duration=take.samples.length/take.rate
   const rows=results(take,notes,state.a4,view.equal),flat=rows.flat()
   const s=segments[view.idx],unmatched=view.unmatched,n=notes[s?.index??unmatched]
+  const from=s?.start??0,to=s?.end??duration
   const refresh=()=>review(host,state,takes,view,realign,message)
   const go=(i,missing)=>{view.idx=i;view.unmatched=missing;view.edit=false;message('');refresh()}
   const labels=notes.map((note,i)=>{
@@ -211,17 +212,22 @@ export function review(host,state,takes,view,realign,message){
   const levels=view.levels??={recording:80,model:35}
   const {tones,reasons}=comparison(take,notes,rows,view.idx)
   const canMix=unmatched==null&&tones.length>0
-  btn(bar,'全体',()=>go(-1),!s&&unmatched==null)
-  btn(bar,s?'区間再生':'録音再生',()=>listen(take,s?.start,s?.end,report)).disabled=unmatched!=null
+  btn(bar,'全体に戻る',()=>go(-1)).disabled=!s&&unmatched==null
+  function replay(mix){
+    const at=seek.valueAsNumber
+    const start=Math.round(at*take.rate)>=Math.round(to*take.rate)?from:at
+    listen(take,start,to,report,mix,move)
+  }
+  btn(bar,s?'区間再生':'録音再生',()=>replay()).disabled=unmatched!=null
   if((n&&!n.rest)||(!s&&unmatched==null))btn(bar,'お手本',()=>guide(n?[n]:notes,state,view.equal,report))
-  const mix=btn(bar,'録音＋お手本',()=>listen(take,s?.start,s?.end,report,{tones,state,levels}))
+  const mix=btn(bar,'録音＋お手本',()=>replay({tones,state,levels}))
   mix.className='primary'
   mix.disabled=!canMix
   btn(bar,'停止',silence)
   const info=add(host,'p','')
   info.id='mixInfo'
   mix.setAttribute('aria-describedby',info.id)
-  if(unmatched!=null)info.textContent=labels[unmatched]+'。対応する録音区間がありません。「全体」で録音に戻れます。'
+  if(unmatched!=null)info.textContent=labels[unmatched]+'。対応する録音区間がありません。「全体に戻る」で録音に戻れます。'
   else if(s&&reasons[view.idx])info.textContent=reasons[view.idx]+'のため、お手本を重ねません。区間と対応先を確認してください。'
   else if(!canMix)info.textContent='お手本を重ねられる区間がありません。録音と対応先を確認してください。'
   else{
@@ -260,9 +266,30 @@ export function review(host,state,takes,view,realign,message){
   segments.forEach((p,i)=>picker.add(new Option((i+1)+'　'+p.start.toFixed(2)+'秒　'+(p.index<0?'登録外':(p.index+1)+'音目')+'　'+rows[i][0].status+(reasons[i]?' ／ 録音のみ（'+reasons[i]+'）':''))))
   picker.selectedIndex=unmatched==null?view.idx+1:-1
   picker.onchange=()=>go(picker.selectedIndex-1)
-  const plot=add(host,'canvas','')
+  const position=add(host,'strong','')
+  const seek=add(host,'input','')
+  seek.type='range';seek.min=from;seek.max=to;seek.step='any'
+  seek.setAttribute('aria-label','録音の再生位置')
+  seek.disabled=unmatched!=null
+  const chart=add(host,'div','')
+  chart.className='playback-chart'
+  const plot=add(chart,'canvas','')
   plot.setAttribute('aria-label','音程推移と録音波形')
-  graph(plot,take,s?rows[view.idx]:flat,s?.start??0,s?.end??duration,state.a4)
+  graph(plot,take,s?rows[view.idx]:flat,from,to,state.a4)
+  const cursor=add(chart,'span','')
+  function move(at){
+    seek.value=at
+    cursor.style.left=100*(at-from)/(to-from)+'%'
+    position.textContent=(s?'選択区間':'録音全体')+'　'+from.toFixed(2)+' – '+to.toFixed(2)+' 秒 ／ 位置 '+at.toFixed(2)+' 秒'
+  }
+  function seekTo(at){
+    silence()
+    move(at)
+    report('停止')
+  }
+  move(from)
+  seek.oninput=()=>seekTo(seek.valueAsNumber)
+  add(host,'p','グラフやバーで位置を選ぶと停止します。録音・同時再生はその位置から、お手本単独は選んだ範囲の先頭から登録した音価で鳴ります。')
   add(host,'p','青の点は検出音、橙の線は目標、下段は録音波形です。縦線は分析の開始位置です。')
   if(s){
     if(n)add(host,'h2',(s.index+1)+'音目　記譜 '+n.written+' ／ 実音 '+n.concert)
@@ -277,7 +304,7 @@ export function review(host,state,takes,view,realign,message){
       ]){add(dl,'dt',label);add(dl,'dd',value)}
       if(rows[view.idx].length>1){
         const buttons=row(host)
-        btn(buttons,'この部分を聴く',()=>listen(take,p.start,p.end,report))
+        btn(buttons,'この部分を聴く',()=>listen(take,p.start,p.end,report,null,move))
         btn(buttons,'目標音',()=>guide([{...n,change:null,seconds:1,cents:p.cents}],state,false,report))
       }
     }
@@ -310,16 +337,20 @@ export function review(host,state,takes,view,realign,message){
   const start=num('開始 秒',s?.start??0),end=num('終了 秒',s?.end??duration)
   const cut=num('分割 秒',((s?.start??0)+(s?.end??duration))/2)
   activeField=cut
-  add(panel,'p','秒数の欄を選んでグラフをタップすると、その位置を入力できます。')
+  add(panel,'p','編集中のグラフ操作は時刻入力です。秒数の欄を選んでグラフをタップしてください。')
+  const marker=add(chart,'i','')
+  marker.hidden=true
+  panel.ontoggle=()=>{if(!panel.open)marker.hidden=true}
   plot.onclick=e=>{
-    if(!panel.open)return
-    const from=s?.start??0,to=s?.end??duration
-    const time=from+(to-from)*e.offsetX/plot.clientWidth
+    const fraction=Math.min(1,Math.max(0,e.offsetX/plot.clientWidth))
+    const time=from+(to-from)*fraction
+    if(!panel.open){
+      if(unmatched==null)seekTo(time)
+      return
+    }
     activeField.value=time.toFixed(3)
-    graph(plot,take,s?rows[view.idx]:flat,from,to,state.a4)
-    const g=plot.getContext('2d')
-    g.fillStyle='#172642'
-    g.fillRect(e.offsetX*plot.width/plot.clientWidth,0,3,plot.height)
+    marker.hidden=false
+    marker.style.left=100*fraction+'%'
   }
   const target=add(panel,'select','')
   target.setAttribute('aria-label','対応する登録音')

@@ -31,6 +31,7 @@ function endPlayback(run,text,immediate=false){
   globalThis.UTScreenWake?.('phrasePlayback',false)
   run.cancel?.()
   clearTimeout(run.timer)
+  if(run.frame!=null)cancelAnimationFrame(run.frame)
   const {bus,sources}=run
   if(run.interrupted)ctx.removeEventListener('statechange',run.interrupted)
   if(bus){
@@ -86,6 +87,7 @@ function schedule(run,{take,start,end,tones,state,levels}){
       source.disconnect()
       if(!sources.size){
         bus.disconnect()
+        if(playback===run)run.finish?.()
         endPlayback(run,'再生が終わりました。')
       }
     }
@@ -139,6 +141,7 @@ function schedule(run,{take,start,end,tones,state,levels}){
   if(!sources.size)throw new Error('再生する音がありません。')
   if(ctx.currentTime>=at)throw new Error('再生の準備が間に合いません。短い区間を選んでください。')
   bus.connect(UTAudio.mixer(ctx).output)
+  return at
 }
 
 async function play(options,report=()=>{},label){
@@ -161,7 +164,17 @@ async function play(options,report=()=>{},label){
     }
     ctx.addEventListener('statechange',run.interrupted)
     run.bus=ctx.createGain()
-    schedule(run,options)
+    const at=schedule(run,options)
+    if(options.progress){
+      const {start,end,progress}=options
+      run.finish=()=>progress(end)
+      const tick=()=>{
+        if(playback!==run)return
+        progress(Math.min(end,start+Math.max(0,ctx.currentTime-at)))
+        run.frame=requestAnimationFrame(tick)
+      }
+      tick()
+    }
     globalThis.UTScreenWake?.('phrasePlayback',true)
     report(label+'を再生中')
   }catch(error){
@@ -170,8 +183,18 @@ async function play(options,report=()=>{},label){
   }
 }
 
-export function listen(take,start=0,end=take.samples.length/take.rate,report,mix){
-  return play({take,start,end,tones:[],...mix},report,mix?'録音＋お手本':'録音')
+export function listen(take,start=0,end=take.samples.length/take.rate,report,mix,progress){
+  // Start inside a sustained note with the pitch already in effect there.
+  // Never change the comparison plan, including later tuning changes.
+  const tones=[]
+  for(const tone of mix?.tones??[]){
+    const a=Math.max(start,tone.start),b=Math.min(end,tone.end)
+    if(Math.round(a*take.rate)>=Math.round(b*take.rate))continue
+    const current=tone.points.findLast(p=>p.time<=a)
+    const points=[{...current,time:a},...tone.points.filter(p=>p.time>a&&p.time<b)]
+    tones.push({...tone,start:a,end:b,points})
+  }
+  return play({take,start,end,...mix,tones,progress},report,mix?'録音＋お手本':'録音')
 }
 
 export function guide(notes,state,equal=false,report){

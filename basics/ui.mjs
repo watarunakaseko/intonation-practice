@@ -212,9 +212,10 @@ export function mount(host, score, conductor, api) {
       <audio data-b="take" controls preload="metadata"></audio>
       <div class="basics-fields">
         <label>録音中の練習位置<select data-b="mark"><option value="">区間を選ぶ</option></select></label>
-        <label>開始（秒）<input data-b="audioStart" type="number" step="0.1" min="0"></label>
-        <label>終了（秒）<input data-b="audioEnd" type="number" step="0.1" min="0"></label>
+        <label>開始（秒）<input data-b="audioStart" type="number" step="0.01" min="0"></label>
+        <label>終了（秒）<input data-b="audioEnd" type="number" step="0.01" min="0"></label>
         <button type="button" class="study-btn" data-b="slice">区間を聴く</button>
+        <button type="button" class="study-btn" data-b="full">全体に戻る</button>
       </div>
       <p role="status" data-b="sliceStatus"></p>
       <div class="basics-actions"><a class="study-btn" data-b="wav" download="ULTRA_BASICS_録音.wav">WAVを保存</a><button type="button" class="study-btn" data-b="rehearse">同じ範囲で再練習</button></div>
@@ -986,7 +987,7 @@ export function mount(host, score, conductor, api) {
     if(returnToMenu&&showing)leave();
   });
 
-  let recordTimer=0, sliceEnd=null;
+  let recordTimer=0, slice=null, sliceFrame=0, sliceSerial=0;
   function recordStatus(){
     api.updateMetroLevel();
     put('record',record?'■ 録音を止める':'● 録音する');
@@ -1034,42 +1035,104 @@ export function mount(host, score, conductor, api) {
   }
   function clearTake(){
     if (!take) return;
-    const audio=get('take');
-    audio.pause();audio.removeAttribute('src');audio.load();
+    stopSlice();
+    audio.removeAttribute('src');audio.load();
     URL.revokeObjectURL(take.url);take=null;
   }
   act('record',()=>record?finishRecord():beginRecord());
   act('review',()=>{
     if (!take) return;
     if (playing()) halt('paused',false);
-    const {url,duration,sections}=take;
-    get('take').src=url;get('wav').href=url;
+    const {url,sections}=take;
+    audio.src=url;get('wav').href=url;
     get('mark').replaceChildren(option('','区間を選ぶ'),...sections.map((section,i)=>
       option(i,[clockText(section.at),section.category,section.key,section.measure+'小節'].filter(Boolean).join(' ／ '))));
-    get('audioStart').value=0;get('audioEnd').value=duration.toFixed(2);
-    sliceEnd=null;put('sliceStatus','');get('reviewDialog').showModal();
+    fullTake();
+    get('reviewDialog').showModal();
   });
+  const audio=get('take');
+  function stopSlice(){
+    sliceSerial++;
+    cancelAnimationFrame(sliceFrame);
+    audio.pause();
+    slice=null;
+  }
+  function fullTake(){
+    stopSlice();
+    audio.inert=get('slice').disabled=false;
+    get('mark').value='';
+    get('audioStart').value=0;
+    get('audioEnd').value=take.duration.toFixed(2);
+    audio.currentTime=0;
+    put('sliceStatus','録音全体　0 – '+take.duration.toFixed(2)+' 秒');
+  }
+  function setSlice(){
+    stopSlice();
+    const start=get('audioStart').valueAsNumber, value=get('audioEnd').valueAsNumber;
+    // A rounded end label must not trim the last samples of the recording.
+    const end=value>=Number(take.duration.toFixed(2))?take.duration:value;
+    const valid=start>=0 && start<end;
+    audio.inert=get('slice').disabled=!valid;
+    if(!valid){
+      put('sliceStatus','終了位置は開始位置より後にしてください。');
+      return false;
+    }
+    if(start>0 || end<take.duration)slice={start,end};
+    audio.currentTime=start;
+    put('sliceStatus',(slice?'選択区間':'録音全体')+'　'+start.toFixed(2)+' – '+end.toFixed(2)+' 秒');
+    return true;
+  }
+  act('full',fullTake);
   get('mark').onchange=()=>{
-    if (get('mark').value==='') return;
+    if (get('mark').value==='') return fullTake();
     const i=Number(get('mark').value);
     get('audioStart').value=take.sections[i].at.toFixed(2);
     get('audioEnd').value=(take.sections[i+1]?.at ?? take.duration).toFixed(2);
+    setSlice();
+  };
+  for(const field of ['audioStart','audioEnd'])get(field).oninput=()=>{
+    get('mark').value='';
+    setSlice();
+  };
+  get('audioEnd').onchange=()=>{
+    if(get('audioEnd').valueAsNumber>take.duration)get('audioEnd').value=take.duration.toFixed(2);
   };
   act('slice',async()=>{
-    const audio=get('take'), start=Number(get('audioStart').value), end=Math.min(take.duration,Number(get('audioEnd').value));
-    if (!Number.isFinite(start)||!Number.isFinite(end)||start<0||start>=end) {
-      put('sliceStatus','終了位置は開始位置より後にしてください。');return;
-    }
-    try {put('sliceStatus','');audio.currentTime=start;sliceEnd=end;await audio.play()}
-    catch {put('sliceStatus','録音を再生できません。')}
+    if(!setSlice())return;
+    get('audioEnd').value=(slice?.end??take.duration).toFixed(2);
+    const token=sliceSerial;
+    try {await audio.play()}
+    catch {if(token===sliceSerial)put('sliceStatus','録音を再生できません。')}
   });
   for(const event of ['play','pause','ended','emptied','error']){
-    get('take').addEventListener(event,api.updateMetroLevel);
+    audio.addEventListener(event,api.updateMetroLevel);
   }
-  get('take').addEventListener('timeupdate',()=>{
-    const audio=get('take');if(sliceEnd!==null&&audio.currentTime>=sliceEnd){audio.pause();sliceEnd=null}
+  function checkSlice(){
+    cancelAnimationFrame(sliceFrame);
+    if(!slice||audio.paused)return;
+    if(audio.currentTime>=slice.end){
+      audio.pause();
+      audio.currentTime=slice.end;
+    }else{
+      if(audio.currentTime<slice.start-.001)audio.currentTime=slice.start;
+      sliceFrame=requestAnimationFrame(checkSlice);
+    }
+  }
+  audio.addEventListener('play',()=>{
+    if(audio.paused)return;
+    if(slice&&audio.currentTime>=slice.end-.0001)audio.currentTime=slice.start;
+    checkSlice();
   });
-  get('reviewDialog').addEventListener('close',()=>{get('take').pause();sliceEnd=null});
+  audio.addEventListener('seeked',()=>{
+    if(!slice)return;
+    if(audio.currentTime<slice.start-.001)audio.currentTime=slice.start;
+    if(audio.currentTime>slice.end+.001){
+      audio.pause();
+      audio.currentTime=slice.end;
+    }
+  });
+  audio.addEventListener('timeupdate',checkSlice);
+  get('reviewDialog').addEventListener('close',stopSlice);
   act('rehearse',()=>{get('reviewDialog').close();scoreStart=null;halt();start(0)});
 
   const capture=()=>({s:{...settings,volume:65,mix:[80,0,0,0],material:score.id,revision:score.revision},p:score.revision});

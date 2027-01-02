@@ -111,7 +111,7 @@ def check(browser, repeat, output):
             tap("区間・対応を修正")
             page.get_by_label("分割 秒").fill("0.5")
             tap("再発音で分割")
-            tap("全体")
+            tap("全体に戻る")
             assert page.get_by_role("button", name="録音＋お手本", exact=True).is_enabled()
             tap("平均律")
             tap("1　登録")
@@ -126,7 +126,7 @@ def check(browser, repeat, output):
                     tap("区間・対応を修正")
                     tap("変更を反映")
                     assert page.get_by_role("button", name="録音＋お手本", exact=True).is_enabled()
-                tap("全体")
+                tap("全体に戻る")
                 assert len(page.evaluate(inspect)["tones"]) == 2
     page.close()
 

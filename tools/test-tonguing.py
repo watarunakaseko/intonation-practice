@@ -1030,6 +1030,12 @@ def check(browser):
     assert p.evaluate("track.readyState==='ended'")
     p.evaluate("playTake()")
     p.wait_for_function("document.querySelector('.tk-record audio').ended")
+    with p.expect_download() as wav:
+        t("save").click()
+    assert wav.value.path().read_bytes().startswith(b"RIFF")
+    t("start").click()
+    t("start").click()
+    assert t("review").is_visible()
     print("PASS permission denial, cancelled pending request, silent recording automatically stopped, in-memory replay")
 
     t("tools").get_by_text("課題を共有").click()
